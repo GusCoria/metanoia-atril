@@ -1,10 +1,12 @@
 package io.github.guscoria.metanoiaatril
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.guscoria.metanoiaatril.prototype.ReaderPrototypeActivity
 import io.github.guscoria.metanoiaatril.ui.home.HomeScreen
 import io.github.guscoria.metanoiaatril.ui.theme.MetanoiaAtrilTheme
 
@@ -16,7 +18,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MetanoiaAtrilTheme {
-                HomeScreen()
+                HomeScreen(
+                    onOpenPrototype = {
+                        startActivity(Intent(this, ReaderPrototypeActivity::class.java))
+                    },
+                )
             }
         }
     }

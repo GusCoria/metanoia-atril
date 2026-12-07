@@ -3,4 +3,13 @@
     <string name="app_name">Atril</string>
     <string name="home_title">Metanoia Atril</string>
     <string name="home_subtitle">Tu biblioteca aparecerá aquí.</string>
+    <string name="prototype_open_home">Probar lector (prototipo)</string>
+    <string name="prototype_pick_epub">Abrir EPUB</string>
+    <string name="prototype_idle">Elige un archivo EPUB para probar Readium.</string>
+    <string name="prototype_loading">Abriendo…</string>
+    <string name="prototype_error">No se pudo abrir: %1$s</string>
+    <string name="prototype_title">Libro: %1$s</string>
+    <string name="prototype_untitled">(sin título)</string>
+    <string name="prototype_persisted_yes">Permiso persistente: sí</string>
+    <string name="prototype_persisted_no">Permiso persistente: no (%1$s)</string>
 </resources>

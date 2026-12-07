@@ -33,6 +33,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Requerido por Readium 3.4.0 (por verificar).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -49,6 +51,13 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // PROTOTIPO Readium (ver docs/05-propuesta-fase-1.md)
+    implementation(libs.androidx.fragment.ktx)
+    implementation(libs.readium.shared)
+    implementation(libs.readium.streamer)
+    implementation(libs.readium.navigator)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

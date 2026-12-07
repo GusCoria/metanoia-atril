@@ -51,8 +51,22 @@
 
 Esta asignación es una lectura mía de los títulos de los requisitos; antes de implementar hay que revisar el texto completo de cada uno.
 
-## 6. Pendientes antes de implementar
-1. Prototipo aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión de la sección 3 es firme.
-2. Decidir RF-IMP-002 (dónde viven los EPUB importados).
+## 6. Decisión sobre RF-IMP-002 (2026-12-07)
+El desarrollador decidió que los libros importados **solo guarden la referencia** (permiso persistente de SAF), sin copiar el EPUB. La especificación lista como **Confirmado** que el usuario elige entre almacenamiento privado y carpeta externa; esta decisión **modifica ese requisito** y la especificación debe actualizarse. Consecuencias a resolver (**Revisión necesaria**):
+- **Compartir y Abrir con (RF-IMP-001):** esos intents suelen dar un permiso temporal que no se puede volver persistente (por verificar con el prototipo). Opciones: copiar el archivo solo en esos casos, o pedir al usuario que lo elija desde el selector.
+- **RF-IMP-004 (reparación):** conservar el original y usar una versión corregida exige guardar un archivo. Con referencias solo, la reparación tendría que hacerse en memoria o guardar una copia aparte.
+- **RF-IMP-002 (cambio de ubicación posterior):** pasa a ser "reasignar la referencia" a otro archivo.
+- **Archivo movido o borrado:** el libro queda "no disponible" mientras no se reasigne; las copias de seguridad ya contemplan ese estado.
+
+## 7. Prototipo (rama `prototipo/readium-abrir-epub`, sin compilar)
+Una actividad aparte, a la que se llega con un botón en la pantalla inicial. Elige un EPUB con el selector nativo, intenta tomar el permiso persistente, lo abre con Readium y muestra `EpubNavigatorFragment` dentro de Compose. Sin base de datos. Qué debe comprobarse al ejecutarlo:
+1. Que compile con Readium 3.4.0 y el desugaring (la API se escribió a partir de la documentación de Readium 3.3.0; puede haber diferencias).
+2. Que el EPUB se muestre y se pueda pasar de página.
+3. Que el texto "Permiso persistente" diga "sí".
+4. Que al girar el teléfono no se cierre la app.
+
+## 8. Pendientes antes de implementar
+1. Ejecutar el prototipo (sección 7); además faltan por probar márgenes, fuentes y posición. Hasta entonces, ninguna decisión de la sección 3 es firme.
+2. Resolver las consecuencias de la sección 6.
 3. Confirmar la sección 5 tras leer el texto completo de los requisitos.
 4. Primera compilación con Readium en la laptop del desarrollador: yo no puedo compilar.
