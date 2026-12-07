@@ -1,6 +1,6 @@
 # Propuesta de la Fase 1: núcleo de lectura (2026-12-07)
 
-**Estado: Propuesta, sin aprobar.** No se ha escrito código de la Fase 1. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
+**Estado:** el desarrollador aprobó el 2026-12-07 la sección 2 tal como se propone (Readium 3.4.0, Room 2.8.5, DataStore 1.3.0, lifecycle 2.11), con la reserva de verificar los requisitos de Readium en la primera compilación. Lo demás (secciones 3 y 4) sigue siendo **Propuesta**. No se ha escrito código de la Fase 1. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
 
 ## 1. Versiones comprobadas en fuentes (consulta del 2026-12-07)
 | Biblioteca | Última estable encontrada | Observaciones |
@@ -31,8 +31,28 @@
 - D-LEC-9: guardar el `Locator` completo en la posición.
 - Importación por SAF sin permisos globales; duplicados por huella del contenido (propuesta ya listada en la sección 3 del doc 03).
 
-## 4. Pendientes antes de implementar
-1. Tu aprobación (o ajustes) de la sección 2, en especial Readium 3.4.0 frente a 3.3.0 y Room 2.8.5 frente a Room 3.
-2. Investigar y proponer: librería de navegación entre pantallas, carga de portadas, y el reparto en paquetes (`data`, `domain`, `service`) que justifique esta fase.
-3. Revisar en la especificación los requisitos de importación, biblioteca y lector que entran en la Fase 1 y marcar cuáles quedan para fases posteriores.
-4. Primer prototipo, aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión del punto 3 es firme.
+## 4. Investigación adicional (2026-12-07)
+- **Navegación:** Navigation 3 tiene versión estable 1.2.2 (2 dic 2026), con una 1.3.0-alpha en paralelo. Propuesta: Navigation 3 estable, añadida solo cuando haya más de una pantalla real (lista de libros y lector).
+- **Portadas:** Coil 3 (`coil-compose`, 3.5.0 es la versión listada en Maven Central). Propuesta: usar solo `coil-compose` **sin** el módulo de red, para no incorporar acceso a Internet. Alternativa: decodificar la portada a `Bitmap` sin biblioteca. Pendiente de decidir cuando se defina la vista de biblioteca.
+
+## 5. Requisitos de la especificación y su relación con la Fase 1 (Propuesta)
+| Requisito | Fase 1 | Nota |
+|---|---|---|
+| RF-IMP-001 importación nativa | Sí | SAF, Compartir y Abrir con |
+| RF-IMP-002 ubicación de almacenamiento | Sí | Hay que decidir copia privada frente a referencia SAF antes de implementar |
+| RF-IMP-003 metadatos | Sí | Con Readium |
+| RF-IMP-005 duplicados | Sí | Por huella del contenido |
+| RF-IMP-007 formatos incompatibles | Sí | Rechazo con aviso |
+| RF-IMP-004 EPUB dañados, RF-IMP-006 eliminación | Parcial | Validar que Readium abre el archivo y avisar; la eliminación completa va con la Fase 4 |
+| RF-LECT-001 modos, 002 tabla de contenidos, 003 continuidad | Sí | La marca de terminado va con la Fase 4 |
+| RF-LECT-004 interfaz, 005 temas, 006 tipografía, 007 márgenes, 008 formato, 009 organización de ajustes | Sí, mínimo | Contradicción abierta RF-LECT-008/009 (ver sección 3) |
+| RF-LECT-010 pantalla encendida | Sí | |
+| RF-BIB-001..006 biblioteca completa, colecciones, filtros | No | Fase 1 solo tiene una lista mínima; el resto va con la Fase 4 |
+
+Esta asignación es una lectura mía de los títulos de los requisitos; antes de implementar hay que revisar el texto completo de cada uno.
+
+## 6. Pendientes antes de implementar
+1. Prototipo aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión de la sección 3 es firme.
+2. Decidir RF-IMP-002 (dónde viven los EPUB importados).
+3. Confirmar la sección 5 tras leer el texto completo de los requisitos.
+4. Primera compilación con Readium en la laptop del desarrollador: yo no puedo compilar.
