@@ -1,4 +1,4 @@
-# Estado de la Fase 0 (2026-11-09)
+# Estado de la Fase 0 (actualizado 2026-12-07: cerrada)
 
 Complementa `03-propuesta-v1-app-duradera.md`. **Donde difiere (nombre, applicationId, Fase 0), este documento tiene prioridad.**
 
@@ -15,8 +15,10 @@ Complementa `03-propuesta-v1-app-duradera.md`. **Donde difiere (nombre, applicat
 - Sin permisos (sin INTERNET); `allowBackup=false`.
 
 ## Verificación
-- No compilado ni ejecutado en el entorno donde se escribió (sin Android SDK ni acceso a Google/Maven). La primera compilación la hace el usuario.
-- Versiones **sin verificar**: core-ktx 1.17.0, activity-compose 1.12.0, y que AGP 9.2.1 traiga Kotlin 2.3.10.
+- **Primera compilación correcta** en la laptop del desarrollador (2026-12-07, informado por él). Claude no la presenció: su entorno no tiene Android SDK ni acceso a Google/Maven.
+- `gradle/libs.versions.toml` no cambió respecto al esqueleto entregado (agp 9.2.1, kotlin 2.3.10, ksp 2.3.9, hilt 2.59.2, BOM 2026.08.00, core-ktx 1.17.0, activity-compose 1.12.0), así que esas versiones compilaron tal cual.
+- Sin registrar: ejecución en emulador/dispositivo.
 
 ## Pendientes
-- Primera compilación y ejecución; licencia del repositorio; modelo/Android de la prueba de WordReference; verificar Readium y Media3 antes de la Fase 1.
+- Registrar la ejecución en emulador/dispositivo; licencia del repositorio; modelo/Android de la prueba de WordReference.
+- Fase 1: ver `05-propuesta-fase-1.md` (pendiente de aprobación).

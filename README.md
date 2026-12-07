@@ -3,8 +3,8 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fase 0 (cimientos).** Solo hay una pantalla provisional. La funcionalidad se definirá con la
-> Especificación Funcional Maestra. **Este esqueleto aún no ha sido compilado** (ver "Verificación").
+> **Estado: Fase 0 (cimientos) cerrada.** Solo hay una pantalla provisional. La funcionalidad se definirá con la
+> Especificación Funcional Maestra. La primera compilación fue correcta, según el desarrollador (ver "Verificación").
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -46,17 +46,16 @@ Podrán reorganizarse al recibir la especificación maestra.
 | Icono | Provisional | A reemplazar por el definitivo. |
 
 ## Verificación
-- **No realizado:** compilación, ejecución en emulador/dispositivo y pruebas. El entorno donde se escribió
-  no tenía Android SDK ni acceso a los repositorios de Google/Maven.
-- Versiones tomadas de documentación oficial: AGP, Gradle, JDK, Build Tools, KSP/Hilt mínimos, BOM de Compose.
-- **Sin verificar:** `core-ktx 1.17.0` y `activity-compose 1.12.0` (puestas de memoria), y que AGP 9.2.1
-  siga trayendo Kotlin 2.3.10. Si Gradle falla por alguna de ellas, ajustar en `gradle/libs.versions.toml`.
+- **Compilación (primera, en la laptop del desarrollador):** correcta, según lo informado por él. Claude no
+  la ha visto ni puede ejecutarla (su entorno no tiene Android SDK ni acceso a Google/Maven).
+- `gradle/libs.versions.toml` no cambió respecto al esqueleto entregado: esas versiones compilaron tal cual.
+- **Sin registrar:** si la app se ejecutó en emulador o dispositivo.
+- No hay pruebas automatizadas: aún no existe lógica que probar.
 
 ## Pendientes
-- Primera compilación y ejecución (a cargo del desarrollador).
+- Registrar la ejecución en emulador/dispositivo.
 - Licencia del repositorio (por decidir).
-- Pruebas automatizadas (no hay lógica que probar aún).
-- Especificación Funcional Maestra → revisar estructura antes de implementar.
+- Fase 1: aprobar `docs/05-propuesta-fase-1.md` antes de implementar.
 
 ## Documentación
 Contexto y requisitos en [`docs/`](docs/README.md); reglas de trabajo para Claude Code en [`CLAUDE.md`](CLAUDE.md).
