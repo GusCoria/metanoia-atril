@@ -76,6 +76,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
         // El fragmento solo se crea cuando la publicación ya está en ReaderSession.
         is ReaderUiState.Ready -> settings?.let {
             val listenState by viewModel.listenState.collectAsStateWithLifecycle()
+            val sleepLimit by viewModel.sleepLimit.collectAsStateWithLifecycle()
             val hasMark by viewModel.hasMark.collectAsStateWithLifecycle()
             ReaderContent(
                 state = current,
@@ -87,6 +88,8 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
                     onStop = viewModel::stopListening,
                     onPrevious = viewModel::previousSentence,
                     onNext = viewModel::nextSentence,
+                    sleepLimit = sleepLimit,
+                    onSleepLimit = viewModel::setSleepLimit,
                     onPick = viewModel::pickSentence,
                     onGoToMark = viewModel::goToMark.takeIf { hasMark },
                 ),

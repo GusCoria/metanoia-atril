@@ -18,9 +18,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -85,6 +88,9 @@ class TtsController @Inject constructor(
 
     private val _session = MutableStateFlow<TtsSession?>(null)
     val session: StateFlow<TtsSession?> = _session.asStateFlow()
+
+    /** Se conserva al saltar a otro punto y se quita al detener la lectura. */
+    val sleepTimer = SleepTimer()
 
     private val _problem = MutableStateFlow<TtsProblem?>(null)
 
@@ -171,6 +177,7 @@ class TtsController @Inject constructor(
             launch { applySettings(navigator, language) }
             launch { handleFailures(navigator, language) }
             launch { handleAudioFocus(navigator) }
+            launch { handleSleepTimer(navigator) }
             // Al final del libro la lectura se detiene, sin marcarlo como terminado (doc 03, §1.1).
             navigator.playback.first { it.state is TtsNavigator.State.Ended }
             stop()
@@ -199,6 +206,25 @@ class TtsController @Inject constructor(
             } else if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 navigator.pause() // Por ejemplo, durante una llamada.
             }
+        }
+    }
+
+    /** Pausa la lectura al llegar al límite del temporizador (RF-TTS-007). */
+    private suspend fun handleSleepTimer(navigator: AndroidTtsNavigator) = coroutineScope {
+        launch {
+            navigator.playback.map { it.playWhenReady }.distinctUntilChanged().collectLatest { playing ->
+                while (playing) {
+                    delay(1_000)
+                    if (sleepTimer.onSecondPlayed()) navigator.pause()
+                }
+            }
+        }
+        // Capítulo = archivo del EPUB (D-TTS-6). Se pausa ya en el siguiente: al reanudar, empieza ahí.
+        var chapter = navigator.playback.value.index
+        navigator.playback.map { it.index }.distinctUntilChanged().collect { current ->
+            // En pausa, avanzar a mano hasta otro capítulo no gasta el temporizador.
+            if (navigator.playback.value.playWhenReady && sleepTimer.onChapterChanged(chapter, current)) navigator.pause()
+            chapter = current
         }
     }
 
@@ -262,6 +288,7 @@ class TtsController @Inject constructor(
     fun stop() {
         sessionJob?.cancel()
         sessionJob = null
+        sleepTimer.set(null)
         val current = _session.value ?: return
         _session.value = null
         current.navigator.close()

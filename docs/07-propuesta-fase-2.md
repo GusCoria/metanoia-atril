@@ -1,6 +1,6 @@
 # Propuesta de la Fase 2: lectura en voz alta (TTS) (2026-12-17)
 
-**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo), 2 (controles y seguimiento) y 3 (voz) hechas; ver secciones 5, 6 y 7. Etapa 4 (segundo plano) implementada, a falta de validarla con auriculares reales; ver sección 8. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
+**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo), 2 (controles y seguimiento) y 3 (voz) hechas; ver secciones 5, 6 y 7. Etapa 4 (segundo plano) implementada, a falta de validarla con auriculares reales; ver secciones 8 y 9. Etapa 5 (temporizador) hecha; ver sección 10. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
 
 ## 1. Dependencias propuestas (comprobadas en Maven el 2026-12-17)
 | Dependencia | Versión | Para qué |
@@ -118,3 +118,22 @@ Pedidas por el usuario el 2026-12-17. El emulador no permite hacerlas.
 - [ ] Botones de los auriculares: pausar, reanudar, siguiente y anterior.
 - [ ] Llamada real: se pausa y no se reanuda al colgar. Un mensaje con sonido no pausa (RF-TTS-009).
 - [ ] Pestaña "Voz" con otro motor, como el de Samsung (RF-TTS-002/003).
+
+## 10. Resultado de la etapa 5, temporizador (2026-12-17, emulador API 37)
+| Requisito | Cómo queda |
+|---|---|
+| Dónde está (RF-TTS-007) | Botón de reloj en la fila de controles de voz. Con un temporizador activo cambia de color, y el menú dice cuánto queda y permite quitarlo |
+| Duración | 15, 30, 45 o 60 minutos |
+| Final del capítulo | Se pausa al terminar el capítulo, con el siguiente ya preparado: al reanudar, empieza ahí |
+| Al llegar al límite | Pausa, no detiene. El temporizador se quita solo |
+
+**Propuestas aplicadas (revisables):**
+- Duraciones fijas, sin escribir un número a mano.
+- Solo cuenta el tiempo escuchado: en pausa o durante una llamada, el temporizador se detiene.
+- Se conserva al saltar a otro capítulo o frase, y se quita al detener la lectura. No se recuerda para la próxima vez.
+
+**Límite conocido:** un capítulo es un archivo del EPUB (D-TTS-6). Si un libro reúne varios capítulos en un archivo, se pausa al final del archivo; si divide un capítulo en varios, al final de la primera parte.
+
+**Verificado a mano:** 15 minutos reales con la pantalla apagada (se pausó a los 904 s), final del capítulo, avanzar de capítulo en pausa (no gasta el temporizador), salto por el índice y detener.
+**Pruebas automáticas:** las unitarias, con tres nuevas (`SleepTimerTest`), correctas; lint sin errores. Las instrumentadas no se ejecutaron.
+**Sin verificar:** las duraciones de 30, 45 y 60 minutos (misma lógica) y un teléfono real.

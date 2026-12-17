@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import org.readium.r2.shared.publication.Link
 
 /** Controles de la lectura en voz alta que ve la pantalla. */
@@ -52,6 +54,9 @@ data class ListenControls(
     val onStop: () -> Unit,
     val onPrevious: () -> Unit,
     val onNext: () -> Unit,
+    /** Temporizador activo; null si no hay. */
+    val sleepLimit: SleepLimit?,
+    val onSleepLimit: (SleepLimit?) -> Unit,
     /** Pide elegir una frase con un toque; null cancela. */
     val onPick: (SentencePick?) -> Unit,
     /** null si el libro aún no tiene marca. */
@@ -80,6 +85,7 @@ fun ReaderBottomBar(listen: ListenControls, onToc: (() -> Unit)?, onSettings: ()
                         BarButton(R.drawable.ic_play, R.string.tts_resume, listen.onListen)
                     }
                     BarButton(R.drawable.ic_skip_next, R.string.tts_next, listen.onNext)
+                    SleepTimerMenu(listen)
                     BarButton(R.drawable.ic_stop, R.string.tts_stop, listen.onStop)
                 }
             }
@@ -103,6 +109,50 @@ fun ReaderBottomBar(listen: ListenControls, onToc: (() -> Unit)?, onSettings: ()
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Temporizador (RF-TTS-007). Con uno activo, el icono cambia de color y el menú muestra lo que queda. */
+@Composable
+private fun SleepTimerMenu(listen: ListenControls) {
+    var open by remember { mutableStateOf(false) }
+    val choose = { limit: SleepLimit? ->
+        open = false
+        listen.onSleepLimit(limit)
+    }
+    val active = when (val limit = listen.sleepLimit) {
+        null -> null
+        SleepLimit.EndOfChapter -> stringResource(R.string.sleep_timer_active_chapter)
+        is SleepLimit.Minutes -> stringResource(R.string.sleep_timer_active_minutes, limit.left)
+    }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                painterResource(R.drawable.ic_timer),
+                contentDescription = active ?: stringResource(R.string.sleep_timer),
+                tint = if (active != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Text(
+                active ?: stringResource(R.string.sleep_timer_title),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            SLEEP_MINUTES.forEach { minutes ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.sleep_timer_minutes, minutes)) },
+                    onClick = { choose(SleepLimit.Minutes(minutes)) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.sleep_timer_chapter)) },
+                onClick = { choose(SleepLimit.EndOfChapter) },
+            )
+            if (active != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.sleep_timer_off)) }, onClick = { choose(null) })
             }
         }
     }
@@ -187,3 +237,5 @@ private fun BarButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: ()
 }
 
 private const val TOC_MAX_HEIGHT_FRACTION = 0.6f
+
+private val SLEEP_MINUTES = listOf(15, 30, 45, 60)

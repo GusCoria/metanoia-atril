@@ -13,6 +13,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.tts.TtsController
 import io.github.guscoria.metanoiaatril.tts.TtsProblem
 import io.github.guscoria.metanoiaatril.tts.speechLocale
@@ -107,6 +108,11 @@ class ReaderViewModel @AssistedInject constructor(
     fun previousSentence() = ttsController.previousSentence()
 
     fun nextSentence() = ttsController.nextSentence()
+
+    val sleepLimit: StateFlow<SleepLimit?> = ttsController.sleepTimer.limit
+
+    /** null quita el temporizador. */
+    fun setSleepLimit(limit: SleepLimit?) = ttsController.sleepTimer.set(limit)
 
     /** null cancela la elección. */
     fun pickSentence(pick: SentencePick?) {

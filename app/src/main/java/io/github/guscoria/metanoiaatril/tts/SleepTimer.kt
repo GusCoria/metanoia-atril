@@ -1,0 +1,44 @@
+package io.github.guscoria.metanoiaatril.tts
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Cuándo debe pausarse sola la lectura en voz alta (RF-TTS-007). */
+sealed interface SleepLimit {
+    data object EndOfChapter : SleepLimit
+
+    /** Minutos de escucha que quedan, redondeados hacia arriba. */
+    data class Minutes(val left: Int) : SleepLimit
+}
+
+/** Temporizador de la lectura. Solo cuenta el tiempo escuchado: en pausa, se detiene. Al cumplirse, se quita. */
+class SleepTimer {
+
+    private val _limit = MutableStateFlow<SleepLimit?>(null)
+
+    /** null: sin temporizador. */
+    val limit: StateFlow<SleepLimit?> = _limit.asStateFlow()
+
+    private var secondsLeft = 0
+
+    fun set(limit: SleepLimit?) {
+        secondsLeft = (limit as? SleepLimit.Minutes)?.let { it.left * 60 } ?: 0
+        _limit.value = limit
+    }
+
+    /** Descuenta un segundo escuchado. Devuelve true si se llegó al límite. */
+    fun onSecondPlayed(): Boolean {
+        if (_limit.value !is SleepLimit.Minutes) return false
+        secondsLeft--
+        _limit.value = if (secondsLeft > 0) SleepLimit.Minutes((secondsLeft + 59) / 60) else null
+        return secondsLeft == 0
+    }
+
+    /** La voz pasó de un capítulo a otro. Devuelve true si se llegó al límite; retroceder no cuenta. */
+    fun onChapterChanged(from: Int, to: Int): Boolean {
+        if (_limit.value != SleepLimit.EndOfChapter || to <= from) return false
+        _limit.value = null
+        return true
+    }
+}

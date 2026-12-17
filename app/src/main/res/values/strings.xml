@@ -63,6 +63,13 @@
     <string name="tts_pick">Elegir frase</string>
     <string name="tts_pick_hint">Toca la frase desde la que quieres escuchar</string>
 
+    <string name="sleep_timer">Temporizador</string>
+    <string name="sleep_timer_title">Pausar la lectura</string>
+    <string name="sleep_timer_minutes">En %1$d minutos</string>
+    <string name="sleep_timer_chapter">Al final del capítulo</string>
+    <string name="sleep_timer_off">Quitar temporizador</string>
+    <string name="sleep_timer_active_minutes">Temporizador: quedan %1$d min</string>
+    <string name="sleep_timer_active_chapter">Temporizador: al final del capítulo</string>
     <string name="tts_problem_title">No se puede leer en voz alta</string>
     <string name="tts_no_voice">No hay ninguna voz instalada para %1$s. Instálala en los ajustes de voz de Android: elige el motor, abre sus ajustes e instala los datos de voz del idioma.</string>
     <string name="tts_problem_engine">El motor de voz de Android no responde. Comprueba en los ajustes de voz que haya uno instalado y activo.</string>
