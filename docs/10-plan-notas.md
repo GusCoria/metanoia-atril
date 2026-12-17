@@ -1,6 +1,6 @@
 # Plan de la Fase 3: notas (2026-12-17)
 
-**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapa 1 implementada; etapas 2 a 4 pendientes. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapas 1 y 2 implementadas; etapas 3 y 4 pendientes. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
 
 ## Etapas
 | Etapa | Contenido |
@@ -38,7 +38,7 @@ Importar Markdown (RF-NOT-022) sigue para una versión posterior (`03`, §3).
 | N-5 | El título automático de una cita repite sus primeras palabras | Guardarlo, pero no mostrarlo en la ficha. Servirá para la papelera, la búsqueda y la exportación |
 
 ## Datos
-Tabla `notes` (base de datos, versión 6, con migración automática):
+Tabla `notes` (base de datos, versión 6, con migración automática; la versión 7 añade la asociación actual, ver etapa 2):
 - Identificador estable (UUID), como piden las copias de seguridad (`03`, §5).
 - Libro por su huella, más una copia del título, el autor y el capítulo, para que la nota sobreviva al libro (RF-NOT-017).
 - Cita, ubicación completa de Readium y página.
@@ -92,4 +92,12 @@ Implementada como está descrita arriba, con estos detalles:
 - La ficha muestra el título solo si no es el automático: repetiría el principio de la cita o del texto (como N-5).
 - El detalle muestra "Editada: fecha" si se modificó más de un minuto después de crearse.
 
-**Pendiente de la etapa 2:** crear desde Mis notas una nota ya asociada a un libro y capítulo (RF-NOT-004) y cambiar o quitar la asociación (RF-NOT-006). Necesita separar la ubicación original de la asociación actual en la tabla; ver la propuesta en el resumen de la tarea.
+**Asociación con libro y capítulo (2026-12-17, aprobada por el usuario):**
+- Base de datos, **versión 7**: las columnas de libro, capítulo, cita y página son la **ubicación original** y no cambian nunca. Las nuevas `linked_*` guardan la **asociación actual** (RF-NOT-006). La migración copia la original en la actual en las notas existentes.
+- En el detalle: "Asociar a un libro" (nota sin libro) o "Cambiar libro o capítulo" y "Quitar libro". Se elige el libro de la biblioteca y después un capítulo de su índice, o "Sin capítulo". Una nota nueva de Mis notas se asocia así (RF-NOT-004).
+- Asociada a otro libro o a ninguno, el detalle muestra "Original: libro · capítulo" y la ficha deja de mostrar la página.
+- "Ir al capítulo" si se eligió un capítulo; "Ir a la página" si sigue en su libro original. Abrir el libro así mueve su última posición, como ya hacía "Ir a la página".
+- Cambiar la asociación no cambia la fecha de modificación (RF-NOT-010 solo la liga al título y al texto).
+- El tipo de nota (RF-NOT-002) se reconoce por lo que muestra: cita, libro o ninguno de los dos.
+
+Etapa 2 completa.

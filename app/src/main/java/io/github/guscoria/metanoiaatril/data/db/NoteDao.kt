@@ -35,6 +35,13 @@ interface NoteDao {
     @Query("DELETE FROM notes WHERE id = :id AND quote IS NULL AND content = '' AND title = ''")
     suspend fun deleteIfEmpty(id: String)
 
+    /** Cambia o quita (todo null) la asociación actual. No es una edición del texto: no cambia la fecha (RF-NOT-010). */
+    @Query(
+        "UPDATE notes SET linked_book_hash = :hash, linked_book_title = :title, linked_book_authors = :authors, " +
+            "linked_chapter = :chapter, linked_chapter_href = :chapterHref WHERE id = :id",
+    )
+    suspend fun updateLink(id: String, hash: String?, title: String?, authors: String?, chapter: String?, chapterHref: String?)
+
     /** null la saca de la papelera. */
     @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id = :id")
     suspend fun setDeleted(id: String, deletedAt: Long?)

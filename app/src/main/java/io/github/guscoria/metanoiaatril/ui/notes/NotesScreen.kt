@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -166,6 +167,8 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
     val editor = remember { NoteEditorState() }
     // Una sola vez: al girar o volver a la nota no se abre otra vez el teclado.
     var focusEditor by rememberSaveable { mutableStateOf(isNew) }
+    var linking by rememberSaveable { mutableStateOf(false) }
+    if (linking) LinkBookDialog(viewModel, onDismiss = { linking = false })
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
     Scaffold(
         bottomBar = { FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
@@ -203,6 +206,15 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     lineHeight = 33.sp,
                 )
             }
+            // Asociada a otro libro o a ninguno: la ubicación original queda como referencia (RF-NOT-006).
+            if (current.note.bookTitle != null && !current.note.inOriginalBook) {
+                Text(
+                    stringResource(R.string.notes_origin, listOfNotNull(current.note.bookTitle, current.note.chapter).joinToString(" · ")),
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 stringResource(R.string.notes_my_text),
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
@@ -229,9 +241,21 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (current.book != null && current.note.locatorJson != null) {
-                TextButton(onClick = { onGoToPage(current.book.id) }, Modifier.padding(horizontal = 4.dp)) {
-                    Text(stringResource(R.string.notes_go_to_page))
+            val goTo = when {
+                current.book == null -> null
+                current.note.linkedChapterHref != null -> R.string.notes_go_to_chapter
+                current.note.inOriginalBook && current.note.locatorJson != null -> R.string.notes_go_to_page
+                else -> null
+            }
+            FlowRow(Modifier.padding(horizontal = 4.dp)) {
+                if (goTo != null && current.book != null) {
+                    TextButton(onClick = { onGoToPage(current.book.id) }) { Text(stringResource(goTo)) }
+                }
+                if (current.note.linkedBookHash == null) {
+                    TextButton(onClick = { linking = true }) { Text(stringResource(R.string.notes_link)) }
+                } else {
+                    TextButton(onClick = { linking = true }) { Text(stringResource(R.string.notes_change_link)) }
+                    TextButton(onClick = viewModel::unlink) { Text(stringResource(R.string.notes_unlink)) }
                 }
             }
         }
@@ -276,22 +300,22 @@ private fun MyText(text: String, modifier: Modifier) {
     }
 }
 
-/** Portada, título, autor y capítulo. Sin el libro se conservan los datos guardados en la nota (RF-NOT-017). */
+/** Portada, título, autor y capítulo asociados. Sin el libro se conservan los datos guardados en la nota (RF-NOT-017). */
 @Composable
 private fun BookHeader(card: NoteCard, coverWidth: Dp) {
     val note = card.note
-    if (note.bookTitle == null) return
+    val bookTitle = note.linkedBookTitle ?: return
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         card.book?.let { Cover(it, Modifier.width(coverWidth).aspectRatio(COVER_RATIO)) }
         Column(Modifier.padding(start = if (card.book != null) 12.dp else 0.dp)) {
-            Text(note.bookTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(bookTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val details = if (card.book == null) {
-                listOfNotNull(note.bookAuthors, stringResource(R.string.notes_book_unavailable))
+                listOfNotNull(note.linkedBookAuthors, stringResource(R.string.notes_book_unavailable))
             } else {
-                listOfNotNull(note.bookAuthors, note.chapter)
+                listOfNotNull(note.linkedBookAuthors, note.linkedChapter)
             }
             if (details.isNotEmpty()) {
                 Text(
@@ -311,7 +335,8 @@ private fun NoteFooter(note: NoteEntity, modifier: Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         val style = MaterialTheme.typography.bodySmall
         val color = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(note.page?.let { stringResource(R.string.notes_page, it) }.orEmpty(), style = style, color = color)
+        // La página es de la ubicación original: en otro libro no significa nada.
+        Text(note.page?.takeIf { note.inOriginalBook }?.let { stringResource(R.string.notes_page, it) }.orEmpty(), style = style, color = color)
         Text(noteDate(note.createdAt), style = style, color = color)
     }
 }

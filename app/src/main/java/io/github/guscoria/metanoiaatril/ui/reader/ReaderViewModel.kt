@@ -78,6 +78,9 @@ private fun List<Link>.toTocEntries(depth: Int = 0): List<TocEntry> = flatMap { 
         link.children.toTocEntries(depth + 1)
 }
 
+private fun Publication.chapterStart(href: String): Locator? =
+    tableOfContents.flatMap { it.withDescendants() }.firstOrNull { it.href.toString() == href }?.let(::locatorFromLink)
+
 /** Un archivo sin entrada en el índice pertenece al capítulo anterior. */
 private fun List<Locator>.withChapters(publication: Publication): List<BookPosition> {
     val titles = publication.tableOfContents.flatMap { it.withDescendants() }.groupBy { it.url().removeFragment() }
@@ -271,14 +274,17 @@ class ReaderViewModel @AssistedInject constructor(
     private suspend fun open() {
         val book = repository.getBook(bookId) ?: return fail(ReaderError.BOOK_NOT_FOUND)
         this.book = book
-        val start = noteId?.let { noteRepository.getNote(it)?.locatorJson } ?: book.locatorJson
+        val note = noteId?.let { noteRepository.getNote(it) }
+        // Desde una nota: a su capítulo si el usuario eligió uno; si no, a su cita o página original.
+        val start = note?.takeIf { it.linkedChapterHref == null }?.locatorJson ?: book.locatorJson
         when (val result = epubOpener.open(book.fileUri.toUri())) {
             is EpubOpenResult.Success -> {
                 publication = result.publication
                 val openBook = OpenBook(
                     bookId = bookId,
                     publication = result.publication,
-                    initialLocator = start?.let { repository.parseLocator(bookId, it) },
+                    initialLocator = note?.linkedChapterHref?.let { href -> result.publication.chapterStart(href) }
+                        ?: start?.let { repository.parseLocator(bookId, it) },
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
                     readingMeter = readingLog.meter(book.contentHash, SessionKind.READ),
                 )

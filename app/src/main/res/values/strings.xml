@@ -194,6 +194,14 @@
     <string name="notes_deleted">Nota eliminada</string>
     <string name="notes_my_text">Mi texto</string>
     <string name="notes_new">Nueva nota</string>
+    <string name="notes_go_to_chapter">Ir al capítulo</string>
+    <string name="notes_link">Asociar a un libro</string>
+    <string name="notes_change_link">Cambiar libro o capítulo</string>
+    <string name="notes_unlink">Quitar libro</string>
+    <string name="notes_pick_book">Elige un libro</string>
+    <string name="notes_pick_chapter">Elige un capítulo</string>
+    <string name="notes_no_chapter">Sin capítulo</string>
+    <string name="notes_origin">Original: %1$s</string>
     <string name="notes_title_hint">Título</string>
     <string name="notes_edited">Editada: %1$s</string>
     <string name="notes_text_hint">Añade un texto</string>

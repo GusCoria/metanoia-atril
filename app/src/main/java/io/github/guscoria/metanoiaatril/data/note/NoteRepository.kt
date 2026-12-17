@@ -36,6 +36,10 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
             title = autoTitle(quote),
             createdAt = now,
             modifiedAt = now,
+            linkedBookHash = book.contentHash,
+            linkedBookTitle = book.title,
+            linkedBookAuthors = book.authors,
+            linkedChapter = chapter,
         )
         dao.insert(note)
         return note.id
@@ -58,8 +62,19 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
             title = "",
             createdAt = 0,
             modifiedAt = 0,
+            linkedBookHash = book.contentHash,
+            linkedBookTitle = book.title,
+            linkedBookAuthors = book.authors,
+            linkedChapter = chapter,
         ),
     )
+
+    /** Asocia la nota a [book] y, si se elige, a un capítulo de su índice (RF-NOT-004, RF-NOT-006). */
+    suspend fun link(id: String, book: BookEntity, chapter: String?, chapterHref: String?) =
+        dao.updateLink(id, book.contentHash, book.title, book.authors, chapter, chapterHref)
+
+    /** Quita la asociación; la ubicación original se conserva como referencia (RF-NOT-006). */
+    suspend fun unlink(id: String) = dao.updateLink(id, null, null, null, null, null)
 
     private suspend fun insert(note: NoteEntity): String {
         val now = System.currentTimeMillis()

@@ -11,7 +11,11 @@ import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
+import androidx.core.net.toUri
+import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
+import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import javax.inject.Inject
+import org.readium.r2.shared.publication.Link
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Una nota y su libro; [book] es null si el libro ya no está en la biblioteca (RF-NOT-017). */
+/** Una nota y el libro al que está asociada; [book] es null si no tiene o ya no está en la biblioteca (RF-NOT-017). */
 data class NoteCard(val note: NoteEntity, val book: BookEntity?)
 
 @HiltViewModel
@@ -34,7 +38,7 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
     /** null mientras carga. */
     val cards: StateFlow<List<NoteCard>?> = combine(notes.observeNotes(), books.observeBooks()) { list, library ->
         val byHash = library.associateBy { it.contentHash }
-        list.map { NoteCard(it, it.bookHash?.let(byHash::get)) }
+        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get)) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val lastDeleted: StateFlow<String?> = notes.lastDeleted
@@ -61,6 +65,7 @@ class NoteViewModel @AssistedInject constructor(
     private val notes: NoteRepository,
     books: BookRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
+    private val epubOpener: EpubOpener,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -69,8 +74,30 @@ class NoteViewModel @AssistedInject constructor(
     }
 
     val card: StateFlow<NoteCard?> = combine(notes.observeNote(noteId), books.observeBooks()) { note, library ->
-        note?.let { NoteCard(it, library.firstOrNull { book -> book.contentHash == it.bookHash }) }
+        note?.let { NoteCard(it, library.firstOrNull { book -> book.contentHash == it.linkedBookHash }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Libros a los que se puede asociar la nota. */
+    val library: StateFlow<List<BookEntity>> = books.observeBooks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    /** Índice del libro, para elegir capítulo; vacío si el archivo no se puede abrir. */
+    suspend fun chapters(book: BookEntity): List<Chapter> {
+        val result = epubOpener.open(book.fileUri.toUri()) as? EpubOpenResult.Success ?: return emptyList()
+        return try {
+            result.publication.tableOfContents.toChapters()
+        } finally {
+            result.publication.close()
+        }
+    }
+
+    fun link(book: BookEntity, chapter: Chapter?) {
+        viewModelScope.launch { notes.link(noteId, book, chapter?.title, chapter?.href) }
+    }
+
+    fun unlink() {
+        viewModelScope.launch { notes.unlink(noteId) }
+    }
 
     private val edits = MutableStateFlow(Pending())
 
@@ -110,6 +137,14 @@ class NoteViewModel @AssistedInject constructor(
             onDone()
         }
     }
+}
+
+/** Entrada del índice de un libro. */
+data class Chapter(val title: String, val depth: Int, val href: String)
+
+private fun List<Link>.toChapters(depth: Int = 0): List<Chapter> = flatMap { link ->
+    listOfNotNull(link.title?.takeIf(String::isNotBlank)?.let { Chapter(it, depth, link.href.toString()) }) +
+        link.children.toChapters(depth + 1)
 }
 
 private const val STOP_TIMEOUT_MS = 5_000L

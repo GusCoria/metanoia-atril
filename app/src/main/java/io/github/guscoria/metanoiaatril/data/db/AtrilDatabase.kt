@@ -8,7 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 4, to = 5, spec = CopyFinishedBooks::class),
         // 5 → 6: añade las notas (notes).
         AutoMigration(from = 5, to = 6),
+        // 6 → 7: separa la asociación actual de las notas de su ubicación original (RF-NOT-006).
+        AutoMigration(from = 6, to = 7, spec = CopyNoteLinks::class),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -35,6 +37,16 @@ internal class CopyFinishedBooks : AutoMigrationSpec {
     override fun onPostMigrate(db: SupportSQLiteDatabase) {
         db.execSQL(
             "INSERT INTO finished_readings (book_hash, finished_at) SELECT content_hash, finished_at FROM books WHERE finished_at IS NOT NULL",
+        )
+    }
+}
+
+/** Las notas que ya existían siguen asociadas al libro y capítulo donde se crearon. */
+internal class CopyNoteLinks : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE notes SET linked_book_hash = book_hash, linked_book_title = book_title, " +
+                "linked_book_authors = book_authors, linked_chapter = chapter",
         )
     }
 }

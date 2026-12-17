@@ -36,6 +36,30 @@ class NoteDaoTest {
     }
 
     @Test
+    fun cambiarLaAsociacionConservaLaUbicacionOriginal() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()
+        try {
+            val dao = database.noteDao()
+            dao.insert(
+                NoteEntity(
+                    "n", "aaa", "Libro A", null, "I", "Cita", null, 3, title = "Cita", createdAt = 1, modifiedAt = 1,
+                    linkedBookHash = "aaa", linkedBookTitle = "Libro A",
+                ),
+            )
+            assertEquals(true, dao.get("n")?.inOriginalBook)
+            dao.updateLink("n", "bbb", "Libro B", null, "II", "cap2.xhtml")
+            val moved = dao.get("n")!!
+            assertEquals(listOf("aaa", "Libro A", "I", "Cita", "bbb", "II"), with(moved) { listOf(bookHash, bookTitle, chapter, quote, linkedBookHash, linkedChapter) })
+            assertEquals(false to 1L, moved.inOriginalBook to moved.modifiedAt)
+            dao.updateLink("n", null, null, null, null, null)
+            assertEquals(null to "Cita", dao.get("n")?.let { it.linkedBookHash to it.quote })
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun elTituloAutomaticoSoloLlenaUnTituloVacio() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()

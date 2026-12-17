@@ -8,6 +8,9 @@ import androidx.room.PrimaryKey
 /**
  * Una nota de Mis notas (RF-NOT, docs/10). Guarda una copia del libro, el autor y el capítulo para que la nota se
  * conserve si el libro se elimina (RF-NOT-017); el libro se reconoce por su huella.
+ *
+ * Dos ubicaciones distintas (RF-NOT-006): la original (libro, capítulo, cita y página donde se creó), que no cambia
+ * nunca, y la asociación actual (`linked_*`), que el usuario puede cambiar o quitar.
  */
 @Entity(tableName = "notes", indices = [Index("book_hash")])
 data class NoteEntity(
@@ -30,4 +33,13 @@ data class NoteEntity(
     @ColumnInfo(name = "modified_at") val modifiedAt: Long,
     /** Cuándo se envió a la papelera; null si no está en ella. */
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
-)
+    @ColumnInfo(name = "linked_book_hash") val linkedBookHash: String? = null,
+    @ColumnInfo(name = "linked_book_title") val linkedBookTitle: String? = null,
+    @ColumnInfo(name = "linked_book_authors") val linkedBookAuthors: String? = null,
+    @ColumnInfo(name = "linked_chapter") val linkedChapter: String? = null,
+    /** Capítulo elegido por el usuario (href del índice del EPUB): se vuelve a él en lugar de a la página original. */
+    @ColumnInfo(name = "linked_chapter_href") val linkedChapterHref: String? = null,
+) {
+    /** Sigue asociada al libro donde se creó: la página y la cita originales le corresponden. */
+    val inOriginalBook: Boolean get() = bookHash != null && linkedBookHash == bookHash
+}
