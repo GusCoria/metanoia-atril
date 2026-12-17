@@ -63,6 +63,12 @@
     <string name="tts_pick">Elegir frase</string>
     <string name="tts_pick_hint">Toca la frase desde la que quieres escuchar</string>
 
+    <string name="tts_problem_title">No se puede leer en voz alta</string>
+    <string name="tts_no_voice">No hay ninguna voz instalada para %1$s. Instálala en los ajustes de voz de Android: elige el motor, abre sus ajustes e instala los datos de voz del idioma.</string>
+    <string name="tts_problem_engine">El motor de voz de Android no responde. Comprueba en los ajustes de voz que haya uno instalado y activo.</string>
+    <string name="tts_problem_book">Este libro no contiene texto que se pueda leer.</string>
+    <string name="tts_open_settings">Ajustes de voz de Android</string>
+
     <!-- Marca "dónde me quedé" -->
     <string name="mark">Marca de lectura</string>
     <string name="mark_go">Ir a la marca</string>
@@ -73,6 +79,14 @@
     <string name="settings_tab_text">Texto</string>
     <string name="settings_tab_layout">Diseño</string>
     <string name="settings_tab_display">Pantalla</string>
+    <string name="settings_tab_voice">Voz</string>
+    <string name="settings_tts_speed">Velocidad</string>
+    <string name="settings_tts_speed_detail">Al cambiarla, la lectura se pausa.</string>
+    <string name="settings_tts_pitch">Tono</string>
+    <string name="settings_tts_voice">Voz para libros en %1$s</string>
+    <string name="settings_tts_voice_default">Predeterminada del sistema</string>
+    <string name="settings_tts_voice_name">Voz %1$d</string>
+    <string name="settings_tts_test">Probar: %1$s</string>
     <string name="settings_font_size">Tamaño del texto</string>
     <string name="settings_font">Tipo de letra</string>
     <string name="settings_line_height">Interlineado</string>

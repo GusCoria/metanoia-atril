@@ -42,6 +42,11 @@ data class ReaderSettings(
     val keepScreenOn: Boolean = false,
     val distractionFree: Boolean = false,
     val volumeKeys: Boolean = false,
+    // Voz (RF-TTS-002, RF-TTS-006)
+    val ttsSpeed: Double = 1.0,
+    val ttsPitch: Double = 1.0,
+    /** Voz elegida por idioma ("es" → identificador del motor). Sin entrada: la predeterminada del motor. */
+    val ttsVoices: Map<String, String> = emptyMap(),
 ) {
     /** Aplica un cambio de texto que solo tiene efecto sin los estilos del libro. */
     fun withTextOverride(change: (ReaderSettings) -> ReaderSettings): ReaderSettings =

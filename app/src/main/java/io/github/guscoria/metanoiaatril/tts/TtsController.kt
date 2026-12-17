@@ -8,6 +8,8 @@ import android.content.Intent
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Job
@@ -16,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -23,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.readium.navigator.media.tts.AndroidTtsNavigator
 import org.readium.navigator.media.tts.TtsNavigator
 import org.readium.navigator.media.tts.TtsNavigatorFactory
+import org.readium.navigator.media.tts.android.AndroidTtsEngine
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -30,6 +34,12 @@ import org.readium.r2.shared.util.getOrElse
 
 /** Lectura en voz alta en curso de un libro. */
 class TtsSession(val bookId: Long, val navigator: AndroidTtsNavigator)
+
+/** Motivo por el que no se puede leer en voz alta, para informar al usuario (RF-TTS-002). */
+enum class TtsProblem { NO_VOICE, ENGINE, UNSUPPORTED_BOOK }
+
+/** Idioma principal del libro según sus metadatos; si no lo declara, el del dispositivo (igual que Readium). */
+val Publication.speechLocale: Locale get() = metadata.language?.locale ?: Locale.getDefault()
 
 /**
  * Dueño de la lectura en voz alta (RF-TTS-001: motor TTS de Android vía Readium). Es único en la app porque la
@@ -40,14 +50,33 @@ class TtsSession(val bookId: Long, val navigator: AndroidTtsNavigator)
 class TtsController @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: BookRepository,
+    private val settingsRepository: ReaderSettingsRepository,
 ) {
 
     // El navegador de Readium y su reproductor Media3 deben usarse en el hilo principal.
     private val scope = MainScope()
     private var sessionJob: Job? = null
 
+    /** Voz elegida para el idioma del libro en curso; lee también los fragmentos en idiomas sin voz. */
+    private var chosenVoiceId: String? = null
+
     private val _session = MutableStateFlow<TtsSession?>(null)
     val session: StateFlow<TtsSession?> = _session.asStateFlow()
+
+    private val _problem = MutableStateFlow<TtsProblem?>(null)
+
+    /** Último fallo, hasta que el usuario lo cierra con [dismissProblem]. */
+    val problem: StateFlow<TtsProblem?> = _problem.asStateFlow()
+
+    fun dismissProblem() {
+        _problem.value = null
+    }
+
+    private fun fail(problem: TtsProblem, detail: String) {
+        Log.w(TAG, detail)
+        stop()
+        _problem.value = problem
+    }
 
     /**
      * Prepara la lectura de [publication] en [from] (o al principio) y la inicia si [play]. Devuelve false si no es
@@ -58,9 +87,27 @@ class TtsController @Inject constructor(
     suspend fun start(bookId: Long, publication: Publication, from: Locator?, play: Boolean = true): Boolean {
         val replaced = _session.value
         replaced?.navigator?.pause()
-        val factory = TtsNavigatorFactory(context.applicationContext as Application, publication) ?: run {
-            Log.w(TAG, "El libro $bookId no admite lectura en voz alta")
-            stop()
+        // Sin esta comprobación se leería con una voz de otro idioma, o con una en línea, que envía el texto a un servidor.
+        val language = publication.speechLocale
+        val tester = VoiceTester(context, language)
+        val voices = try {
+            tester.options.filterNotNull().first()
+        } finally {
+            tester.close()
+        }
+        if (!voices.canSpeak) {
+            fail(TtsProblem.NO_VOICE, "Sin voz para ${language.toLanguageTag()}")
+            return false
+        }
+        val factory = TtsNavigatorFactory(
+            context.applicationContext as Application,
+            publication,
+            voiceSelector = { fragment, available ->
+                val id = voices.voiceFor(fragment?.locale ?: language, chosenVoiceId)
+                available.firstOrNull { it.id.value == id }
+            },
+        ) ?: run {
+            fail(TtsProblem.UNSUPPORTED_BOOK, "El libro $bookId no admite lectura en voz alta")
             return false
         }
         val navigator = factory.createNavigator(
@@ -68,9 +115,10 @@ class TtsController @Inject constructor(
                 override fun onStopRequested() = stop()
             },
             initialLocator = from,
+            initialPreferences = settingsRepository.settings.first().toTtsPreferences(),
         ).getOrElse { error ->
-            Log.w(TAG, "No se pudo iniciar el TTS: ${error.message}")
-            stop()
+            val unsupported = error is TtsNavigatorFactory.Error.UnsupportedPublication
+            fail(if (unsupported) TtsProblem.UNSUPPORTED_BOOK else TtsProblem.ENGINE, "No se pudo iniciar el TTS: ${error.message}")
             return false
         }
         from?.text?.highlight?.let { navigator.skipToSentence(it) }
@@ -91,11 +139,48 @@ class TtsController @Inject constructor(
                 navigator.location.map { it.utteranceLocator }.distinctUntilChanged()
                     .collect { repository.saveTtsPosition(bookId, it) }
             }
+            launch { applySettings(navigator, language) }
+            launch { handleFailures(navigator, language) }
             // Al final del libro la lectura se detiene, sin marcarlo como terminado (doc 03, §1.1).
             navigator.playback.first { it.state is TtsNavigator.State.Ended }
             stop()
         }
         return true
+    }
+
+    /** Los cambios del panel se aplican al momento. Cambiar la velocidad pausa la lectura (RF-TTS-006). */
+    private suspend fun applySettings(navigator: AndroidTtsNavigator, language: Locale) {
+        settingsRepository.settings.distinctUntilChanged().collect { settings ->
+            chosenVoiceId = settings.ttsVoices[language.language]
+            val preferences = settings.toTtsPreferences()
+            val current = navigator.settings.value
+            if (preferences.speed != current.speed) navigator.pause()
+            navigator.submitPreferences(
+                preferences.copy(language = current.language.takeIf { current.overrideContentLanguage }),
+            )
+        }
+    }
+
+    private suspend fun handleFailures(navigator: AndroidTtsNavigator, language: Locale) {
+        navigator.playback.map { it.state }.distinctUntilChanged().collect { state ->
+            if (state !is TtsNavigator.State.Failure) return@collect
+            val cause = (state.error as? TtsNavigator.Error.EngineError<*>)?.cause
+            val missing = (cause as? AndroidTtsEngine.Error.LanguageMissingData)?.language?.locale
+            if (missing != null && !isSameLanguage(missing, language)) {
+                // RF-TTS-011: un fragmento en otro idioma sin voz se lee con la principal.
+                // shortcut: Readium solo permite forzarla para el resto de la lectura, no para un fragmento.
+                val preferences = settingsRepository.settings.first().toTtsPreferences()
+                navigator.submitPreferences(preferences.copy(language = navigator.settings.value.language))
+                navigator.play()
+                return@collect
+            }
+            val noVoice = missing != null || cause == AndroidTtsEngine.Error.NotInstalledYet
+            fail(if (noVoice) TtsProblem.NO_VOICE else TtsProblem.ENGINE, "Fallo del TTS: ${cause?.message ?: state.error.message}")
+        }
+    }
+
+    fun pause() {
+        _session.value?.navigator?.pause()
     }
 
     fun togglePlayPause() {

@@ -14,6 +14,8 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import io.github.guscoria.metanoiaatril.tts.TtsController
+import io.github.guscoria.metanoiaatril.tts.TtsProblem
+import io.github.guscoria.metanoiaatril.tts.speechLocale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +42,7 @@ sealed interface ReaderUiState {
         val progress: StateFlow<ReadingProgress>,
         val picking: StateFlow<SentencePick?>,
         val toc: List<TocEntry>,
+        val voice: VoicePanelBook,
     ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
@@ -123,6 +126,10 @@ class ReaderViewModel @AssistedInject constructor(
         mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
     }
 
+    val ttsProblem: StateFlow<TtsProblem?> = ttsController.problem
+
+    fun dismissTtsProblem() = ttsController.dismissProblem()
+
     fun stopListening() {
         if (ttsController.session.value?.bookId == bookId) ttsController.stop()
     }
@@ -155,6 +162,11 @@ class ReaderViewModel @AssistedInject constructor(
                     progress = openBook.progress,
                     picking = openBook.picking,
                     toc = result.publication.tableOfContents.toTocEntries(),
+                    voice = VoicePanelBook(
+                        language = result.publication.speechLocale,
+                        sample = { mark.value?.text?.highlight?.take(SAMPLE_MAX_CHARS) ?: book.title },
+                        onBeforeTest = ttsController::pause,
+                    ),
                 )
                 // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
                 val total = result.publication.positions().size
@@ -176,11 +188,13 @@ class ReaderViewModel @AssistedInject constructor(
     override fun onCleared() {
         // La voz usa la publicación: hay que detenerla antes de cerrarla.
         stopListening()
+        dismissTtsProblem()
         if (session.current?.bookId == bookId) session.current = null
         publication?.close()
     }
 
     private companion object {
         const val TAG = "ReaderViewModel"
+        const val SAMPLE_MAX_CHARS = 200
     }
 }

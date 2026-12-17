@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +50,9 @@ class ReaderSettingsRepository @Inject constructor(
             keepScreenOn = this[KEEP_SCREEN_ON] ?: d.keepScreenOn,
             distractionFree = this[DISTRACTION_FREE] ?: d.distractionFree,
             volumeKeys = this[VOLUME_KEYS] ?: d.volumeKeys,
+            ttsSpeed = this[TTS_SPEED] ?: d.ttsSpeed,
+            ttsPitch = this[TTS_PITCH] ?: d.ttsPitch,
+            ttsVoices = this[TTS_VOICES]?.associate { it.substringBefore('=') to it.substringAfter('=') } ?: d.ttsVoices,
         )
     }
 
@@ -74,6 +78,9 @@ class ReaderSettingsRepository @Inject constructor(
         this[KEEP_SCREEN_ON] = s.keepScreenOn
         this[DISTRACTION_FREE] = s.distractionFree
         this[VOLUME_KEYS] = s.volumeKeys
+        this[TTS_SPEED] = s.ttsSpeed
+        this[TTS_PITCH] = s.ttsPitch
+        this[TTS_VOICES] = s.ttsVoices.map { (language, voice) -> "$language=$voice" }.toSet()
     }
 
     /** Un valor guardado que ya no existe (p. ej. un tema retirado) vuelve al predeterminado sin fallar. */
@@ -102,5 +109,8 @@ class ReaderSettingsRepository @Inject constructor(
         val KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
         val DISTRACTION_FREE = booleanPreferencesKey("reader_distraction_free")
         val VOLUME_KEYS = booleanPreferencesKey("reader_volume_keys")
+        val TTS_SPEED = doublePreferencesKey("tts_speed")
+        val TTS_PITCH = doublePreferencesKey("tts_pitch")
+        val TTS_VOICES = stringSetPreferencesKey("tts_voices")
     }
 }

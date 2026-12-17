@@ -93,6 +93,8 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
                 onChapter = viewModel::goToChapter,
                 onBack = onBack,
             )
+            val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
+            problem?.let { TtsProblemDialog(it, current.voice.language, viewModel::dismissTtsProblem) }
         }
         is ReaderUiState.Error -> Surface(Modifier.fillMaxSize()) { ReaderErrorMessage(current.reason, onBack) }
     }
@@ -215,6 +217,7 @@ private fun ReaderContent(
             ReaderSettingsPanel(
                 settings = settings,
                 onChange = onSettingsChange,
+                voice = state.voice,
                 onDismiss = { showSettings = false },
                 modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(12.dp),
             )

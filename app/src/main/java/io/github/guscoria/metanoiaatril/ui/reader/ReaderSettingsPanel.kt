@@ -66,6 +66,7 @@ private enum class SettingsTab(@param:StringRes val label: Int) {
     TEXT(R.string.settings_tab_text),
     LAYOUT(R.string.settings_tab_layout),
     DISPLAY(R.string.settings_tab_display),
+    VOICE(R.string.settings_tab_voice),
 }
 
 /**
@@ -77,6 +78,7 @@ private enum class SettingsTab(@param:StringRes val label: Int) {
 fun ReaderSettingsPanel(
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+    voice: VoicePanelBook,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,6 +107,7 @@ fun ReaderSettingsPanel(
                     SettingsTab.TEXT -> TextSettings(settings, onChange)
                     SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
                     SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
+                    SettingsTab.VOICE -> VoiceSettings(settings, voice, onChange)
                 }
             }
         }
@@ -210,7 +213,7 @@ private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Re
 
 /** Deslizador que aplica el valor al soltarlo: cada cambio repagina el libro, no conviene hacerlo en cada fotograma. */
 @Composable
-private fun SettingSlider(
+internal fun SettingSlider(
     @StringRes label: Int,
     value: Double,
     range: ClosedFloatingPointRange<Double>,
@@ -297,7 +300,7 @@ private fun Label(@StringRes text: Int) {
 }
 
 @Composable
-private fun Detail(@StringRes text: Int) {
+internal fun Detail(@StringRes text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

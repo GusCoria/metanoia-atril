@@ -1,6 +1,6 @@
 # Propuesta de la Fase 2: lectura en voz alta (TTS) (2026-12-17)
 
-**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo) y 2 (controles y seguimiento) hechas; ver secciones 5 y 6. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
+**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo), 2 (controles y seguimiento) y 3 (voz) hechas; ver secciones 5, 6 y 7. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
 
 ## 1. Dependencias propuestas (comprobadas en Maven el 2026-12-17)
 | Dependencia | Versión | Para qué |
@@ -48,7 +48,7 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 **Pendiente para las etapas siguientes:**
 - **Unidad de lectura:** Readium divide por **frases** y RF-TTS-004/005 pide **párrafos**. El usuario decidió mantener las frases (sección 6).
 - **Notificación:** solo muestra pausar; faltan retroceder y avanzar (RF-TTS-008, etapa 4).
-- **Fallos de voz:** idioma sin voz instalada y prueba de voz (etapa 3).
+- **Fallos de voz:** idioma sin voz instalada y prueba de voz. Resuelto en la etapa 3.
 
 ## 6. Resultado de la etapa 2, controles y seguimiento (2026-12-17, emulador API 37)
 **Decisión del usuario (2026-12-17), modifica RF-TTS-004/005 y D-TTS-3:** la voz lee **por frases**, no por párrafos. Se probó por párrafos y, al interrumpir, había que repetir el párrafo entero. También pidió la marca "dónde me quedé".
@@ -73,3 +73,23 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 - `TtsNavigator.go()` mueve la voz sin actualizar `location`: el resaltado y la posición guardada se quedan en el texto antiguo. Para saltar se crea otro navegador en el punto elegido (`TtsController.start`).
 - Añade 40 dp de margen vertical en modo paginado, pero no siempre llega a aplicarlo, y el capítulo cambiaba de páginas tras un salto. Se anula en `dimens.xml`.
 - Solo sabe empezar al inicio de un párrafo. Para empezar en una frase, se avanza en pausa hasta encontrarla (`skipToSentence`).
+
+## 7. Resultado de la etapa 3, voz (2026-12-17, emulador API 37 con Speech Services de Google)
+| Requisito | Cómo queda |
+|---|---|
+| Idioma (RF-TTS-002) | El de los metadatos del EPUB; si no lo declara, el del dispositivo |
+| Elegir voz (RF-TTS-002) | Pestaña "Voz" del panel "Aa": voces instaladas para el idioma del libro. Se recuerda una por idioma, para todos los libros |
+| Sin voz instalada (RF-TTS-002) | Aviso con los pasos y un botón a los ajustes de voz de Android. También avisa si falla el motor o el libro no tiene texto |
+| Prueba de voz (RF-TTS-003) | Lee la frase de la marca (o el título) con la velocidad y el tono actuales. Probar no elige la voz. Pausa la lectura en curso |
+| Velocidad y tono (RF-TTS-006) | De 0,5x a 2,0x. Cambiar la velocidad pausa la lectura; el tono se oculta si el motor no lo admite |
+| Fragmentos en otro idioma (RF-TTS-011) | Voz de ese idioma si está instalada; si no, la principal |
+
+**Solo voces instaladas en el dispositivo.** Las voces en línea no se ofrecen ni se usan: enviarían el texto del libro a un servidor.
+
+**Femenina o masculina:** Android no da ese dato, así que las voces se numeran y se distinguen escuchándolas.
+
+**Verificado a mano:** cambiar la velocidad durante la lectura, elegir y probar voces, ajustes guardados tras cerrar la app a la fuerza, libros en latín, húngaro y finés sin voz, un libro en español con fragmentos en otros idiomas (comprobado en el registro del motor qué voz usa cada uno) y el final del libro, que detiene la lectura.
+**Pruebas automáticas:** 18 unitarias y 9 instrumentadas, todas correctas. Lint sin errores.
+**Sin verificar:** otros motores de voz (Samsung, por ejemplo), un teléfono real y el aviso de fallo del motor.
+
+**Lección:** `TextToSpeech.setLanguage` con un idioma no instalado hace que el motor de Google lo descargue por su cuenta, y `isLanguageAvailable` lo da por disponible. Por eso `VoiceTester` mira las voces instaladas y no llama a `setLanguage` si falta el idioma.
