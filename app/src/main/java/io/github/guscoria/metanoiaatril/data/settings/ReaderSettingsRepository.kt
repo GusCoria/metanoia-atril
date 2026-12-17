@@ -50,6 +50,7 @@ class ReaderSettingsRepository @Inject constructor(
             keepScreenOn = this[KEEP_SCREEN_ON] ?: d.keepScreenOn,
             distractionFree = this[DISTRACTION_FREE] ?: d.distractionFree,
             volumeKeys = this[VOLUME_KEYS] ?: d.volumeKeys,
+            progressScrubbing = this[PROGRESS_SCRUBBING] ?: d.progressScrubbing,
             ttsSpeed = this[TTS_SPEED] ?: d.ttsSpeed,
             ttsPitch = this[TTS_PITCH] ?: d.ttsPitch,
             ttsVoices = this[TTS_VOICES]?.associate { it.substringBefore('=') to it.substringAfter('=') } ?: d.ttsVoices,
@@ -78,6 +79,7 @@ class ReaderSettingsRepository @Inject constructor(
         this[KEEP_SCREEN_ON] = s.keepScreenOn
         this[DISTRACTION_FREE] = s.distractionFree
         this[VOLUME_KEYS] = s.volumeKeys
+        this[PROGRESS_SCRUBBING] = s.progressScrubbing
         this[TTS_SPEED] = s.ttsSpeed
         this[TTS_PITCH] = s.ttsPitch
         this[TTS_VOICES] = s.ttsVoices.map { (language, voice) -> "$language=$voice" }.toSet()
@@ -109,6 +111,7 @@ class ReaderSettingsRepository @Inject constructor(
         val KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
         val DISTRACTION_FREE = booleanPreferencesKey("reader_distraction_free")
         val VOLUME_KEYS = booleanPreferencesKey("reader_volume_keys")
+        val PROGRESS_SCRUBBING = booleanPreferencesKey("reader_progress_scrubbing")
         val TTS_SPEED = doublePreferencesKey("tts_speed")
         val TTS_PITCH = doublePreferencesKey("tts_pitch")
         val TTS_VOICES = stringSetPreferencesKey("tts_voices")

@@ -42,6 +42,8 @@ data class ReaderSettings(
     val keepScreenOn: Boolean = false,
     val distractionFree: Boolean = false,
     val volumeKeys: Boolean = false,
+    /** Mover la barra de progreso del pie manteniéndola pulsada. */
+    val progressScrubbing: Boolean = false,
     // Voz (RF-TTS-002, RF-TTS-006)
     val ttsSpeed: Double = 1.0,
     val ttsPitch: Double = 1.0,

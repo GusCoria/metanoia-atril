@@ -208,6 +208,9 @@ private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Re
     SettingSwitch(R.string.settings_distraction_free, s.distractionFree, R.string.settings_distraction_free_detail) { checked ->
         onChange { it.copy(distractionFree = checked) }
     }
+    SettingSwitch(R.string.settings_progress_scrubbing, s.progressScrubbing, R.string.settings_progress_scrubbing_detail) { checked ->
+        onChange { it.copy(progressScrubbing = checked) }
+    }
     SettingSwitch(R.string.settings_volume_keys, s.volumeKeys) { checked -> onChange { it.copy(volumeKeys = checked) } }
 }
 

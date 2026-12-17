@@ -147,17 +147,13 @@ class ReaderFragment : Fragment() {
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.centerTaps.tryEmit(Unit)
 
-            // Gesto perpendicular al paso de página para abrir el panel: hacia arriba en paginado,
-            // hacia un lado en continuo. Así nunca se confunde con pasar página ni con desplazar el texto.
+            // En paginado, deslizar hacia arriba abre el panel. En continuo no hay gesto libre: vertical desplaza el
+            // texto y horizontal pasa de capítulo; allí se abre con "Aa".
             override fun onDrag(event: DragEvent): Boolean {
-                if (event.type != DragEvent.Type.End) return false
+                if (event.type != DragEvent.Type.End || book.preferences.scroll == true) return false
                 val threshold = SETTINGS_GESTURE_DP * resources.displayMetrics.density
                 val (dx, dy) = event.offset.x to event.offset.y
-                val opens = if (book.preferences.scroll == true) {
-                    abs(dx) > threshold && abs(dx) > GESTURE_DOMINANCE * abs(dy)
-                } else {
-                    -dy > threshold && abs(dy) > GESTURE_DOMINANCE * abs(dx)
-                }
+                val opens = -dy > threshold && abs(dy) > GESTURE_DOMINANCE * abs(dx)
                 return opens && book.settingsGestures.tryEmit(Unit)
             }
         })
@@ -257,9 +253,13 @@ class ReaderFragment : Fragment() {
         private fun isForward(event: DragEvent): Boolean {
             val (dx, dy) = event.offset.x to event.offset.y
             val rtl = navigator.overflow.value.readingProgression == ReadingProgression.RTL
-            val (forward, across) = if (book.preferences.scroll == true) -dy to dx else (if (rtl) dx else -dx) to dy
-            return forward > FINISH_GESTURE_DP * resources.displayMetrics.density && forward > GESTURE_DOMINANCE * abs(across)
+            val sideways = if (rtl) dx else -dx
+            // En continuo se avanza hacia arriba (texto) o hacia un lado (capítulo).
+            return isSwipe(sideways, dy) || (book.preferences.scroll == true && isSwipe(-dy, dx))
         }
+
+        private fun isSwipe(forward: Float, across: Float): Boolean =
+            forward > FINISH_GESTURE_DP * resources.displayMetrics.density && forward > GESTURE_DOMINANCE * abs(across)
     }
 
     private var boundNavigatorJob: Job? = null

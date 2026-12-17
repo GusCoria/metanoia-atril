@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positions
 
@@ -41,6 +42,8 @@ sealed interface ReaderUiState {
         val centerTaps: Flow<Unit>,
         val settingsGestures: Flow<Unit>,
         val progress: StateFlow<ReadingProgress>,
+        /** Páginas del libro, para ir a cualquiera desde la barra de progreso; vacía hasta que Readium las calcula. */
+        val positions: StateFlow<List<BookPosition>>,
         val picking: StateFlow<SentencePick?>,
         val toc: List<TocEntry>,
         val voice: VoicePanelBook,
@@ -54,11 +57,30 @@ enum class ReaderError { BOOK_NOT_FOUND, FILE_UNAVAILABLE, DAMAGED }
 /** Entrada del índice; [depth] es su nivel (0 = capítulo, 1 = sección…). */
 data class TocEntry(val title: String, val depth: Int, val link: Link)
 
+/** Página del libro a la que se puede saltar, con el título de su capítulo según el índice. */
+data class BookPosition(val locator: Locator, val chapter: String?)
+
+/** Página que corresponde a un punto de la barra de progreso ([fraction], de 0 a 1). */
+internal fun positionIndex(fraction: Float, count: Int): Int = (fraction * count).toInt().coerceIn(0, count - 1)
+
 /** Índice del EPUB en una sola lista, en orden. Las entradas sin título muestran su ruta. */
 private fun List<Link>.toTocEntries(depth: Int = 0): List<TocEntry> = flatMap { link ->
     listOf(TocEntry(link.title?.takeIf(String::isNotBlank) ?: link.href.toString(), depth, link)) +
         link.children.toTocEntries(depth + 1)
 }
+
+/** Un archivo sin entrada en el índice pertenece al capítulo anterior. */
+private fun List<Locator>.withChapters(publication: Publication): List<BookPosition> {
+    val titles = publication.tableOfContents.flatMap { it.withDescendants() }.groupBy { it.url().removeFragment() }
+        .mapValues { (_, links) -> links.firstNotNullOfOrNull { it.title } }
+    var chapter: String? = null
+    return map { locator ->
+        chapter = titles[locator.href.removeFragment()] ?: chapter
+        BookPosition(locator, chapter)
+    }
+}
+
+private fun Link.withDescendants(): List<Link> = listOf(this) + children.flatMap { it.withDescendants() }
 
 /** Estado de la lectura en voz alta de este libro. */
 enum class ListenState { INACTIVE, PLAYING, PAUSED }
@@ -98,6 +120,8 @@ class ReaderViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
 
+    private val positions = MutableStateFlow<List<BookPosition>>(emptyList())
+
     private val openBook get() = session.current?.takeIf { it.bookId == bookId }
 
     /** Escuchar / pausar / reanudar. */
@@ -122,6 +146,10 @@ class ReaderViewModel @AssistedInject constructor(
     fun goToChapter(link: Link) {
         val book = openBook ?: return
         book.publication.locatorFromLink(link)?.let(book.jumpRequests::tryEmit)
+    }
+
+    fun goToPosition(position: BookPosition) {
+        openBook?.jumpRequests?.tryEmit(position.locator)
     }
 
     private val mark = repository.observeTtsPosition(bookId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -176,6 +204,7 @@ class ReaderViewModel @AssistedInject constructor(
                     centerTaps = openBook.centerTaps,
                     settingsGestures = openBook.settingsGestures,
                     progress = openBook.progress,
+                    positions = positions,
                     picking = openBook.picking,
                     toc = result.publication.tableOfContents.toTocEntries(),
                     voice = VoicePanelBook(
@@ -189,8 +218,9 @@ class ReaderViewModel @AssistedInject constructor(
                     openBook.finishRequests.collect { if (repository.markFinished(bookId)) _justFinished.value = true }
                 }
                 // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
-                val total = result.publication.positions().size
-                openBook.progress.update { it.copy(bookPages = total) }
+                val locators = result.publication.positions()
+                openBook.progress.update { it.copy(bookPages = locators.size) }
+                positions.value = locators.withChapters(result.publication)
             }
             is EpubOpenResult.Unreadable -> {
                 Log.w(TAG, "Libro $bookId ilegible: ${result.detail}")

@@ -28,4 +28,7 @@ Reglas: docs/03, §1.1 y RF-LECT-003. Columna `finished_at` (base de datos, vers
 
 **Propuestas aplicadas (revisables):** el menú al mantener pulsado (la especificación no dice dónde va); confirmar también "Empezar a leer de nuevo", porque borra el progreso; y que se borre la marca "dónde me quedé".
 
-**Problema conocido (anterior a este cambio):** en modo continuo, deslizar hacia un lado pasa de capítulo y abre a la vez el panel de ajustes. Contradice lo anotado en `06-plan-fase-1.md`; falta decidir qué debe hacer ese gesto.
+**Corregido el mismo día:** en modo continuo, deslizar hacia un lado pasaba de capítulo y abría a la vez el panel de ajustes. Ahora solo pasa de capítulo.
+
+## Identidad visual (pendiente de elegir)
+Opciones de colores, letra de los títulos e icono en `diseno/identidad-opciones.html` (se abre en el navegador). Son **propuestas**: nada está aplicado en la app.

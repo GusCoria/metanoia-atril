@@ -138,6 +138,8 @@
     <string name="settings_keep_screen_on">Mantener pantalla encendida</string>
     <string name="settings_distraction_free">Modo sin distracciones</string>
     <string name="settings_distraction_free_detail">Oculta las barras del sistema y los controles al abrir un libro.</string>
+    <string name="settings_progress_scrubbing">Mover la barra de progreso</string>
+    <string name="settings_progress_scrubbing_detail">Mantén pulsada la barra dos segundos y arrástrala para avanzar o retroceder.</string>
     <string name="settings_volume_keys">Pasar página con las teclas de volumen</string>
     <string name="font_original">Del libro</string>
     <string name="font_serif">Serif</string>

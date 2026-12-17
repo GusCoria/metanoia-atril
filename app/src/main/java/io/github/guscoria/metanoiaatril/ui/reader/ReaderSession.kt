@@ -38,7 +38,7 @@ class OpenBook(
     /** Saltos pedidos desde el índice (RF-LECT-002) o para volver a la marca. */
     val jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
 
-    /** Gesto perpendicular al paso de página: abre el panel de ajustes. */
+    /** Deslizar hacia arriba en modo paginado: abre el panel de ajustes. */
     val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** Intento de pasar de página estando en la última: el libro se da por terminado (docs/03, §1.1). */
