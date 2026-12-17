@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,20 +22,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -62,38 +69,80 @@ private enum class SettingsTab(@param:StringRes val label: Int) {
 }
 
 /**
- * Panel de ajustes del lector (RF-LECT-009): se superpone al libro sin perder la posición, aplica y guarda
- * cada cambio, abre siempre en "Texto" y usa deslizadores en lugar de botones de incremento.
- * No incluye "restablecer todo".
+ * Panel de ajustes del lector (RF-LECT-009): tarjeta flotante que deja ver el libro (sin oscurecerlo) para
+ * apreciar cada cambio al momento. Aplica y guarda cada cambio, abre siempre en "Texto" y usa deslizadores en
+ * lugar de botones de incremento. No incluye "restablecer todo".
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderSettingsSheet(
+fun ReaderSettingsPanel(
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     // Estado local (no saveable): el panel siempre vuelve a abrir en Texto.
     var tab by remember { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        PrimaryTabRow(selectedTabIndex = tab) {
-            SettingsTab.entries.forEach { entry ->
-                Tab(selected = tab == entry.ordinal, onClick = { tab = entry.ordinal }, text = { Text(stringResource(entry.label)) })
+    // Altura de la ventana real (no de la pantalla): correcto también en ventana múltiple.
+    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * PANEL_MAX_HEIGHT_FRACTION).toDp() }
+    Surface(
+        modifier = modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight),
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 3.dp,
+        shadowElevation = 12.dp,
+    ) {
+        Column {
+            DragHandle(onDismiss)
+            PrimaryTabRow(selectedTabIndex = tab) {
+                SettingsTab.entries.forEach { entry ->
+                    Tab(selected = tab == entry.ordinal, onClick = { tab = entry.ordinal }, text = { Text(stringResource(entry.label)) })
+                }
             }
-        }
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            when (SettingsTab.entries[tab]) {
-                SettingsTab.TEXT -> TextSettings(settings, onChange)
-                SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
-                SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (SettingsTab.entries[tab]) {
+                    SettingsTab.TEXT -> TextSettings(settings, onChange)
+                    SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
+                    SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
+                }
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
+
+/** Asa para cerrar deslizando hacia abajo, más un botón explícito (accesible sin gestos). */
+@Composable
+private fun DragHandle(onDismiss: () -> Unit) {
+    val threshold = with(LocalDensity.current) { DISMISS_DRAG.toPx() }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onVerticalDrag = { _, amount -> dragged += amount },
+                    onDragEnd = { if (dragged > threshold) onDismiss() },
+                )
+            }
+            .padding(top = 8.dp),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .size(width = 32.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+        )
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
+            Text(stringResource(R.string.action_close))
+        }
+    }
+}
+
+private const val PANEL_MAX_HEIGHT_FRACTION = 0.45f
+private val DISMISS_DRAG = 48.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

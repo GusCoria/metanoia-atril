@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -25,11 +26,17 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.positions
 
 sealed interface ReaderUiState {
     data object Loading : ReaderUiState
 
-    data class Ready(val title: String, val centerTaps: Flow<Unit>) : ReaderUiState
+    data class Ready(
+        val title: String,
+        val centerTaps: Flow<Unit>,
+        val settingsGestures: Flow<Unit>,
+        val progress: StateFlow<ReadingProgress>,
+    ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
 }
@@ -80,7 +87,10 @@ class ReaderViewModel @AssistedInject constructor(
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
                 )
                 session.current = openBook
-                _state.value = ReaderUiState.Ready(book.title, openBook.centerTaps)
+                _state.value = ReaderUiState.Ready(book.title, openBook.centerTaps, openBook.settingsGestures, openBook.progress)
+                // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
+                val total = result.publication.positions().size
+                openBook.progress.update { it.copy(bookPages = total) }
             }
             is EpubOpenResult.Unreadable -> {
                 Log.w(TAG, "Libro $bookId ilegible: ${result.detail}")

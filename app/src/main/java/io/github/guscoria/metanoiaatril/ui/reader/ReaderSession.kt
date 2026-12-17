@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui.reader
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -24,7 +25,27 @@ class OpenBook(
 
     /** Toques en la zona central del texto (los bordes pasan página): muestran u ocultan los controles. */
     val centerTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Gesto perpendicular al paso de página: abre el panel de ajustes. */
+    val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Progreso que muestra el pie del lector. */
+    val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
 }
+
+/**
+ * Progreso de lectura. Las páginas del libro son las "posiciones" de Readium (unos 1024 caracteres): estables
+ * aunque cambie la letra. Las del capítulo son las pantallas reales del capítulo actual (solo en modo paginado).
+ */
+data class ReadingProgress(
+    val totalProgression: Double,
+    val bookPage: Int? = null,
+    val bookPages: Int? = null,
+    val chapterPage: Int? = null,
+    val chapterPages: Int? = null,
+    /** Título del capítulo según la tabla de contenidos del EPUB. */
+    val chapterTitle: String? = null,
+)
 
 /**
  * Puente entre [ReaderViewModel] (dueño de la publicación) y [ReaderFragment], que Android puede

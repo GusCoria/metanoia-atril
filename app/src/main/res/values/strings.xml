@@ -43,6 +43,13 @@
     <string name="reader_settings">Ajustes de lectura</string>
     <string name="reader_settings_short">Aa</string>
 
+    <!-- Pie del lector: página y progreso -->
+    <string name="reader_book_page">Pág. %1$d de %2$d</string>
+    <string name="reader_book_page_unknown_total">Pág. %1$d</string>
+    <string name="reader_chapter_pages">%1$d/%2$d</string>
+    <string name="reader_progress_percent">%1$d %%</string>
+    <string name="reader_progress_description">Progreso del libro: %1$d %%</string>
+
     <!-- Panel de ajustes (RF-LECT-009) -->
     <string name="settings_tab_text">Texto</string>
     <string name="settings_tab_layout">Diseño</string>

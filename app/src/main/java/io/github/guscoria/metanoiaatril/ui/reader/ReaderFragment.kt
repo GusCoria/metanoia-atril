@@ -14,14 +14,19 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Locator
 
 /**
  * Anfitrión del navegador EPUB de Readium (D-LEC-1). Existe porque Readium exige fijar la
@@ -78,6 +83,11 @@ class ReaderFragment : Fragment() {
     private fun navigatorFactory(book: OpenBook) = EpubNavigatorFactory(book.publication).createFragmentFactory(
         initialLocator = book.lastLocator,
         initialPreferences = book.preferences,
+        paginationListener = object : EpubNavigatorFragment.PaginationListener {
+            override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                book.progress.update { it.copy(chapterPage = pageIndex + 1, chapterPages = totalPages) }
+            }
+        },
         // ReaderScreen ya aplica las barras del sistema. Si Readium también las aplica, lo hace tras la
         // primera maquetación, el texto se repagina y la posición restaurada retrocede una página.
         configuration = EpubNavigatorFragment.Configuration().apply { shouldApplyInsetsPadding = false },
@@ -90,6 +100,20 @@ class ReaderFragment : Fragment() {
         navigator.addInputListener(DirectionalNavigationAdapter(navigator))
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.centerTaps.tryEmit(Unit)
+
+            // Gesto perpendicular al paso de página para abrir el panel: hacia arriba en paginado,
+            // hacia un lado en continuo. Así nunca se confunde con pasar página ni con desplazar el texto.
+            override fun onDrag(event: DragEvent): Boolean {
+                if (event.type != DragEvent.Type.End) return false
+                val threshold = SETTINGS_GESTURE_DP * resources.displayMetrics.density
+                val (dx, dy) = event.offset.x to event.offset.y
+                val opens = if (book.preferences.scroll == true) {
+                    abs(dx) > threshold && abs(dx) > GESTURE_DOMINANCE * abs(dy)
+                } else {
+                    -dy > threshold && abs(dy) > GESTURE_DOMINANCE * abs(dx)
+                }
+                return opens && book.settingsGestures.tryEmit(Unit)
+            }
         })
         boundNavigatorJob?.cancel()
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
@@ -97,6 +121,13 @@ class ReaderFragment : Fragment() {
                 launch {
                     navigator.currentLocator.collect { locator ->
                         book.lastLocator = locator
+                        book.progress.update {
+                            it.copy(
+                                totalProgression = locator.locations.totalProgression ?: it.totalProgression,
+                                bookPage = locator.locations.position ?: it.bookPage,
+                                chapterTitle = locator.title ?: it.chapterTitle,
+                            )
+                        }
                         repository.savePosition(book.bookId, locator)
                     }
                 }
@@ -104,8 +135,18 @@ class ReaderFragment : Fragment() {
                 try {
                     settingsRepository.settings.collect { settings ->
                         val preferences = settings.toEpubPreferences()
+                        val changed = preferences != book.preferences
+                        // RF-LECT-009: el panel no hace perder la posición. Tras repaginar, Readium conserva la fracción
+                        // de la página, que apunta a otro texto; se ancla al primer elemento visible (su selector CSS).
+                        val anchor = if (changed) navigator.firstVisibleElementLocator() ?: book.lastLocator else null
                         book.preferences = preferences
                         navigator.submitPreferences(preferences)
+                        // Los scripts del WebView se ejecutan en orden: esto se aplica después de la repaginación.
+                        anchor?.let {
+                            // shortcut: espera fija a que Readium repagine; cambiar si Readium expone un aviso de fin de maquetación.
+                            delay(REFLOW_SETTLE_MS)
+                            navigator.go(it, false)
+                        }
                         host?.volumeKeyHandler = if (settings.volumeKeys) {
                             { forward -> if (forward) navigator.goForward(false) else navigator.goBackward(false) }
                         } else {
@@ -145,5 +186,8 @@ class ReaderFragment : Fragment() {
 
     private companion object {
         const val NAVIGATOR_TAG = "EpubNavigatorFragment"
+        const val SETTINGS_GESTURE_DP = 80
+        const val GESTURE_DOMINANCE = 1.5f
+        const val REFLOW_SETTLE_MS = 400L
     }
 }

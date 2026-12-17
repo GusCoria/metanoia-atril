@@ -75,3 +75,12 @@ Mover un libro entre ubicaciones y eliminar libros (RF-IMP-006): Fase 4. Reparac
 
 ## Corrección fuera del lector
 - **Intent de Compartir repetido:** tras una actualización o un cierre forzado, Android recrea la actividad con el intent que abrió la tarea (un Compartir antiguo) y el libro se volvía a importar. `HandledIntents` recuerda en DataStore la firma del último intent externo procesado.
+
+## Mejoras del lector tras la revisión (2026-12-17, pedidas por el usuario)
+- **Pie del lector**, siempre visible salvo en modo sin distracciones (allí acompaña a los controles). Muestra "Pág. 17 de 714 · I 7/16", el porcentaje y una barra de progreso del libro.
+  - **Páginas del libro:** las posiciones de Readium, unos 1024 caracteres; no cambian con la letra.
+  - **Capítulo:** el título según la tabla de contenidos y sus pantallas reales (solo en modo paginado).
+- **Gesto para abrir el panel**, perpendicular al paso de página: hacia arriba en modo paginado y hacia un lado en continuo. Se comprobó que no interfiere con pasar página ni con desplazar el texto.
+- **Panel flotante:** tarjeta redondeada de como máximo el 45 % de la ventana y sin oscurecer el libro, para ver cada cambio al momento. Se cierra tocando fuera, con Volver, deslizando el asa hacia abajo o con "Cerrar".
+- **Posición al cambiar ajustes:** Readium conserva la fracción de la página, que tras repaginar apunta a otro texto (medido: hasta unos 3500 caracteres de desvío). Ahora se ancla al primer elemento visible y se vuelve a él tras repaginar. Queda un desvío máximo de una página hacia atrás: la del inicio del párrafo que estaba arriba.
+  - **Shortcut:** la espera es fija (400 ms) hasta que Readium repagina.

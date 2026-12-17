@@ -1,11 +1,15 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
@@ -27,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import kotlin.math.roundToInt
 
 @Composable
 fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
@@ -81,13 +89,20 @@ private fun ReaderContent(
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
+    val progress by state.progress.collectAsStateWithLifecycle()
     // Con el modo sin distracciones el libro se abre sin controles (RF-LECT-004); un toque central los muestra.
     var controlsVisible by rememberSaveable { mutableStateOf(!settings.distractionFree) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
+    LaunchedEffect(state.settingsGestures) { state.settingsGestures.collect { showSettings = true } }
+    BackHandler(enabled = showSettings) { showSettings = false }
     WindowBehavior(settings, palette, systemBarsVisible = !settings.distractionFree || controlsVisible)
 
+    // El pie (página y progreso) siempre está a la vista salvo en modo sin distracciones, donde acompaña a los
+    // controles. Solo cuando está fijo se le reserva espacio: si apareciera y desapareciera reservándolo, el área de
+    // texto cambiaría de tamaño y el libro se repaginaría.
+    val footerPinned = !settings.distractionFree
     Box(Modifier.fillMaxSize().background(Color(palette.background))) {
         // Márgenes en los cuatro lados (D-LEC-3, RF-LECT-007) sumados a las barras del sistema. Se usan los insets
         // "ignorando visibilidad" para que ocultar las barras no cambie el área de texto ni repagine el libro.
@@ -99,7 +114,7 @@ private fun ReaderContent(
                     start = settings.marginLeftDp.dp,
                     top = settings.marginTopDp.dp,
                     end = settings.marginRightDp.dp,
-                    bottom = settings.marginBottomDp.dp,
+                    bottom = settings.marginBottomDp.dp + if (footerPinned) FOOTER_HEIGHT else 0.dp,
                 ),
         )
         AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
@@ -111,11 +126,96 @@ private fun ReaderContent(
                 onSettings = { showSettings = true },
             )
         }
-    }
-    if (showSettings) {
-        ReaderSettingsSheet(settings, onSettingsChange, onDismiss = { showSettings = false })
+        AnimatedVisibility(
+            footerPinned || controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            ReaderFooter(progress, showChapter = !settings.scroll, background = Color(palette.background), content = Color(palette.text))
+        }
+        if (showSettings) {
+            // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { showSettings = false } })
+        }
+        AnimatedVisibility(
+            showSettings,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            ReaderSettingsPanel(
+                settings = settings,
+                onChange = onSettingsChange,
+                onDismiss = { showSettings = false },
+                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(12.dp),
+            )
+        }
     }
 }
+
+/** Pie del lector: "Pág. 18 de 714 · Capítulo 12/18", porcentaje y barra de progreso del libro. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderFooter(progress: ReadingProgress, showChapter: Boolean, background: Color, content: Color) {
+    val percent = (progress.totalProgression * 100).roundToInt().coerceIn(0, 100)
+    val muted = content.copy(alpha = 0.65f)
+    val style = MaterialTheme.typography.labelSmall
+    val description = stringResource(R.string.reader_progress_description, percent)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(background)
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+            .height(FOOTER_HEIGHT)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                progress.bookPage?.let { page ->
+                    val book = progress.bookPages
+                        ?.let { stringResource(R.string.reader_book_page, page, it) }
+                        ?: stringResource(R.string.reader_book_page_unknown_total, page)
+                    Text(book, color = muted, style = style, maxLines = 1)
+                }
+                // Solo el título se recorta si no cabe; las cifras siempre se ven.
+                val chapterPage = progress.chapterPage
+                val chapterPages = progress.chapterPages
+                if (showChapter && chapterPage != null && chapterPages != null) {
+                    progress.chapterTitle?.let { title ->
+                        Text(
+                            " · $title",
+                            color = muted,
+                            style = style,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                    Text(" " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages), color = muted, style = style, maxLines = 1)
+                }
+            }
+            Text(
+                stringResource(R.string.reader_progress_percent, percent),
+                color = muted,
+                style = style,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { progress.totalProgression.toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(2.dp).semantics { contentDescription = description },
+            color = content,
+            trackColor = content.copy(alpha = 0.15f),
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
+    }
+}
+
+private val FOOTER_HEIGHT = 32.dp
 
 /** Orientación, pantalla encendida, barras del sistema y color de sus iconos mientras el lector está visible. */
 @Composable
