@@ -33,12 +33,16 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
             quote = quote,
             locatorJson = locator.toJSON().toString(),
             page = locator.locations.position,
-            title = quoteTitle(quote),
+            title = autoTitle(quote),
             createdAt = now,
             modifiedAt = now,
         )
         dao.insert(note)
         return note.id
+    }
+
+    suspend fun updateContent(id: String, markdown: String) {
+        dao.updateContent(id, markdown, System.currentTimeMillis())
     }
 
     private val _lastDeleted = MutableStateFlow<String?>(null)

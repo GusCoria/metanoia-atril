@@ -10,7 +10,14 @@ import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
+import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,11 +45,13 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
     fun forgetDeleted() = notes.forgetDeleted()
 }
 
+@OptIn(FlowPreview::class)
 @HiltViewModel(assistedFactory = NoteViewModel.Factory::class)
 class NoteViewModel @AssistedInject constructor(
     @Assisted private val noteId: String,
     private val notes: NoteRepository,
     books: BookRepository,
+    @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -54,6 +63,32 @@ class NoteViewModel @AssistedInject constructor(
         note?.let { NoteCard(it, library.firstOrNull { book -> book.contentHash == it.bookHash }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Texto aún no guardado. */
+    private val edits = MutableStateFlow<String?>(null)
+
+    init {
+        // Guardado automático (RF-NOT-010), sin escribir en cada tecla.
+        viewModelScope.launch {
+            edits.filterNotNull().debounce(SAVE_DELAY_MS).collect { save() }
+        }
+    }
+
+    fun onContentChange(markdown: String) {
+        edits.value = markdown
+    }
+
+    /** Al salir de la pantalla o de la app: lo escrito no se pierde (RF-NOT-010). */
+    fun flush() {
+        applicationScope.launch { save() }
+    }
+
+    private suspend fun save() {
+        val markdown = edits.getAndUpdate { null } ?: return
+        notes.updateContent(noteId, markdown)
+    }
+
+    override fun onCleared() = flush()
+
     /** RF-NOT-011: a la papelera, sin confirmación; [onDone] vuelve atrás, donde se ofrece deshacer. */
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
@@ -64,3 +99,4 @@ class NoteViewModel @AssistedInject constructor(
 }
 
 private const val STOP_TIMEOUT_MS = 5_000L
+private const val SAVE_DELAY_MS = 600L

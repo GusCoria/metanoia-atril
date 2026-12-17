@@ -4,16 +4,23 @@ package io.github.guscoria.metanoiaatril.data.note
 const val QUOTE_MAX_CHARS = 5000
 
 private const val TITLE_MAX_CHARS = 50
+private const val TITLE_MAX_WORDS = 8
 private val WHITESPACE = Regex("\\s+")
 
-/** Título automático de una cita: sus primeras palabras, hasta 50 caracteres (RF-NOT-008). */
-fun quoteTitle(quote: String): String {
-    val text = quote.replace(WHITESPACE, " ").trim()
-    if (text.length <= TITLE_MAX_CHARS) return text
-    val cut = text.take(TITLE_MAX_CHARS - 1)
-    // Se corta en un espacio para no partir palabras, salvo que la primera sea larguísima.
-    val end = cut.lastIndexOf(' ').takeIf { it >= TITLE_MAX_CHARS / 2 } ?: cut.length
-    return cut.take(end).trimEnd() + "…"
+/**
+ * Título automático (RF-NOT-007): las primeras ocho palabras, con su puntuación, sin pasar de 50 caracteres ni cortar
+ * palabras. Las citas sin texto propio lo toman de la cita (docs/08).
+ */
+fun autoTitle(text: String): String {
+    val words = text.trim().split(WHITESPACE).filter(String::isNotEmpty).take(TITLE_MAX_WORDS)
+    var title = ""
+    for (word in words) {
+        val longer = if (title.isEmpty()) word else "$title $word"
+        if (longer.length > TITLE_MAX_CHARS) break
+        title = longer
+    }
+    // Solo si la primera palabra no cabe entera: no hay otra forma de respetar el límite.
+    return title.ifEmpty { words.firstOrNull()?.take(TITLE_MAX_CHARS).orEmpty() }
 }
 
 /** "Copiar como cita" (RF-SEL-002): fragmento y, debajo, "— Autor, Título". Sin datos inventados ni separadores sobrantes. */

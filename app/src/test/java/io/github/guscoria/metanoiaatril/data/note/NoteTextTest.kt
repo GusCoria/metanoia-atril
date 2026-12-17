@@ -6,16 +6,18 @@ import org.junit.Test
 
 class NoteTextTest {
     @Test
-    fun `el titulo es la cita corta sin saltos de linea`() {
-        assertEquals("La heroica ciudad dormía la siesta.", quoteTitle("  La heroica ciudad\n dormía   la siesta.  "))
+    fun `el titulo son las primeras ocho palabras sin saltos de linea`() {
+        assertEquals("La heroica ciudad dormía la siesta.", autoTitle("\n  La heroica ciudad\n dormía   la siesta.  "))
+        assertEquals("En un lugar de la Mancha, de cuyo", autoTitle("En un lugar de la Mancha, de cuyo nombre no quiero acordarme"))
     }
 
     @Test
-    fun `el titulo largo se corta en una palabra y no pasa de 50 caracteres`() {
-        val title = quoteTitle("En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo")
-        assertEquals("En un lugar de la Mancha, de cuyo nombre no…", title)
+    fun `el titulo no pasa de 50 caracteres ni corta palabras`() {
+        val title = autoTitle("Extraordinariamente desproporcionadas circunstancias incomprensiblemente enrevesadas")
+        assertEquals("Extraordinariamente desproporcionadas", title)
         assertTrue(title.length <= 50)
-        assertEquals(50, quoteTitle("a".repeat(80)).length)
+        assertEquals(50, autoTitle("a".repeat(80)).length)
+        assertEquals("", autoTitle("   "))
     }
 
     @Test

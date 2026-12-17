@@ -20,6 +20,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: String): NoteEntity?
 
+    /** Solo si cambia: la fecha de modificación indica ediciones reales (RF-NOT-010). */
+    @Query("UPDATE notes SET content = :content, modified_at = :modifiedAt WHERE id = :id AND content != :content")
+    suspend fun updateContent(id: String, content: String, modifiedAt: Long)
+
     /** null la saca de la papelera. */
     @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id = :id")
     suspend fun setDeleted(id: String, deletedAt: Long?)

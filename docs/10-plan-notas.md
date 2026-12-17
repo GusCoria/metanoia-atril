@@ -69,3 +69,18 @@ Implementada como está descrita arriba, con estos detalles:
 
 **Verificación:** pruebas unitarias del título y del formato de la cita, y de las rutas al restaurarse. Prueba instrumentada de la tabla. En emulador (API 37), con los libros reales y la base migrada desde la versión 5: biblioteca y notas vacías, crear una nota, aviso con "Ver", detalle, ir a la página, eliminar y deshacer, lista de apps, Atrás con selección, horizontal con barra lateral y restauración tras la muerte del proceso.
 **Sin probar:** un teléfono real (incluida la lista con WordReference), el modo continuo con selección, una selección de más de 5000 caracteres en pantalla (cubierta solo por el código) y TalkBack.
+
+## Etapa 2: editor (2026-12-17)
+**Decisión del usuario:** editor propio sobre el `EditText` de Android, sin bibliotecas (D-NOT-1). compose-rich-editor se descartó porque no admite citas, uno de los seis formatos de RF-NOT-009.
+
+**Prueba superada (emulador, API 37):** escribir con los seis formatos, salir, volver a abrir y cerrar la app a la fuerza tras escribir. Se guarda y se recupera igual.
+- Markdown: `**negrita**`, `*cursiva*`, `<u>subrayado</u>` (D-NOT-3, opción A), `- `, `1. ` y `> `. Lo lee y escribe `data/note/NoteMarkdown.kt`, con pruebas unitarias.
+- Límite de 500 caracteres visibles, sin contar las marcas (D-NOT-4, opción A).
+- Al pegar, siempre sin formato (D-NOT-2).
+- Guardado automático a los 0,6 s de dejar de escribir y al salir de la pantalla o de la app.
+- Intro en un elemento de lista vacío termina la lista. Los números de las listas se calculan al dibujar.
+- Los párrafos vacíos no se conservan (Markdown no los tiene).
+
+**Corregido:** el título automático no seguía RF-NOT-007. Ahora son las primeras ocho palabras, hasta 50 caracteres, sin cortar palabras ni añadir "…".
+
+**Pendiente de la etapa 2:** deshacer y rehacer, título editable, nueva nota desde Mis notas (sin libro o asociada a un libro y capítulo), nueva nota de capítulo desde el lector, teclado abierto al crear, y cambiar o quitar la asociación con el libro (RF-NOT-006).

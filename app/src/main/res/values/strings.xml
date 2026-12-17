@@ -192,6 +192,14 @@
     <string name="notes_share">Compartir</string>
     <string name="notes_delete">Eliminar</string>
     <string name="notes_deleted">Nota eliminada</string>
+    <string name="notes_my_text">Mi texto</string>
+    <string name="notes_text_hint">Añade un texto</string>
+    <string name="format_bold">Negrita</string>
+    <string name="format_italic">Cursiva</string>
+    <string name="format_underline">Subrayado</string>
+    <string name="format_bullets">Lista con viñetas</string>
+    <string name="format_numbers">Lista numerada</string>
+    <string name="format_quote">Cita</string>
 
     <!-- Comunes -->
     <string name="action_back">Volver</string>

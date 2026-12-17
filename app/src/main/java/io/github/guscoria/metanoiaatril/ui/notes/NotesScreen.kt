@@ -33,6 +33,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -47,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
@@ -83,6 +93,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        card.note.content.takeIf(String::isNotBlank)?.let { MyText(NoteMarkdown.plainText(it), Modifier.padding(horizontal = 12.dp)) }
                         NoteFooter(card.note, Modifier.padding(12.dp))
                     }
                 }
@@ -123,7 +134,10 @@ private fun EmptyNotes(modifier: Modifier) {
 fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val editor = remember { NoteEditorState() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
     Scaffold(
+        bottomBar = { FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
         topBar = {
             TopAppBar(
                 title = {},
@@ -157,8 +171,20 @@ fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId
                     lineHeight = 33.sp,
                 )
             }
-            current.note.content.takeIf(String::isNotBlank)?.let {
-                Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.notes_my_text),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            // Se crea una vez con el texto guardado: lo que llega después de la base de datos es lo mismo que se escribió.
+            key(current.note.id) {
+                NoteEditor(
+                    initial = current.note.content,
+                    onChange = viewModel::onContentChange,
+                    state = editor,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
             }
             NoteFooter(current.note, Modifier.padding(16.dp))
             if (current.book != null && current.note.locatorJson != null) {
@@ -167,6 +193,15 @@ fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId
                 }
             }
         }
+    }
+}
+
+/** "Mi texto" en la ficha: lo del usuario, separado de las palabras del autor. */
+@Composable
+private fun MyText(text: String, modifier: Modifier) {
+    Column(modifier.padding(top = 10.dp)) {
+        Text(stringResource(R.string.notes_my_text), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -222,7 +257,7 @@ private fun noteDate(time: Long): String = when {
 private fun Context.shareNote(note: NoteEntity) {
     val text = listOfNotNull(
         note.quote?.let { quotation(it, note.bookAuthors, note.bookTitle) },
-        note.content.takeIf(String::isNotBlank),
+        note.content.takeIf(String::isNotBlank)?.let(NoteMarkdown::plainText),
     ).joinToString("\n\n")
     startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
 }
