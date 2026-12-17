@@ -1,6 +1,6 @@
 # Propuesta de la Fase 1: núcleo de lectura (2026-12-07)
 
-**Estado: Propuesta, sin aprobar.** No se ha escrito código de la Fase 1. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
+**Estado: dependencias de la sección 2 aprobadas (2026-12-16): Readium 3.4.0, Room 2.8.5, DataStore 1.3.0, lifecycle 2.11.** Las decisiones de la sección 3 siguen siendo propuestas hasta el prototipo. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
 
 ## 1. Versiones comprobadas en fuentes (consulta del 2026-12-07)
 | Biblioteca | Última estable encontrada | Observaciones |
@@ -32,7 +32,22 @@
 - Importación por SAF sin permisos globales; duplicados por huella del contenido (propuesta ya listada en la sección 3 del doc 03).
 
 ## 4. Pendientes antes de implementar
-1. Tu aprobación (o ajustes) de la sección 2, en especial Readium 3.4.0 frente a 3.3.0 y Room 2.8.5 frente a Room 3.
+1. ~~Aprobación de la sección 2~~: aprobada el 2026-12-16.
 2. Investigar y proponer: librería de navegación entre pantallas, carga de portadas, y el reparto en paquetes (`data`, `domain`, `service`) que justifique esta fase.
 3. Revisar en la especificación los requisitos de importación, biblioteca y lector que entran en la Fase 1 y marcar cuáles quedan para fases posteriores.
 4. Primer prototipo, aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión del punto 3 es firme.
+
+## 5. Resultado del prototipo (2026-12-16)
+El código del prototipo (`ReaderPrototypeActivity`, solo debug) se eliminó al implementar el lector real. Está en el historial de git, commit `0ebf8d0`.
+Probado en emulador (API 37) con un EPUB sintético y tres EPUB reales (Camus, Hugo, Dostoievski).
+
+| Comprobación | Resultado |
+|---|---|
+| Compilar con Readium 3.4.0 + desugaring 2.1.5 | Correcto. **Requirió Hilt 2.61**: Readium usa metadatos de Kotlin 2.4 (no 2.3 como decían los terceros de la sección 1) y Hilt 2.59.2 falla al procesarlos |
+| Permisos | Readium no pide INTERNET. Media3 (transitivo) añade `ACCESS_NETWORK_STATE` y `WAKE_LOCK`: se eliminan en el manifiesto. Revisar `WAKE_LOCK` en la Fase 2 (TTS) |
+| Abrir por SAF sin permisos globales | Correcto, con permiso persistente sobre la URI. Portadas, CSS de la editorial y paginación correctos en los tres libros reales |
+| D-LEC-3: cuatro márgenes con relleno del contenedor | **Funciona** en vertical y horizontal. Pendiente de diseño: el color de fondo del contenedor debe coincidir con el del tema del lector |
+| D-LEC-9: guardar y restaurar el `Locator` completo | **Funciona**: se restaura exacto al cerrar y reabrir. Al rotar se recoloca en la página más cercana, porque cambia la paginación, y vuelve a la misma progresión al regresar a vertical |
+| Muerte del proceso | El prototipo cierra el lector, como indica la guía de Readium. En la Fase 1 se reabrirá desde la posición guardada |
+
+Observaciones para la Fase 1: hacen falta `fragment-ktx` o la API estándar de `FragmentManager` (el prototipo usa la estándar). Readium se monta en una `FragmentActivity`. Alojarlo dentro de Compose (D-LEC-1) aún no se ha probado.

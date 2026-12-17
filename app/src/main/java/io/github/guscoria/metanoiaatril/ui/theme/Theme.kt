@@ -1,29 +1,75 @@
 package io.github.guscoria.metanoiaatril.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.ui.reader.palette
 
-// Tema base Material 3. Los colores de marca definitivos se definirán con la especificación maestra.
-// El color dinámico requiere Android 12 (API 31); en Android 10-11 se usa el esquema estático.
+/**
+ * Tema de toda la app: sigue al tema de lectura elegido (decisión del 2026-12-17, docs/08). Biblioteca, barras,
+ * panel y diálogos comparten así los colores de la página del libro. Sustituye al color dinámico del sistema.
+ */
 @Composable
-fun MetanoiaAtrilTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    val colorScheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> darkColorScheme()
-        else -> lightColorScheme()
+fun MetanoiaAtrilTheme(theme: ReaderTheme = ReaderTheme.LIGHT, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = theme.colorScheme(), content = content)
+}
+
+/** Color de acento de cada tema: botones, selección y progreso. */
+internal val ReaderTheme.accent: Color
+    get() = when (this) {
+        ReaderTheme.LIGHT -> Color(0xFF3F5AA9)
+        ReaderTheme.DARK -> Color(0xFFA8C0FF)
+        ReaderTheme.SEPIA -> Color(0xFF8B5E34)
+        ReaderTheme.BLACK -> Color(0xFF9FB4FF)
+        ReaderTheme.CREAM -> Color(0xFF7A5230)
+        ReaderTheme.SLATE -> Color(0xFF9CC3E6)
+        ReaderTheme.GREEN -> Color(0xFF2E6B3A)
+        ReaderTheme.AMBER -> Color(0xFFFFB74D)
     }
-    MaterialTheme(colorScheme = colorScheme, content = content)
+
+/** Esquema Material 3 derivado de fondo, texto y acento, mezclándolos para los tonos intermedios. */
+internal fun ReaderTheme.colorScheme(): ColorScheme {
+    val palette = palette
+    val background = Color(palette.background)
+    val text = Color(palette.text)
+    val accent = accent
+    fun tint(amount: Float) = lerp(background, text, amount)
+    val base = if (palette.isDark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = background,
+        primaryContainer = lerp(background, accent, 0.22f),
+        onPrimaryContainer = text,
+        secondary = accent,
+        onSecondary = background,
+        secondaryContainer = lerp(background, accent, 0.16f),
+        onSecondaryContainer = text,
+        tertiary = accent,
+        onTertiary = background,
+        background = background,
+        onBackground = text,
+        surface = background,
+        onSurface = text,
+        surfaceVariant = tint(0.08f),
+        onSurfaceVariant = tint(0.75f),
+        surfaceTint = accent,
+        surfaceBright = tint(0.06f),
+        surfaceDim = tint(0.02f),
+        surfaceContainerLowest = background,
+        surfaceContainerLow = tint(0.03f),
+        surfaceContainer = tint(0.05f),
+        surfaceContainerHigh = tint(0.08f),
+        surfaceContainerHighest = tint(0.11f),
+        inverseSurface = text,
+        inverseOnSurface = background,
+        inversePrimary = lerp(accent, background, 0.4f),
+        outline = tint(0.45f),
+        outlineVariant = tint(0.18f),
+        scrim = Color.Black,
+    )
 }

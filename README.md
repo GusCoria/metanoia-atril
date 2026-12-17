@@ -3,8 +3,10 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fase 0 (cimientos) cerrada.** Solo hay una pantalla provisional. La funcionalidad se definirá con la
-> Especificación Funcional Maestra. La primera compilación fue correcta, según el desarrollador (ver "Verificación").
+> **Estado: Fase 1 (núcleo de lectura) completa, pendiente de tu revisión.** Funcionan la importación (selector,
+> Compartir y Abrir con; almacenamiento privado o carpeta externa), la biblioteca mínima, el lector con la posición
+> guardada y el panel de ajustes (8 temas, tipografía, márgenes, modo de lectura, orientación…).
+> Plan, decisiones y limitaciones: `docs/06-plan-fase-1.md`.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -19,17 +21,27 @@ Nombre en el launcher: **Atril**.
 
 Desde terminal: `./gradlew assembleDebug` (en Windows, `gradlew.bat assembleDebug`).
 
+Pruebas: `./gradlew testDebugUnitTest` (JVM) y `./gradlew connectedDebugAndroidTest` (requiere emulador o dispositivo).
+
 ## Estructura
 ```
 app/src/main/java/io/github/guscoria/metanoiaatril/
-├── MetanoiaAtrilApp.kt   Application (punto de entrada de Hilt)
-├── MainActivity.kt       Solo aloja la UI
-└── ui/                   Tema M3 y pantallas
+├── MetanoiaAtrilApp.kt    Application (punto de entrada de Hilt)
+├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
+├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
+├── data/
+│   ├── db/                Room: tabla books y su DAO
+│   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
+│   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
+├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
+└── ui/
+    ├── navigation/        Navigation 3: rutas y pila
+    ├── library/           Biblioteca y diálogos (resultado de importación, ubicación)
+    ├── reader/            Lector: pantalla, panel de ajustes, ViewModel, sesión y fragmento anfitrión de Readium
+    └── theme/             Tema Material 3
 ```
-Los paquetes `data/`, `domain/`, `service/`, `worker/` y `di/` se crearán cuando tengan código real,
-para no dejar paquetes vacíos. Responsabilidades previstas: `data` (persistencia), `domain` (modelos y
-casos de uso), `service` (EPUB, TTS, diccionarios), `worker` (segundo plano), `di` (módulos Hilt).
-Podrán reorganizarse al recibir la especificación maestra.
+`app/schemas/` guarda los esquemas de Room versionados (base de las migraciones). Los paquetes `domain/`,
+`service/` y `worker/` se crearán cuando tengan código real.
 
 ## Decisiones técnicas (propuestas, pendientes de verificación en compilación)
 | Tema | Decisión | Motivo |
@@ -39,17 +51,16 @@ Podrán reorganizarse al recibir la especificación maestra.
 | compileSdk | 37 | Compose 1.12 (BOM 2026.08.00) lo exige. |
 | AGP / Gradle | 9.2.1 / 9.4.1 | Mínimos documentados: Gradle 9.4.1, JDK 17, Build Tools 36.0.0. 9.2.1 corrige un fallo de R8 de la 9.2.0. |
 | Kotlin | Integrado en AGP 9 (2.3.10) | No se aplica `kotlin-android`. La versión del plugin Compose en el catálogo debe coincidir. |
-| KSP / Hilt | 2.3.9 / 2.59.2 | AGP 9 exige KSP ≥ 2.3.6 y Hilt ≥ 2.59.2; el plugin de Hilt requiere AGP 9. |
-| Dependencias | Solo Compose + Material 3, activity-compose, core-ktx y Hilt | Room, DataStore, WorkManager, Readium y Media3 se añaden en su fase, con su versión verificada. |
-| Permisos | Ninguno (sin INTERNET) | Privacidad y funcionamiento local. |
-| `allowBackup` | `false` | Las copias de seguridad serán propias y controladas por la app. |
+| KSP / Hilt | 2.3.9 / 2.61 | AGP 9 exige KSP ≥ 2.3.6 y Hilt ≥ 2.59.2. Hilt 2.61 porque Readium 3.4.0 está compilado con Kotlin 2.4 y el procesador de Hilt 2.59.2 solo lee metadatos hasta 2.3. |
+| Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator) y desugaring 2.1.5 | Aprobadas para la Fase 1 y aún sin añadir: Room 2.8.5, DataStore 1.3.0, lifecycle 2.11. WorkManager y Media3 propio, en su fase. |
+| Permisos | Ninguno (sin INTERNET) | Privacidad y funcionamiento local. `ACCESS_NETWORK_STATE` y `WAKE_LOCK`, que añade Media3 vía Readium, se eliminan en el manifiesto con `tools:node="remove"`. |
+| `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
 | Icono | Provisional | A reemplazar por el definitivo. |
 
 ## Verificación
-- **Compilación (primera, en la laptop del desarrollador):** correcta, según lo informado por él. Claude no
-  la ha visto ni puede ejecutarla (su entorno no tiene Android SDK ni acceso a Google/Maven).
-- `gradle/libs.versions.toml` no cambió respecto al esqueleto entregado: esas versiones compilaron tal cual.
-- **Sin registrar:** si la app se ejecutó en emulador o dispositivo.
+- **2026-12-16:** compila (debug y release), lint sin errores y se ejecuta en emulador (API 37).
+- Prototipo de Readium validado en emulador: ver `docs/05-propuesta-fase-1.md`, sección 5.
+- Aún no hay pruebas automatizadas.
 - No hay pruebas automatizadas: aún no existe lógica que probar.
 
 ## Pendientes

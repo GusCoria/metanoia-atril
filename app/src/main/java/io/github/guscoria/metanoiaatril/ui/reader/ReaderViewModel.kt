@@ -1,0 +1,206 @@
+package io.github.guscoria.metanoiaatril.ui.reader
+
+import android.util.Log
+import androidx.core.net.toUri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
+import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
+import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import io.github.guscoria.metanoiaatril.tts.SleepLimit
+import io.github.guscoria.metanoiaatril.tts.TtsController
+import io.github.guscoria.metanoiaatril.tts.TtsProblem
+import io.github.guscoria.metanoiaatril.tts.speechLocale
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.positions
+
+sealed interface ReaderUiState {
+    data object Loading : ReaderUiState
+
+    data class Ready(
+        val title: String,
+        val centerTaps: Flow<Unit>,
+        val settingsGestures: Flow<Unit>,
+        val progress: StateFlow<ReadingProgress>,
+        val picking: StateFlow<SentencePick?>,
+        val toc: List<TocEntry>,
+        val voice: VoicePanelBook,
+    ) : ReaderUiState
+
+    data class Error(val reason: ReaderError) : ReaderUiState
+}
+
+enum class ReaderError { BOOK_NOT_FOUND, FILE_UNAVAILABLE, DAMAGED }
+
+/** Entrada del índice; [depth] es su nivel (0 = capítulo, 1 = sección…). */
+data class TocEntry(val title: String, val depth: Int, val link: Link)
+
+/** Índice del EPUB en una sola lista, en orden. Las entradas sin título muestran su ruta. */
+private fun List<Link>.toTocEntries(depth: Int = 0): List<TocEntry> = flatMap { link ->
+    listOf(TocEntry(link.title?.takeIf(String::isNotBlank) ?: link.href.toString(), depth, link)) +
+        link.children.toTocEntries(depth + 1)
+}
+
+/** Estado de la lectura en voz alta de este libro. */
+enum class ListenState { INACTIVE, PLAYING, PAUSED }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, org.readium.r2.shared.ExperimentalReadiumApi::class)
+@HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
+class ReaderViewModel @AssistedInject constructor(
+    @Assisted private val bookId: Long,
+    private val repository: BookRepository,
+    private val epubOpener: EpubOpener,
+    private val session: ReaderSession,
+    private val settingsRepository: ReaderSettingsRepository,
+    private val ttsController: TtsController,
+) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory {
+        fun create(bookId: Long): ReaderViewModel
+    }
+
+    private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
+    val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    private var publication: Publication? = null
+
+    /** null hasta leer los ajustes guardados por primera vez. */
+    val settings: StateFlow<ReaderSettings?> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val listenState: StateFlow<ListenState> = ttsController.session
+        .flatMapLatest { session ->
+            if (session?.bookId != bookId) {
+                flowOf(ListenState.INACTIVE)
+            } else {
+                session.navigator.playback.map { if (it.playWhenReady) ListenState.PLAYING else ListenState.PAUSED }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
+
+    private val openBook get() = session.current?.takeIf { it.bookId == bookId }
+
+    /** Escuchar / pausar / reanudar. */
+    fun onListen() {
+        openBook?.listenRequests?.tryEmit(Unit)
+    }
+
+    fun previousSentence() = ttsController.previousSentence()
+
+    fun nextSentence() = ttsController.nextSentence()
+
+    val sleepLimit: StateFlow<SleepLimit?> = ttsController.sleepTimer.limit
+
+    /** null quita el temporizador. */
+    fun setSleepLimit(limit: SleepLimit?) = ttsController.sleepTimer.set(limit)
+
+    /** null cancela la elección. */
+    fun pickSentence(pick: SentencePick?) {
+        openBook?.picking?.value = pick
+    }
+
+    fun goToChapter(link: Link) {
+        val book = openBook ?: return
+        book.publication.locatorFromLink(link)?.let(book.jumpRequests::tryEmit)
+    }
+
+    private val mark = repository.observeTtsPosition(bookId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val hasMark: StateFlow<Boolean> = mark.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun goToMark() {
+        mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
+    }
+
+    val ttsProblem: StateFlow<TtsProblem?> = ttsController.problem
+
+    fun dismissTtsProblem() = ttsController.dismissProblem()
+
+    fun stopListening() {
+        if (ttsController.session.value?.bookId == bookId) ttsController.stop()
+    }
+
+    /** Cambios del panel de ajustes: se aplican al momento y se guardan (RF-LECT-009). */
+    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { settingsRepository.update(transform) }
+    }
+
+    init {
+        viewModelScope.launch { open() }
+    }
+
+    private suspend fun open() {
+        val book = repository.getBook(bookId) ?: return fail(ReaderError.BOOK_NOT_FOUND)
+        when (val result = epubOpener.open(book.fileUri.toUri())) {
+            is EpubOpenResult.Success -> {
+                publication = result.publication
+                val openBook = OpenBook(
+                    bookId = bookId,
+                    publication = result.publication,
+                    initialLocator = book.locatorJson?.let { repository.parseLocator(bookId, it) },
+                    initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
+                )
+                session.current = openBook
+                _state.value = ReaderUiState.Ready(
+                    title = book.title,
+                    centerTaps = openBook.centerTaps,
+                    settingsGestures = openBook.settingsGestures,
+                    progress = openBook.progress,
+                    picking = openBook.picking,
+                    toc = result.publication.tableOfContents.toTocEntries(),
+                    voice = VoicePanelBook(
+                        language = result.publication.speechLocale,
+                        sample = { mark.value?.text?.highlight?.take(SAMPLE_MAX_CHARS) ?: book.title },
+                        onBeforeTest = ttsController::pause,
+                    ),
+                )
+                // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
+                val total = result.publication.positions().size
+                openBook.progress.update { it.copy(bookPages = total) }
+            }
+            is EpubOpenResult.Unreadable -> {
+                Log.w(TAG, "Libro $bookId ilegible: ${result.detail}")
+                fail(ReaderError.FILE_UNAVAILABLE)
+            }
+            is EpubOpenResult.Damaged -> fail(ReaderError.DAMAGED)
+            EpubOpenResult.NotEpub -> fail(ReaderError.DAMAGED)
+        }
+    }
+
+    private fun fail(reason: ReaderError) {
+        _state.value = ReaderUiState.Error(reason)
+    }
+
+    override fun onCleared() {
+        // La voz usa la publicación: hay que detenerla antes de cerrarla.
+        stopListening()
+        dismissTtsProblem()
+        if (session.current?.bookId == bookId) session.current = null
+        publication?.close()
+    }
+
+    private companion object {
+        const val TAG = "ReaderViewModel"
+        const val SAMPLE_MAX_CHARS = 200
+    }
+}

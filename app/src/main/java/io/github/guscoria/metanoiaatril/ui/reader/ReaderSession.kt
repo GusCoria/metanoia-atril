@@ -1,0 +1,76 @@
+package io.github.guscoria.metanoiaatril.ui.reader
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.Publication
+
+/** Para qué se elige una frase con un toque. */
+enum class SentencePick { LISTEN, MARK }
+
+/** Libro abierto en el lector. La publicación pertenece a [ReaderViewModel], que la cierra. */
+class OpenBook(
+    val bookId: Long,
+    val publication: Publication,
+    initialLocator: Locator?,
+    initialPreferences: EpubPreferences,
+) {
+    /** Última ubicación conocida: se usa como posición inicial si el navegador se vuelve a crear (rotación). */
+    @Volatile
+    var lastLocator: Locator? = initialLocator
+
+    /** Preferencias vigentes: el navegador recreado arranca con ellas, sin un parpadeo con las predeterminadas. */
+    @Volatile
+    var preferences: EpubPreferences = initialPreferences
+
+    /** Toques en la zona central del texto (los bordes pasan página): muestran u ocultan los controles. */
+    val centerTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Botón Escuchar: el fragmento empieza la lectura en voz alta desde el primer elemento visible. */
+    val listenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Si no es null, el siguiente toque elige una frase para ese fin. */
+    val picking = MutableStateFlow<SentencePick?>(null)
+
+    /** Saltos pedidos desde el índice (RF-LECT-002) o para volver a la marca. */
+    val jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
+
+    /** Gesto perpendicular al paso de página: abre el panel de ajustes. */
+    val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Progreso que muestra el pie del lector. */
+    val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
+}
+
+/**
+ * Progreso de lectura. Las páginas del libro son las "posiciones" de Readium (unos 1024 caracteres): estables
+ * aunque cambie la letra. Las del capítulo son las pantallas reales del capítulo actual (solo en modo paginado).
+ */
+data class ReadingProgress(
+    val totalProgression: Double,
+    val bookPage: Int? = null,
+    val bookPages: Int? = null,
+    val chapterPage: Int? = null,
+    val chapterPages: Int? = null,
+    /** Título del capítulo según la tabla de contenidos del EPUB. */
+    val chapterTitle: String? = null,
+)
+
+/**
+ * Puente entre [ReaderViewModel] (dueño de la publicación) y [ReaderFragment], que Android puede
+ * recrear por su cuenta y necesita la publicación en onCreate, antes de que Compose le pase nada.
+ */
+@Singleton
+class ReaderSession @Inject constructor() {
+    @Volatile
+    var current: OpenBook? = null
+}
+
+/** La actividad anfitriona reenvía las teclas de volumen al lector cuando el ajuste está activo. */
+interface VolumeKeyHost {
+    /** Recibe true para avanzar (volumen abajo) y false para retroceder; null desactiva la función. */
+    var volumeKeyHandler: ((forward: Boolean) -> Unit)?
+}
