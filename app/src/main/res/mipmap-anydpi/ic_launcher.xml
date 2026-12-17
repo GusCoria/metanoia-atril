@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Cuervo negro sobre blanco. Los márgenes lo centran dentro del círculo que ningún lanzador recorta (66 dp de 108). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@android:color/white" />
+    <foreground>
+        <inset android:insetLeft="24.2%" android:insetTop="19.1%" android:insetRight="23.4%" android:insetBottom="25.7%">
+            <bitmap android:mipMap="true" android:src="@drawable/ave_cuervo" />
+        </inset>
+    </foreground>
+    <!-- Iconos temáticos: Android solo usa la transparencia, así que el blanco del libro va calado. -->
+    <monochrome>
+        <inset android:insetLeft="24.2%" android:insetTop="19.1%" android:insetRight="23.4%" android:insetBottom="25.7%">
+            <bitmap android:mipMap="true" android:src="@drawable/ic_launcher_monochrome" />
+        </inset>
+    </monochrome>
 </adaptive-icon>

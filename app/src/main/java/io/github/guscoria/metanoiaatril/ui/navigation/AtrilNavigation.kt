@@ -17,20 +17,41 @@ import io.github.guscoria.metanoiaatril.ui.library.LibraryScreen
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
+import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
+import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 
 /** Pantallas de la app. */
 sealed interface Route {
     data object Library : Route
+
+    data object Settings : Route
 
     data class Reader(val bookId: Long) : Route
 }
 
 // shortcut: Saver propio en vez de rememberNavBackStack (que exige kotlinx.serialization); cambiar si las rutas crecen.
 private val BackStackSaver = listSaver<SnapshotStateList<Route>, Long>(
-    save = { stack -> stack.map { (it as? Route.Reader)?.bookId ?: LIBRARY_ID } },
-    restore = { ids -> ids.map { if (it == LIBRARY_ID) Route.Library else Route.Reader(it) }.toMutableStateList() },
+    save = { stack ->
+        stack.map {
+            when (it) {
+                Route.Library -> LIBRARY_ID
+                Route.Settings -> SETTINGS_ID
+                is Route.Reader -> it.bookId
+            }
+        }
+    },
+    restore = { ids ->
+        ids.map {
+            when (it) {
+                LIBRARY_ID -> Route.Library
+                SETTINGS_ID -> Route.Settings
+                else -> Route.Reader(it)
+            }
+        }.toMutableStateList()
+    },
 )
 private const val LIBRARY_ID = -1L
+private const val SETTINGS_ID = -2L
 
 @Composable
 fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
@@ -56,7 +77,11 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
                     onOpenBook = { bookId -> backStack.add(Route.Reader(bookId)) },
+                    onOpenSettings = dropUnlessResumed { backStack.add(Route.Settings) },
                 )
+            }
+            entry<Route.Settings> {
+                SettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { backStack.removeLastOrNull() })
             }
             entry<Route.Reader> { route ->
                 ReaderScreen(

@@ -6,7 +6,7 @@ Nombre en el launcher: **Atril**.
 > **Estado: Fases 1 (núcleo de lectura) y 2 (lectura en voz alta) completas en código.** Faltan las pruebas en un
 > teléfono real con el primer APK (0.1.0): `docs/07-propuesta-fase-2.md`, sección 9. Funcionan la importación (selector,
 > Compartir y Abrir con; almacenamiento privado o carpeta externa), la biblioteca mínima, el lector con la posición
-> guardada y el panel de ajustes (8 temas, tipografía, márgenes, modo de lectura, orientación…).
+> guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…).
 > Plan, decisiones y limitaciones: `docs/06-plan-fase-1.md`.
 
 ## Requisitos
@@ -47,9 +47,10 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
 └── ui/
     ├── navigation/        Navigation 3: rutas y pila
-    ├── library/           Biblioteca y diálogos (resultado de importación, ubicación)
+    ├── library/           Biblioteca y diálogos (resultado de importación, estado de lectura)
     ├── reader/            Lector: pantalla, panel de ajustes, ViewModel, sesión y fragmento anfitrión de Readium
-    └── theme/             Tema Material 3
+    ├── settings/          Ajustes generales: tema y ubicación de los libros
+    └── theme/             Tema Material 3, letra de los títulos, muestras de los temas y color de las aves
 ```
 `app/schemas/` guarda los esquemas de Room versionados (base de las migraciones). Los paquetes `domain/`,
 `service/` y `worker/` se crearán cuando tengan código real.
@@ -66,7 +67,8 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 | Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator) y desugaring 2.1.5 | Aprobadas para la Fase 1 y aún sin añadir: Room 2.8.5, DataStore 1.3.0, lifecycle 2.11. WorkManager y Media3 propio, en su fase. |
 | Permisos | Ninguno (sin INTERNET) | Privacidad y funcionamiento local. `ACCESS_NETWORK_STATE` y `WAKE_LOCK`, que añade Media3 vía Readium, se eliminan en el manifiesto con `tools:node="remove"`. |
 | `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
-| Icono | Provisional | A reemplazar por el definitivo. |
+| Icono | Cuervo sobre un libro | Diseño aprobado (`docs/08-diseno.md`). |
+| Letra de los títulos | Newsreader, incluida en la app | Licencia OFL, que permite distribuirla: `app/src/main/assets/licenses/`. Sin descargas ni Internet. |
 
 ## Verificación
 - **2026-12-17:** APK de release 0.1.0 probado en un emulador limpio (API 37): importar con el selector y con Abrir con,

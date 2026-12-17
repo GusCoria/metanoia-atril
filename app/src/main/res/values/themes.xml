@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema de ventana (arranque). El tema visual real es MetanoiaAtrilTheme en Compose. -->
-    <style name="Theme.MetanoiaAtril" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Tema de ventana (arranque), con el fondo de Tinta azul. El tema visual real es MetanoiaAtrilTheme en Compose. -->
+    <style name="Theme.MetanoiaAtril" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_light</item>
+    </style>
+
+    <!-- Pantalla de arranque con un tema oscuro elegido (Android 12+, ver MainActivity). Fondo de Tinta azul noche. -->
+    <style name="Theme.MetanoiaAtril.Splash.Dark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_dark</item>
+    </style>
 </resources>

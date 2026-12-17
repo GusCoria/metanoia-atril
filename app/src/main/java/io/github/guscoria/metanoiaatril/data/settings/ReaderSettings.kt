@@ -1,7 +1,13 @@
 package io.github.guscoria.metanoiaatril.data.settings
 
 /** Temas predefinidos (RF-LECT-005, ampliado el 2026-12-17). No hay colores personalizados sueltos. */
-enum class ReaderTheme { LIGHT, DARK, SEPIA, BLACK, CREAM, SLATE, GREEN, AMBER }
+enum class ReaderTheme {
+    // Temas de Atril (docs/08, identidad): una versión clara y otra de noche por paleta.
+    INK, INK_NIGHT, WAX, WAX_NIGHT, WALNUT, WALNUT_NIGHT,
+
+    // Más temas
+    LIGHT, DARK, SEPIA, BLACK, CREAM, SLATE, GREEN, AMBER,
+}
 
 /** Familias tipográficas predeterminadas (RF-LECT-006). ORIGINAL = la que define el libro. */
 enum class ReaderFont { ORIGINAL, SERIF, SANS_SERIF, OPEN_DYSLEXIC, ACCESSIBLE_DFA, IA_WRITER_DUOSPACE }
@@ -36,7 +42,7 @@ data class ReaderSettings(
     val hyphenate: Boolean = false,
     val columns: ColumnMode = ColumnMode.AUTO,
     // Pantalla
-    val theme: ReaderTheme = ReaderTheme.LIGHT,
+    val theme: ReaderTheme = ReaderTheme.INK,
     val scroll: Boolean = false,
     val orientation: ReaderOrientation = ReaderOrientation.AUTO,
     val keepScreenOn: Boolean = false,

@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,12 +48,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -65,6 +67,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
+import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,14 +84,13 @@ fun LibraryScreen(
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
     onOpenBook: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
-    val destination by viewModel.destination.collectAsStateWithLifecycle()
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
     var confirming by remember { mutableStateOf<BookEntity?>(null) }
-    var showStorageDialog by rememberSaveable { mutableStateOf(false) }
 
     // Archivos recibidos por Compartir o Abrir con.
     LaunchedEffect(pendingImport) {
@@ -101,6 +104,7 @@ fun LibraryScreen(
     val pickBooks = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.import(uris)
     }
+    val onImport = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) }
 
     Scaffold(
         topBar = {
@@ -115,23 +119,26 @@ fun LibraryScreen(
                             )
                         }
                     }
-                    TextButton(onClick = { showStorageDialog = true }) {
-                        Text(stringResource(R.string.library_storage_location))
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
                     }
                 },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) },
-            ) { Text(stringResource(R.string.library_import)) }
+            // Con la biblioteca vacía, el botón va junto a la explicación.
+            if (!books.isNullOrEmpty()) {
+                ExtendedFloatingActionButton(onClick = onImport, containerColor = MaterialTheme.colorScheme.primary) {
+                    Text(stringResource(R.string.library_import))
+                }
+            }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             (importState as? ImportState.InProgress)?.let { ImportProgress(it) }
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                emptyList<BookEntity>() -> EmptyLibrary()
+                emptyList<BookEntity>() -> EmptyLibrary(onImport)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> grid?.let { BookCollection(current, it, onOpenBook, onChangeState = { book -> confirming = book }) }
             }
@@ -151,15 +158,6 @@ fun LibraryScreen(
             onDismiss = { confirming = null },
         )
     }
-    if (showStorageDialog) {
-        destination?.let { current ->
-            StorageLocationDialog(
-                current = current,
-                onSelect = viewModel::setDestination,
-                onDismiss = { showStorageDialog = false },
-            )
-        }
-    }
 }
 
 @Composable
@@ -172,12 +170,20 @@ private fun ImportProgress(state: ImportState.InProgress) {
 }
 
 @Composable
-private fun EmptyLibrary() {
+private fun EmptyLibrary(onImport: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(32.dp),
+        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Image(
+            painterResource(R.drawable.ave_cuervo),
+            contentDescription = null,
+            modifier = Modifier.width(170.dp),
+            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
+        )
+        Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.library_empty_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
@@ -186,6 +192,8 @@ private fun EmptyLibrary() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onImport) { Text(stringResource(R.string.library_import)) }
     }
 }
 
@@ -255,7 +263,7 @@ private fun BookCell(book: BookEntity) {
         }
         Text(
             book.title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleSmall.copy(fontFamily = Newsreader),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),

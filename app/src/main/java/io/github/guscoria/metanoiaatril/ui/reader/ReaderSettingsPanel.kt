@@ -1,9 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,8 +16,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,13 +48,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ColumnMode
@@ -60,6 +60,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import kotlin.math.roundToInt
 
 private enum class SettingsTab(@param:StringRes val label: Int) {
@@ -191,12 +192,15 @@ private fun LayoutSettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Rea
     Detail(if (s.scroll) R.string.settings_columns_only_paginated else R.string.settings_columns_wide_only)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit) {
     Label(R.string.settings_theme)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ReaderTheme.entries.forEach { theme -> ThemeSwatch(theme, selected = s.theme == theme) { onChange { it.copy(theme = theme) } } }
+    // En fila para no alejar los demás ajustes; empieza en el tema elegido.
+    val themes = rememberLazyListState(initialFirstVisibleItemIndex = s.theme.ordinal)
+    LazyRow(Modifier.selectableGroup(), state = themes, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(ReaderTheme.entries) { theme ->
+            ThemeCard(theme, selected = s.theme == theme, onClick = { onChange { it.copy(theme = theme) } }, Modifier.width(144.dp))
+        }
     }
     Label(R.string.settings_reading_mode)
     Choice(listOf(false, true), s.scroll, { if (it) R.string.settings_mode_scroll else R.string.settings_mode_paginated }) { scroll ->
@@ -273,30 +277,6 @@ private fun <T> Choice(
     }
 }
 
-/** Muestra del tema con sus colores reales y su nombre. */
-@Composable
-private fun ThemeSwatch(theme: ReaderTheme, selected: Boolean, onClick: () -> Unit) {
-    val palette = theme.palette
-    Column(
-        Modifier.selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Color(palette.background))
-                .border(
-                    if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
-                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) { Text("Aa", color = Color(palette.text), fontWeight = FontWeight.Bold) }
-        Text(stringResource(theme.label), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-    }
-}
-
 @Composable
 private fun Label(@StringRes text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -321,18 +301,6 @@ private val ReaderFont.label: Int
         ReaderFont.OPEN_DYSLEXIC -> R.string.font_open_dyslexic
         ReaderFont.ACCESSIBLE_DFA -> R.string.font_accessible_dfa
         ReaderFont.IA_WRITER_DUOSPACE -> R.string.font_ia_writer
-    }
-
-private val ReaderTheme.label: Int
-    get() = when (this) {
-        ReaderTheme.LIGHT -> R.string.theme_light
-        ReaderTheme.DARK -> R.string.theme_dark
-        ReaderTheme.SEPIA -> R.string.theme_sepia
-        ReaderTheme.BLACK -> R.string.theme_black
-        ReaderTheme.CREAM -> R.string.theme_cream
-        ReaderTheme.SLATE -> R.string.theme_slate
-        ReaderTheme.GREEN -> R.string.theme_green
-        ReaderTheme.AMBER -> R.string.theme_amber
     }
 
 private val ColumnMode.label: Int

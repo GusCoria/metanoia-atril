@@ -17,6 +17,12 @@ data class ReaderPalette(val background: Int, val text: Int, val isDark: Boolean
 
 val ReaderTheme.palette: ReaderPalette
     get() = when (this) {
+        ReaderTheme.INK -> ReaderPalette(0xFFFBF7EE.toInt(), 0xFF1F2733.toInt(), isDark = false)
+        ReaderTheme.INK_NIGHT -> ReaderPalette(0xFF14191F.toInt(), 0xFFE6E0D2.toInt(), isDark = true)
+        ReaderTheme.WAX -> ReaderPalette(0xFFFAF5EA.toInt(), 0xFF2B2622.toInt(), isDark = false)
+        ReaderTheme.WAX_NIGHT -> ReaderPalette(0xFF1C1815.toInt(), 0xFFEADFCB.toInt(), isDark = true)
+        ReaderTheme.WALNUT -> ReaderPalette(0xFFF5EFE3.toInt(), 0xFF2E2418.toInt(), isDark = false)
+        ReaderTheme.WALNUT_NIGHT -> ReaderPalette(0xFF1A1510.toInt(), 0xFFE9DCC3.toInt(), isDark = true)
         ReaderTheme.LIGHT -> ReaderPalette(0xFFFFFFFF.toInt(), 0xFF1B1B1B.toInt(), isDark = false)
         ReaderTheme.DARK -> ReaderPalette(0xFF1E1E1E.toInt(), 0xFFE2E2E2.toInt(), isDark = true)
         ReaderTheme.SEPIA -> ReaderPalette(0xFFFAF4E8.toInt(), 0xFF3C2F23.toInt(), isDark = false)

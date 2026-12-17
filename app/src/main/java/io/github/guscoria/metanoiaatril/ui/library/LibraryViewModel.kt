@@ -8,9 +8,7 @@ import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
-import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,7 +31,6 @@ sealed interface ImportState {
 class LibraryViewModel @Inject constructor(
     private val repository: BookRepository,
     private val importer: BookImporter,
-    private val storageSettings: StorageSettings,
     private val librarySettings: LibrarySettings,
 ) : ViewModel() {
 
@@ -61,9 +58,6 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    val destination: StateFlow<BookDestination?> = storageSettings.destination
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
-
     private val _importState = MutableStateFlow<ImportState>(ImportState.Idle)
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
 
@@ -85,10 +79,6 @@ class LibraryViewModel @Inject constructor(
 
     fun dismissImportResults() {
         _importState.value = ImportState.Idle
-    }
-
-    fun setDestination(destination: BookDestination) {
-        viewModelScope.launch { storageSettings.setDestination(destination) }
     }
 
     private companion object {

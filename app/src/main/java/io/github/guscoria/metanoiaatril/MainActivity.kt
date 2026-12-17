@@ -2,17 +2,22 @@ package io.github.guscoria.metanoiaatril
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,6 +26,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.ui.navigation.AtrilNavigation
+import io.github.guscoria.metanoiaatril.ui.reader.ReaderPalette
 import io.github.guscoria.metanoiaatril.ui.reader.VolumeKeyHost
 import io.github.guscoria.metanoiaatril.ui.reader.palette
 import io.github.guscoria.metanoiaatril.ui.theme.MetanoiaAtrilTheme
@@ -40,6 +46,8 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
 
     @Inject lateinit var readerSettings: ReaderSettingsRepository
 
+    private var themeReady = false
+
     private var pendingImport by mutableStateOf<List<Uri>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,12 +62,14 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
                 lifecycleScope.launch { if (handledIntents.markIfNew(intent.signature(uris))) pendingImport = uris }
             }
         }
+        keepSplashUntilThemeIsReady()
         setContent {
-            // Tema global (docs/08). Hasta leer el guardado (milisegundos) se muestra solo el fondo de la ventana,
-            // para no parpadear con el tema predeterminado.
+            // Tema global (docs/08). Hasta leer el guardado (milisegundos) sigue la pantalla de arranque,
+            // para no parpadear con otro color.
             val settings by readerSettings.settings.collectAsStateWithLifecycle(initialValue = null)
             val theme = settings?.theme ?: return@setContent
-            SystemBarsAppearance(isDark = theme.palette.isDark)
+            WindowAppearance(theme.palette)
+            SideEffect { themeReady = true }
             MetanoiaAtrilTheme(theme) {
                 AtrilNavigation(
                     pendingImport = pendingImport,
@@ -91,11 +101,30 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
 
     private fun Int.isVolumeKey() = this == KeyEvent.KEYCODE_VOLUME_DOWN || this == KeyEvent.KEYCODE_VOLUME_UP
 
-    /** Iconos de las barras del sistema legibles sobre el fondo del tema. */
+    /** Sin primer fotograma, Android mantiene la pantalla de arranque. */
+    private fun keepSplashUntilThemeIsReady() {
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (themeReady) content.viewTreeObserver.removeOnPreDrawListener(this)
+                    return themeReady
+                }
+            },
+        )
+    }
+
+    /** Fondo de la ventana, arranque siguiente e iconos de las barras del sistema acordes con el tema. */
     @Composable
-    private fun SystemBarsAppearance(isDark: Boolean) {
+    private fun WindowAppearance(palette: ReaderPalette) {
         val view = LocalView.current
-        LaunchedEffect(isDark) {
+        LaunchedEffect(palette) {
+            val isDark = palette.isDark
+            window.setBackgroundDrawable(palette.background.toDrawable())
+            // Android lo recuerda para el próximo arranque en frío. En Android 10 y 11 no existe: allí siempre es claro.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                splashScreen.setSplashScreenTheme(if (isDark) R.style.Theme_MetanoiaAtril_Splash_Dark else R.style.Theme_MetanoiaAtril)
+            }
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = !isDark
                 isAppearanceLightNavigationBars = !isDark

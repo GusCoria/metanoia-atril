@@ -11,7 +11,7 @@ Contexto reunido para continuar el desarrollo (también para Claude Code). Orden
 | `05-propuesta-fase-1.md` | Dependencias y alcance propuestos para la Fase 1 (núcleo de lectura). Dependencias **aprobadas**; decisiones D-LEC aún propuestas | Propuesta |
 | `06-plan-fase-1.md` | Plan, decisiones confirmadas y estado de la Fase 1 | Máxima para la Fase 1 |
 | `07-propuesta-fase-2.md` | Lectura en voz alta: dependencias, permisos (aprobados) y etapas | Máxima para la Fase 2 |
-| `08-diseno.md` | Dirección de diseño aprobada (tema global, seguir leyendo, cuadrícula, identidad, lector inmersivo) | Diseño |
+| `08-diseno.md` | Dirección de diseño aprobada y estado de cada etapa. Maqueta en `diseno/atril-aves.html` | Diseño (sobre la maqueta) |
 | `00-descripcion-proyecto.md` | Descripción y alcance de la primera etapa | Contexto |
 
 Las reglas de trabajo están en `../CLAUDE.md`.

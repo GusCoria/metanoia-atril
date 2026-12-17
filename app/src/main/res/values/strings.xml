@@ -7,7 +7,6 @@
     <string name="library_empty_title">Tu biblioteca está vacía</string>
     <string name="library_empty_body">Importa libros EPUB desde tus archivos o compártelos con Atril desde otra app.</string>
     <string name="library_import">Importar</string>
-    <string name="library_storage_location">Ubicación</string>
     <string name="library_no_author">Autor desconocido</string>
     <string name="library_finished">Terminado</string>
     <string name="library_book_options">Opciones del libro</string>
@@ -32,6 +31,12 @@
     <string name="import_failure_damaged">El EPUB está dañado y no se puede abrir. El archivo original no se modificó.</string>
     <string name="import_failure_destination">No se pudo guardar en la carpeta elegida. Comprueba que siga disponible o elige otra ubicación.</string>
     <string name="import_failure_unexpected">Error inesperado al importar.</string>
+
+    <!-- Ajustes generales -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_storage">Ubicación de los libros</string>
+    <string name="settings_themes_atril">Temas de Atril</string>
+    <string name="settings_themes_more">Más temas</string>
 
     <!-- Ubicación de los libros -->
     <string name="storage_title">¿Dónde guardar los libros importados?</string>
@@ -147,6 +152,12 @@
     <string name="font_open_dyslexic">OpenDyslexic</string>
     <string name="font_accessible_dfa">AccessibleDfA</string>
     <string name="font_ia_writer">iA Writer Duo</string>
+    <string name="theme_ink">Tinta azul</string>
+    <string name="theme_ink_night">Tinta azul noche</string>
+    <string name="theme_wax">Lacre</string>
+    <string name="theme_wax_night">Lacre noche</string>
+    <string name="theme_walnut">Nogal</string>
+    <string name="theme_walnut_night">Nogal noche</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="theme_sepia">Sepia</string>

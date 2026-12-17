@@ -15,13 +15,19 @@ import io.github.guscoria.metanoiaatril.ui.reader.palette
  * panel y diálogos comparten así los colores de la página del libro. Sustituye al color dinámico del sistema.
  */
 @Composable
-fun MetanoiaAtrilTheme(theme: ReaderTheme = ReaderTheme.LIGHT, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = theme.colorScheme(), content = content)
+fun MetanoiaAtrilTheme(theme: ReaderTheme, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = theme.colorScheme(), typography = AtrilTypography, content = content)
 }
 
 /** Color de acento de cada tema: botones, selección y progreso. */
 internal val ReaderTheme.accent: Color
     get() = when (this) {
+        ReaderTheme.INK -> Color(0xFF24476B)
+        ReaderTheme.INK_NIGHT -> Color(0xFF8FB4D9)
+        ReaderTheme.WAX -> Color(0xFF8C2F26)
+        ReaderTheme.WAX_NIGHT -> Color(0xFFE5917A)
+        ReaderTheme.WALNUT -> Color(0xFF7A4E24)
+        ReaderTheme.WALNUT_NIGHT -> Color(0xFFD9A25F)
         ReaderTheme.LIGHT -> Color(0xFF3F5AA9)
         ReaderTheme.DARK -> Color(0xFFA8C0FF)
         ReaderTheme.SEPIA -> Color(0xFF8B5E34)

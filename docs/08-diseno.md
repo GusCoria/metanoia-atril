@@ -8,7 +8,7 @@ Ideas propuestas con la skill `mobile-android-design` (Material Design 3) y **ap
 | **Lector más inmersivo** | Barra superior solo con el título; controles con iconos (índice, marcadores, TTS, ajustes) en una barra inferior flotante | Hecho (Fase 2, etapa 2), salvo el icono de marcadores, que llegará con su función (Fase 6) |
 | **Seguir leyendo** | Los libros que se están leyendo van primero, del leído más recientemente al más antiguo; después, los no abiertos | Hecho (2026-12-17). El usuario descartó la tarjeta aparte porque puede leer varios libros a la vez |
 | **Cuadrícula de portadas** | Portadas grandes con el progreso encima, alternable con la lista (RF-BIB-001, adelanta parte de la Fase 4); se adapta a tableta y horizontal | Hecho (2026-12-17). Se recuerda la última vista; la primera vez, cuadrícula (propuesta, revisable) |
-| **Identidad propia** | Paleta cálida de papel y tinta, títulos en serif e icono definitivo, en lugar del color dinámico del sistema | Pendiente. El tema global ya retira el color dinámico. Conocido: al arrancar, la ventana es clara un instante aunque el tema sea oscuro |
+| **Identidad propia** | Paleta cálida de papel y tinta, títulos en serif e icono definitivo, en lugar del color dinámico del sistema | Hecho (2026-12-17), ver "Diseño aprobado" |
 
 | **Estado de lectura en la biblioteca** | Sin empezar: no mostrar nada. Terminado: cambio de color en la interfaz (RF-BIB-002) | Sin empezar: hecho (2026-12-17). Terminado: hecho (2026-12-17), ver abajo |
 
@@ -31,10 +31,10 @@ Reglas: docs/03, §1.1 y RF-LECT-003. Columna `finished_at` (base de datos, vers
 **Corregido el mismo día:** en modo continuo, deslizar hacia un lado pasaba de capítulo y abría a la vez el panel de ajustes. Ahora solo pasa de capítulo.
 
 ## Identidad visual
-**Confirmado por el usuario (2026-12-17), sin implementar:**
+**Confirmado por el usuario e implementado (2026-12-17):**
 - Tema predeterminado: **Tinta azul**. Letra de los títulos: **Newsreader**.
 - Las tres paletas (Tinta azul, Lacre y Nogal) quedan como temas elegibles, y el selector enseña la paleta de cada uno.
-- El icono se diseñará después, con una skill de diseño específica.
+- Icono: el cuervo en negro sobre blanco, con versión de un color para los iconos temáticos de Android.
 
 | Tema | Fondo | Texto | Acento |
 |---|---|---|---|
@@ -45,12 +45,30 @@ Reglas: docs/03, §1.1 y RF-LECT-003. Columna `finished_at` (base de datos, vers
 | Nogal | `#F5EFE3` | `#2E2418` | `#7A4E24` |
 | Nogal noche | `#1A1510` | `#E9DCC3` | `#D9A25F` |
 
-## Diseño completo (propuesta, pendiente de aprobar)
-`diseno/diseno-completo.html` (se abre en el navegador) reúne todas las pantallas previstas, con cualquiera de los temas, e indica cuáles existen y en qué fase llegan las demás. Falta decidir:
-1. Navegación con cuatro secciones abajo (lateral en tableta): Biblioteca, Notas, Marcadores y Ajustes.
-2. Conservar los ocho temas actuales en el grupo "Más temas".
-3. Mover la ubicación de los libros a Ajustes.
-4. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
-5. Marca de lectura (única) y marcadores (varios), ambos en la barra del lector.
+## Diseño aprobado (2026-12-17)
+Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/DISENO.md`. `diseno/diseno-completo.html` es la propuesta anterior, sin aves.
 
-`diseno/identidad-opciones.html` conserva las opciones que se compararon.
+**Cambios sobre la maqueta, aprobados por el usuario.** Prevalecen sobre ella:
+
+| Asunto | Decisión |
+|---|---|
+| Archivos de los libros | Se siguen copiando (RF-IMP-002), no se guarda solo la referencia. "Libro que no está" es para la carpeta externa |
+| Fichas de notas | Siguen el tema elegido, no son siempre oscuras. Sin DM Sans |
+| Guardar notas | Automático, sin botón (RF-NOT-010). La ficha muestra el capítulo. Sin texto propio, el título sale de la cita |
+| Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Conviene registrar pronto las sesiones: ese tiempo no se puede recuperar después |
+| Portadas | Las reales, con un lomo sutil como mucho. Sin portada: el título sobre un color liso (RF-IMP-003) |
+| Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
+| Cinta roja | Solo en páginas con marcador, no en la biblioteca |
+| Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
+| Barra inferior | Llega con las notas. Hasta entonces, un botón de Ajustes en la biblioteca |
+
+**Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.
+- Quien ya hubiera cambiado algún ajuste conserva su tema: la app los guarda todos juntos.
+- El arranque oscuro requiere Android 12 o superior. En Android 10 y 11 la ventana inicial siempre es clara.
+
+**Pendiente de decidir:**
+1. En qué fase entran las estadísticas, y si se abren desde un icono en la biblioteca.
+2. Qué es una "página" para el cronómetro (se proponen las posiciones de Readium) y si la voz suma a la meta de tiempo.
+3. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
+
+**Pendiente de hacer:** portadas sin imagen con su título; imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho).
