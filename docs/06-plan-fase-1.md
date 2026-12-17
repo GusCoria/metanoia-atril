@@ -22,7 +22,7 @@ Dependencias aprobadas en `05-propuesta-fase-1.md`; resultados del prototipo en 
 1. ✅ **Datos e importación**: Room (`books`), DataStore (ubicación), copia con hash, metadatos y portada, duplicados, resultado por archivo. Pruebas unitarias del hash y del escalado de portada; prueba instrumentada del DAO.
 2. ✅ **Biblioteca mínima y navegación**: lista con portada, título, autor y progreso; estados vacío y de carga; botón Importar (selección múltiple); elección de ubicación; Compartir y Abrir con.
 3. ✅ **Lector y posición**: abrir desde la biblioteca, guardar y restaurar el `Locator`, márgenes del contenedor y error si el archivo externo ya no es accesible.
-4. ⏳ **Ajustes visuales** (RF-LECT-001, 005–010): DataStore + `EpubPreferences`. Antes de implementarla se revisarán con el usuario los puntos marcados como "Revisión necesaria" (justificación, fuentes importadas).
+4. ✅ **Ajustes visuales** (RF-LECT-001, 004–010): panel con tres pestañas, ocho temas, barra de controles que se muestra u oculta con un toque central, orientación, pantalla encendida, modo sin distracciones y teclas de volumen. Ajustes globales en DataStore.
 
 ## Fuera de la Fase 1
 Mover un libro entre ubicaciones y eliminar libros (RF-IMP-006): Fase 4. Reparación automática de EPUB (RF-IMP-004): en v1 solo se avisa y el original queda intacto (doc 03 §3). Cuadrícula, orden, filtros y colecciones: Fase 4.
@@ -40,3 +40,38 @@ Mover un libro entre ubicaciones y eliminar libros (RF-IMP-006): Fase 4. Reparac
 - **Estado guardado del navegador:** nunca se restaura. Puede ser antiguo y, tras la muerte del proceso, llega sin publicación y falla. Se recrea siempre desde `OpenBook.lastLocator`, que viene de Room.
 - **Documento SAF inexistente:** el proveedor lanza `IllegalArgumentException` y Readium no la captura. `EpubOpener` la convierte en "no accesible".
 - **Prueba de Compartir con adb:** `am start --grant-read-uri-permission` no concede permiso sobre `EXTRA_STREAM`. Hay que probar desde una app real.
+
+## Decisiones de la etapa 4 (confirmadas por el usuario el 2026-12-17)
+- **Justificación:** es una opción del panel (modifica RF-LECT-008).
+- **Temas:** ocho: Claro, Oscuro, Sepia, Negro puro, Papel crema, Gris pizarra, Verde descanso y Nocturno ámbar.
+- **Ajustes añadidos:** estilos del libro, sangría y espaciado de letras y palabras, columnas, orientación y teclas de volumen.
+- **Modo de lectura y orientación:** los dos están en el panel.
+- **Fuentes TTF/OTF:** se posponen a una fase posterior.
+
+## Propuestas aplicadas en la etapa 4 (revisables)
+- **Modo sin distracciones** (RF-LECT-009 no lo define): el libro se abre sin controles y, al ocultarlos, también se ocultan las barras del sistema. Un deslizamiento desde el borde las muestra temporalmente.
+- **Ajustes de texto y estilos del libro:** al cambiar interlineado, espaciados, sangría, justificación o guionado se desactivan los "Estilos del libro", porque Readium solo los aplica así.
+- **Deslizadores:** el valor se aplica al soltar, no en cada movimiento, porque cada cambio repagina el libro.
+
+## Verificación de la etapa 4 (emulador API 37, 2026-12-17)
+- **Pruebas automáticas:** 18 en total. Son 10 unitarias (más 2 de la regla de estilos del libro) y 8 instrumentadas (más 5 de la traducción de ajustes a Readium, que necesita Android real). Todas pasan. Lint: 0 errores.
+- **A mano:**
+  - Los tres pestañas del panel, que siempre abre en "Texto".
+  - Tema (Nocturno ámbar, Sepia y Gris pizarra), tamaño de letra y márgenes, sin perder la página.
+  - Modo continuo, pantalla encendida (`FLAG_KEEP_SCREEN_ON`), teclas de volumen, bloqueo en horizontal y modo sin distracciones.
+  - Los ajustes persisten tras un cierre forzado.
+  - Regresión de la posición: rotar, dos muertes del proceso, rotar y reabrir dan la misma página, comprobada píxel a píxel y con la app en primer plano en cada paso.
+
+## Limitaciones conocidas
+- **Dos columnas:** ReadiumCSS solo las permite con 60em de ancho o más (unos 960 px CSS). En un móvil normal se queda en una columna aunque se elija "Dos"; el panel lo explica.
+- **Teclas de volumen en modo continuo:** saltan al capítulo siguiente o anterior en lugar de desplazar una pantalla, porque así interpreta Readium "avanzar" en ese modo.
+- **Barra de controles:** cuando está visible, tapa la primera línea del texto, porque es una superposición. Desaparece con un toque central.
+
+## Más lecciones sobre Readium
+- **Margen interno:** `pageMargins` no debe ser 0. Es la separación entre columnas; sin ella, el contenido que desborda una página (por ejemplo, una tabla ancha) asoma en la siguiente. Los márgenes de la app se suman a ese margen interno.
+- **Cambio de tamaño del área de lectura** (márgenes, ventana múltiple): Readium deja las columnas desalineadas. Se recrea el navegador en la ubicación anterior, igual que al rotar.
+- **Pruebas JVM:** los tipos de preferencias de Readium usan `android.graphics.Color` al cargarse, así que sus pruebas tienen que ser instrumentadas.
+- **`connectedDebugAndroidTest` desinstala la app** (y sus datos) al terminar. Las pruebas manuales que vengan después deben reinstalarla y comprobar que la app está en primer plano.
+
+## Corrección fuera del lector
+- **Intent de Compartir repetido:** tras una actualización o un cierre forzado, Android recrea la actividad con el intent que abrió la tarea (un Compartir antiguo) y el libro se volvía a importar. `HandledIntents` recuerda en DataStore la firma del último intent externo procesado.

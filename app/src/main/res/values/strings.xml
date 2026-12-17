@@ -39,6 +39,64 @@
     <string name="reader_error_unavailable">No se puede acceder al archivo del libro. Si estaba en una carpeta externa, comprueba que siga disponible.</string>
     <string name="reader_error_damaged">El EPUB está dañado y no se puede abrir.</string>
 
+    <!-- Controles del lector -->
+    <string name="reader_settings">Ajustes de lectura</string>
+    <string name="reader_settings_short">Aa</string>
+
+    <!-- Panel de ajustes (RF-LECT-009) -->
+    <string name="settings_tab_text">Texto</string>
+    <string name="settings_tab_layout">Diseño</string>
+    <string name="settings_tab_display">Pantalla</string>
+    <string name="settings_font_size">Tamaño del texto</string>
+    <string name="settings_font">Tipo de letra</string>
+    <string name="settings_line_height">Interlineado</string>
+    <string name="settings_paragraph_spacing">Espacio entre párrafos</string>
+    <string name="settings_paragraph_indent">Sangría</string>
+    <string name="settings_letter_spacing">Espacio entre letras</string>
+    <string name="settings_word_spacing">Espacio entre palabras</string>
+    <string name="settings_publisher_styles">Estilos del libro</string>
+    <string name="settings_publisher_styles_on">Se respeta el diseño original. Al ajustar el espaciado o la alineación se desactivan.</string>
+    <string name="settings_publisher_styles_off">Se aplican tus ajustes de texto.</string>
+    <string name="settings_margins">Márgenes</string>
+    <string name="settings_margin_left">Izquierdo</string>
+    <string name="settings_margin_right">Derecho</string>
+    <string name="settings_margin_top">Superior</string>
+    <string name="settings_margin_bottom">Inferior</string>
+    <string name="settings_justify">Texto justificado</string>
+    <string name="settings_hyphenate">Guionado automático</string>
+    <string name="settings_columns">Columnas</string>
+    <string name="settings_columns_only_paginated">Solo en modo paginado.</string>
+    <string name="settings_columns_wide_only">Dos columnas solo caben en pantallas anchas (tableta, o móvil grande en horizontal).</string>
+    <string name="settings_columns_auto">Auto</string>
+    <string name="settings_columns_one">Una</string>
+    <string name="settings_columns_two">Dos</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_reading_mode">Modo de lectura</string>
+    <string name="settings_mode_paginated">Paginado</string>
+    <string name="settings_mode_scroll">Continuo</string>
+    <string name="settings_orientation">Orientación</string>
+    <string name="settings_orientation_auto">Auto</string>
+    <string name="settings_orientation_portrait">Vertical</string>
+    <string name="settings_orientation_landscape">Horizontal</string>
+    <string name="settings_keep_screen_on">Mantener pantalla encendida</string>
+    <string name="settings_distraction_free">Modo sin distracciones</string>
+    <string name="settings_distraction_free_detail">Oculta las barras del sistema y los controles al abrir un libro.</string>
+    <string name="settings_volume_keys">Pasar página con las teclas de volumen</string>
+    <string name="font_original">Del libro</string>
+    <string name="font_serif">Serif</string>
+    <string name="font_sans_serif">Sans serif</string>
+    <string name="font_open_dyslexic">OpenDyslexic</string>
+    <string name="font_accessible_dfa">AccessibleDfA</string>
+    <string name="font_ia_writer">iA Writer Duo</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="theme_black">Negro puro</string>
+    <string name="theme_cream">Papel crema</string>
+    <string name="theme_slate">Gris pizarra</string>
+    <string name="theme_green">Verde descanso</string>
+    <string name="theme_amber">Nocturno ámbar</string>
+
     <!-- Comunes -->
     <string name="action_back">Volver</string>
     <string name="action_close">Cerrar</string>

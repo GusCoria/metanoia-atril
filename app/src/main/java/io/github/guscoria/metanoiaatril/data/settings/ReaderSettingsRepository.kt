@@ -1,0 +1,106 @@
+package io.github.guscoria.metanoiaatril.data.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** Persistencia de [ReaderSettings] en DataStore (RF-LECT-009: los cambios se guardan). */
+@Singleton
+class ReaderSettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
+    val settings: Flow<ReaderSettings> = dataStore.data.map { it.toReaderSettings() }.distinctUntilChanged()
+
+    suspend fun update(transform: (ReaderSettings) -> ReaderSettings) {
+        dataStore.edit { preferences -> preferences.write(transform(preferences.toReaderSettings())) }
+    }
+
+    private fun Preferences.toReaderSettings(): ReaderSettings {
+        val d = ReaderSettings()
+        return ReaderSettings(
+            fontSize = this[FONT_SIZE] ?: d.fontSize,
+            font = enumOrDefault(this[FONT], d.font),
+            lineHeight = this[LINE_HEIGHT] ?: d.lineHeight,
+            paragraphSpacing = this[PARAGRAPH_SPACING] ?: d.paragraphSpacing,
+            paragraphIndent = this[PARAGRAPH_INDENT] ?: d.paragraphIndent,
+            letterSpacing = this[LETTER_SPACING] ?: d.letterSpacing,
+            wordSpacing = this[WORD_SPACING] ?: d.wordSpacing,
+            publisherStyles = this[PUBLISHER_STYLES] ?: d.publisherStyles,
+            marginLeftDp = this[MARGIN_LEFT] ?: d.marginLeftDp,
+            marginRightDp = this[MARGIN_RIGHT] ?: d.marginRightDp,
+            marginTopDp = this[MARGIN_TOP] ?: d.marginTopDp,
+            marginBottomDp = this[MARGIN_BOTTOM] ?: d.marginBottomDp,
+            justify = this[JUSTIFY] ?: d.justify,
+            hyphenate = this[HYPHENATE] ?: d.hyphenate,
+            columns = enumOrDefault(this[COLUMNS], d.columns),
+            theme = enumOrDefault(this[THEME], d.theme),
+            scroll = this[SCROLL] ?: d.scroll,
+            orientation = enumOrDefault(this[ORIENTATION], d.orientation),
+            keepScreenOn = this[KEEP_SCREEN_ON] ?: d.keepScreenOn,
+            distractionFree = this[DISTRACTION_FREE] ?: d.distractionFree,
+            volumeKeys = this[VOLUME_KEYS] ?: d.volumeKeys,
+        )
+    }
+
+    private fun MutablePreferences.write(s: ReaderSettings) {
+        this[FONT_SIZE] = s.fontSize
+        this[FONT] = s.font.name
+        this[LINE_HEIGHT] = s.lineHeight
+        this[PARAGRAPH_SPACING] = s.paragraphSpacing
+        this[PARAGRAPH_INDENT] = s.paragraphIndent
+        this[LETTER_SPACING] = s.letterSpacing
+        this[WORD_SPACING] = s.wordSpacing
+        this[PUBLISHER_STYLES] = s.publisherStyles
+        this[MARGIN_LEFT] = s.marginLeftDp
+        this[MARGIN_RIGHT] = s.marginRightDp
+        this[MARGIN_TOP] = s.marginTopDp
+        this[MARGIN_BOTTOM] = s.marginBottomDp
+        this[JUSTIFY] = s.justify
+        this[HYPHENATE] = s.hyphenate
+        this[COLUMNS] = s.columns.name
+        this[THEME] = s.theme.name
+        this[SCROLL] = s.scroll
+        this[ORIENTATION] = s.orientation.name
+        this[KEEP_SCREEN_ON] = s.keepScreenOn
+        this[DISTRACTION_FREE] = s.distractionFree
+        this[VOLUME_KEYS] = s.volumeKeys
+    }
+
+    /** Un valor guardado que ya no existe (p. ej. un tema retirado) vuelve al predeterminado sin fallar. */
+    private inline fun <reified E : Enum<E>> enumOrDefault(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+
+    private companion object {
+        val FONT_SIZE = doublePreferencesKey("reader_font_size")
+        val FONT = stringPreferencesKey("reader_font")
+        val LINE_HEIGHT = doublePreferencesKey("reader_line_height")
+        val PARAGRAPH_SPACING = doublePreferencesKey("reader_paragraph_spacing")
+        val PARAGRAPH_INDENT = doublePreferencesKey("reader_paragraph_indent")
+        val LETTER_SPACING = doublePreferencesKey("reader_letter_spacing")
+        val WORD_SPACING = doublePreferencesKey("reader_word_spacing")
+        val PUBLISHER_STYLES = booleanPreferencesKey("reader_publisher_styles")
+        val MARGIN_LEFT = intPreferencesKey("reader_margin_left_dp")
+        val MARGIN_RIGHT = intPreferencesKey("reader_margin_right_dp")
+        val MARGIN_TOP = intPreferencesKey("reader_margin_top_dp")
+        val MARGIN_BOTTOM = intPreferencesKey("reader_margin_bottom_dp")
+        val JUSTIFY = booleanPreferencesKey("reader_justify")
+        val HYPHENATE = booleanPreferencesKey("reader_hyphenate")
+        val COLUMNS = stringPreferencesKey("reader_columns")
+        val THEME = stringPreferencesKey("reader_theme")
+        val SCROLL = booleanPreferencesKey("reader_scroll")
+        val ORIENTATION = stringPreferencesKey("reader_orientation")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
+        val DISTRACTION_FREE = booleanPreferencesKey("reader_distraction_free")
+        val VOLUME_KEYS = booleanPreferencesKey("reader_volume_keys")
+    }
+}

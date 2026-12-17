@@ -3,9 +3,10 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fase 1 (núcleo de lectura) en curso.** Ya funcionan la importación (selector, Compartir y Abrir con;
-> almacenamiento privado o carpeta externa), la biblioteca mínima y el lector con la posición guardada.
-> Faltan los ajustes visuales del lector (etapa 4). Plan y estado: `docs/06-plan-fase-1.md`.
+> **Estado: Fase 1 (núcleo de lectura) completa, pendiente de tu revisión.** Funcionan la importación (selector,
+> Compartir y Abrir con; almacenamiento privado o carpeta externa), la biblioteca mínima, el lector con la posición
+> guardada y el panel de ajustes (8 temas, tipografía, márgenes, modo de lectura, orientación…).
+> Plan, decisiones y limitaciones: `docs/06-plan-fase-1.md`.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -31,12 +32,12 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── data/
 │   ├── db/                Room: tabla books y su DAO
 │   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
-│   └── settings/          DataStore: ubicación de los libros importados
+│   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
 ├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
 └── ui/
     ├── navigation/        Navigation 3: rutas y pila
     ├── library/           Biblioteca y diálogos (resultado de importación, ubicación)
-    ├── reader/            Lector: ViewModel, sesión y fragmento anfitrión de Readium
+    ├── reader/            Lector: pantalla, panel de ajustes, ViewModel, sesión y fragmento anfitrión de Readium
     └── theme/             Tema Material 3
 ```
 `app/schemas/` guarda los esquemas de Room versionados (base de las migraciones). Los paquetes `domain/`,

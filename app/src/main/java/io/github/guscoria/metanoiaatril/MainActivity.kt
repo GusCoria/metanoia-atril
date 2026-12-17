@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -10,24 +11,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
 import io.github.guscoria.metanoiaatril.ui.navigation.AtrilNavigation
+import io.github.guscoria.metanoiaatril.ui.reader.VolumeKeyHost
 import io.github.guscoria.metanoiaatril.ui.theme.MetanoiaAtrilTheme
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 /**
  * Solo aloja la UI y recibe los EPUB de Compartir y Abrir con (RF-IMP-001).
  * Es FragmentActivity porque el lector de Readium es un Fragment.
  */
 @AndroidEntryPoint
-class MainActivity : FragmentActivity() {
+class MainActivity : FragmentActivity(), VolumeKeyHost {
+
+    override var volumeKeyHandler: ((forward: Boolean) -> Unit)? = null
+
+    @Inject lateinit var handledIntents: HandledIntents
 
     private var pendingImport by mutableStateOf<List<Uri>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Al recrearse (rotación) el intent original ya se procesó.
-        if (savedInstanceState == null) pendingImport = intent.epubUris()
+        // Al recrearse (rotación) el intent original ya se procesó. Desde Recientes, o tras una actualización,
+        // Android repite el intent que abrió la tarea (p. ej. un Compartir antiguo): no debe volver a importarse.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) {
+            val uris = intent.epubUris()
+            if (uris.isNotEmpty()) {
+                lifecycleScope.launch { if (handledIntents.markIfNew(intent.signature(uris))) pendingImport = uris }
+            }
+        }
         setContent {
             MetanoiaAtrilTheme {
                 AtrilNavigation(
@@ -40,8 +57,27 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pendingImport = intent.epubUris()
+        // Siempre es una acción nueva del usuario: se importa aunque repita el último archivo, y se registra.
+        val uris = intent.epubUris()
+        if (uris.isEmpty()) return
+        pendingImport = uris
+        lifecycleScope.launch { handledIntents.markIfNew(intent.signature(uris)) }
     }
+
+    // Con el ajuste activo y el lector abierto, las teclas de volumen pasan página en lugar de cambiar el volumen.
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val handler = volumeKeyHandler
+        if (handler == null || !keyCode.isVolumeKey()) return super.onKeyDown(keyCode, event)
+        handler(keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (volumeKeyHandler != null && keyCode.isVolumeKey()) true else super.onKeyUp(keyCode, event)
+
+    private fun Int.isVolumeKey() = this == KeyEvent.KEYCODE_VOLUME_DOWN || this == KeyEvent.KEYCODE_VOLUME_UP
+
+    private fun Intent.signature(uris: List<Uri>) = "$action|${uris.joinToString("|")}"
 
     /** El permiso sobre estas URI es temporal: el importador copia el archivo enseguida. */
     private fun Intent.epubUris(): List<Uri> = when (action) {

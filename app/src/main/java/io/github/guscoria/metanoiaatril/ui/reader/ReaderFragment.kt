@@ -12,10 +12,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.input.InputListener
+import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 
@@ -30,6 +34,8 @@ class ReaderFragment : Fragment() {
     @Inject lateinit var session: ReaderSession
 
     @Inject lateinit var repository: BookRepository
+
+    @Inject lateinit var settingsRepository: ReaderSettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val book = session.current
@@ -49,34 +55,90 @@ class ReaderFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val root = FragmentContainerView(requireContext()).apply { id = R.id.reader_navigator_container }
         val book = session.current
-        if (book != null && childFragmentManager.findFragmentByTag(NAVIGATOR_TAG) == null) {
-            childFragmentManager.fragmentFactory = navigatorFactory(book)
-            childFragmentManager.beginTransaction()
-                .replace(R.id.reader_navigator_container, EpubNavigatorFragment::class.java, Bundle(), NAVIGATOR_TAG)
-                .commitNow()
-        }
+        if (book != null && navigator() == null) addNavigator(book)
         return root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val book = session.current ?: return
+        navigator()?.let { bind(it, book) }
+        recreateNavigatorOnResize(view, book)
+    }
+
+    private fun navigator() = childFragmentManager.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment
+
+    private fun addNavigator(book: OpenBook) {
+        childFragmentManager.fragmentFactory = navigatorFactory(book)
+        childFragmentManager.beginTransaction()
+            .replace(R.id.reader_navigator_container, EpubNavigatorFragment::class.java, Bundle(), NAVIGATOR_TAG)
+            .commitNow()
     }
 
     private fun navigatorFactory(book: OpenBook) = EpubNavigatorFactory(book.publication).createFragmentFactory(
         initialLocator = book.lastLocator,
+        initialPreferences = book.preferences,
         // ReaderScreen ya aplica las barras del sistema. Si Readium también las aplica, lo hace tras la
         // primera maquetación, el texto se repagina y la posición restaurada retrocede una página.
         configuration = EpubNavigatorFragment.Configuration().apply { shouldApplyInsetsPadding = false },
     )
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        val book = session.current ?: return
-        val navigator = childFragmentManager.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment ?: return
-        // Toques en los bordes y teclas de dirección cambian de página.
+    /** Conecta el navegador con la app: toques, posición, ajustes y teclas de volumen. */
+    private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
+        // Toques en los bordes y teclas de dirección cambian de página; un toque en el centro muestra u oculta
+        // los controles (RF-LECT-004). El orden importa: el adaptador consume los toques de los bordes.
         navigator.addInputListener(DirectionalNavigationAdapter(navigator))
-        viewLifecycleOwner.lifecycleScope.launch {
+        navigator.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean = book.centerTaps.tryEmit(Unit)
+        })
+        boundNavigatorJob?.cancel()
+        boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                navigator.currentLocator.collect { locator ->
-                    book.lastLocator = locator
-                    repository.savePosition(book.bookId, locator)
+                launch {
+                    navigator.currentLocator.collect { locator ->
+                        book.lastLocator = locator
+                        repository.savePosition(book.bookId, locator)
+                    }
                 }
+                val host = activity as? VolumeKeyHost
+                try {
+                    settingsRepository.settings.collect { settings ->
+                        val preferences = settings.toEpubPreferences()
+                        book.preferences = preferences
+                        navigator.submitPreferences(preferences)
+                        host?.volumeKeyHandler = if (settings.volumeKeys) {
+                            { forward -> if (forward) navigator.goForward(false) else navigator.goBackward(false) }
+                        } else {
+                            null
+                        }
+                    }
+                } finally {
+                    host?.volumeKeyHandler = null
+                }
+            }
+        }
+    }
+
+    private var boundNavigatorJob: Job? = null
+
+    /**
+     * Si el área de lectura cambia de tamaño con el libro cargado (márgenes, ventana múltiple, plegables), Readium
+     * deja las columnas desalineadas y la página desplazada. Se recrea el navegador en la ubicación previa al cambio,
+     * igual que al rotar (RF-LECT-009: el panel no hace perder la posición).
+     */
+    private fun recreateNavigatorOnResize(view: View, book: OpenBook) {
+        view.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val firstLayout = oldRight - oldLeft == 0
+            val sameSize = right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop
+            if (firstLayout || sameSize) return@addOnLayoutChangeListener
+            // Se captura ya: Readium informará después de una ubicación desplazada por el cambio de tamaño.
+            val anchor = book.lastLocator
+            // No se puede cambiar de fragmento en mitad de una pasada de maquetación.
+            view.post {
+                if (!isAdded || this.view == null) return@post
+                book.lastLocator = anchor
+                addNavigator(book)
+                navigator()?.let { bind(it, book) }
             }
         }
     }

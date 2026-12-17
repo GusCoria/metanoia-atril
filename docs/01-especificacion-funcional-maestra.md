@@ -318,6 +318,8 @@ Se ofrecerán:
 
 No se ofrecerá personalización individual de colores de fondo y texto.
 
+> **Modificado (2026-12-17, confirmado por el usuario):** se añaden cuatro temas predefinidos: Papel crema, Gris pizarra, Verde descanso y Nocturno ámbar (ocho en total). Se mantiene la exclusión de colores personalizados sueltos. Ver `06-plan-fase-1.md`.
+
 RF-LECT-006. Tamaño y familia tipográfica
 
 Se permitirá:
@@ -330,6 +332,8 @@ Se permitirá:
 Si una fuente está en uso, se solicitará seleccionar otra antes de eliminarla.
 
 No se contempla modificar individualmente el peso de la fuente.
+
+> **Alcance (2026-12-17):** la importación y eliminación de fuentes TTF/OTF se pospone a una fase posterior. Las familias predeterminadas son: la del libro, Serif, Sans serif, OpenDyslexic, AccessibleDfA e iA Writer Duo (incluidas en Readium).
 
 RF-LECT-007. Espaciado y márgenes
 
@@ -347,6 +351,8 @@ RF-LECT-008. Formato del texto
 El texto estará justificado.
 
 No se ofrecerán opciones de alineación izquierda o derecha.
+
+> **Modificado (2026-12-17, confirmado por el usuario):** la justificación pasa a ser una opción del panel (Justificado / alineado al inicio), justificado por defecto. Esto sustituye a las dos frases anteriores y resuelve la contradicción con RF-LECT-009.
 
 El guionado automático podrá activarse o desactivarse.
 
@@ -387,6 +393,8 @@ Reglas:
 - No recordará la última categoría utilizada.
 - No incluirá controles pequeños para incrementos individuales.
 - El restablecimiento general no estará disponible dentro del panel del lector.
+
+> **Ampliado (2026-12-17, confirmado por el usuario):** el panel añade Estilos del libro (respetar el diseño del EPUB), sangría, espacio entre letras y entre palabras, columnas (Auto / Una / Dos), orientación (Auto / Vertical / Horizontal) y pasar página con las teclas de volumen.
 
 RF-LECT-010. Mantener pantalla encendida
 

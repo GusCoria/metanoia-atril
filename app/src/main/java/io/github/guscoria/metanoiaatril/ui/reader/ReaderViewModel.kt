@@ -9,9 +9,15 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -23,7 +29,7 @@ import org.readium.r2.shared.publication.Publication
 sealed interface ReaderUiState {
     data object Loading : ReaderUiState
 
-    data object Ready : ReaderUiState
+    data class Ready(val title: String, val centerTaps: Flow<Unit>) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
 }
@@ -36,6 +42,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val repository: BookRepository,
     private val epubOpener: EpubOpener,
     private val session: ReaderSession,
+    private val settingsRepository: ReaderSettingsRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -48,6 +55,15 @@ class ReaderViewModel @AssistedInject constructor(
 
     private var publication: Publication? = null
 
+    /** null hasta leer los ajustes guardados por primera vez. */
+    val settings: StateFlow<ReaderSettings?> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Cambios del panel de ajustes: se aplican al momento y se guardan (RF-LECT-009). */
+    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { settingsRepository.update(transform) }
+    }
+
     init {
         viewModelScope.launch { open() }
     }
@@ -57,8 +73,14 @@ class ReaderViewModel @AssistedInject constructor(
         when (val result = epubOpener.open(book.fileUri.toUri())) {
             is EpubOpenResult.Success -> {
                 publication = result.publication
-                session.current = OpenBook(bookId, result.publication, book.locatorJson?.let(::parseLocator))
-                _state.value = ReaderUiState.Ready
+                val openBook = OpenBook(
+                    bookId = bookId,
+                    publication = result.publication,
+                    initialLocator = book.locatorJson?.let(::parseLocator),
+                    initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
+                )
+                session.current = openBook
+                _state.value = ReaderUiState.Ready(book.title, openBook.centerTaps)
             }
             is EpubOpenResult.Unreadable -> {
                 Log.w(TAG, "Libro $bookId ilegible: ${result.detail}")
