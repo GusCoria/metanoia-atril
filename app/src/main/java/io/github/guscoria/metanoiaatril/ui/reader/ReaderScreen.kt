@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,7 +96,7 @@ private fun ReaderContent(
     LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
     LaunchedEffect(state.settingsGestures) { state.settingsGestures.collect { showSettings = true } }
     BackHandler(enabled = showSettings) { showSettings = false }
-    WindowBehavior(settings, palette, systemBarsVisible = !settings.distractionFree || controlsVisible)
+    WindowBehavior(settings, systemBarsVisible = !settings.distractionFree || controlsVisible)
 
     // El pie (página y progreso) siempre está a la vista salvo en modo sin distracciones, donde acompaña a los
     // controles. Solo cuando está fijo se le reserva espacio: si apareciera y desapareciera reservándolo, el área de
@@ -219,10 +218,9 @@ private val FOOTER_HEIGHT = 32.dp
 
 /** Orientación, pantalla encendida, barras del sistema y color de sus iconos mientras el lector está visible. */
 @Composable
-private fun WindowBehavior(settings: ReaderSettings, palette: ReaderPalette, systemBarsVisible: Boolean) {
+private fun WindowBehavior(settings: ReaderSettings, systemBarsVisible: Boolean) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
-    val appIsDark = isSystemInDarkTheme()
 
     DisposableEffect(settings.orientation) {
         activity.requestedOrientation = when (settings.orientation) {
@@ -237,21 +235,16 @@ private fun WindowBehavior(settings: ReaderSettings, palette: ReaderPalette, sys
         view.keepScreenOn = settings.keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
-    DisposableEffect(systemBarsVisible, palette) {
+    // El color de los iconos de las barras lo fija la app según el tema global (MainActivity).
+    DisposableEffect(systemBarsVisible) {
         val controller = WindowCompat.getInsetsController(activity.window, view)
-        controller.isAppearanceLightStatusBars = !palette.isDark
-        controller.isAppearanceLightNavigationBars = !palette.isDark
         if (systemBarsVisible) {
             controller.show(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
-        onDispose {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-            controller.isAppearanceLightStatusBars = !appIsDark
-            controller.isAppearanceLightNavigationBars = !appIsDark
-        }
+        onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 

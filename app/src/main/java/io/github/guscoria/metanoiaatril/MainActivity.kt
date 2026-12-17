@@ -6,16 +6,23 @@ import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.ui.navigation.AtrilNavigation
 import io.github.guscoria.metanoiaatril.ui.reader.VolumeKeyHost
+import io.github.guscoria.metanoiaatril.ui.reader.palette
 import io.github.guscoria.metanoiaatril.ui.theme.MetanoiaAtrilTheme
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -30,6 +37,8 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
     override var volumeKeyHandler: ((forward: Boolean) -> Unit)? = null
 
     @Inject lateinit var handledIntents: HandledIntents
+
+    @Inject lateinit var readerSettings: ReaderSettingsRepository
 
     private var pendingImport by mutableStateOf<List<Uri>>(emptyList())
 
@@ -46,7 +55,12 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
             }
         }
         setContent {
-            MetanoiaAtrilTheme {
+            // Tema global (docs/08). Hasta leer el guardado (milisegundos) se muestra solo el fondo de la ventana,
+            // para no parpadear con el tema predeterminado.
+            val settings by readerSettings.settings.collectAsStateWithLifecycle(initialValue = null)
+            val theme = settings?.theme ?: return@setContent
+            SystemBarsAppearance(isDark = theme.palette.isDark)
+            MetanoiaAtrilTheme(theme) {
                 AtrilNavigation(
                     pendingImport = pendingImport,
                     onPendingImportConsumed = { pendingImport = emptyList() },
@@ -76,6 +90,18 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
         if (volumeKeyHandler != null && keyCode.isVolumeKey()) true else super.onKeyUp(keyCode, event)
 
     private fun Int.isVolumeKey() = this == KeyEvent.KEYCODE_VOLUME_DOWN || this == KeyEvent.KEYCODE_VOLUME_UP
+
+    /** Iconos de las barras del sistema legibles sobre el fondo del tema. */
+    @Composable
+    private fun SystemBarsAppearance(isDark: Boolean) {
+        val view = LocalView.current
+        LaunchedEffect(isDark) {
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
+            }
+        }
+    }
 
     private fun Intent.signature(uris: List<Uri>) = "$action|${uris.joinToString("|")}"
 
