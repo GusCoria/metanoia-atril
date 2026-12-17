@@ -5,7 +5,11 @@ package io.github.guscoria.metanoiaatril.tts
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.util.Log
+import androidx.media3.common.C
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -31,6 +35,7 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.getOrElse
+import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 
 /** Lectura en voz alta en curso de un libro. */
 class TtsSession(val bookId: Long, val navigator: AndroidTtsNavigator)
@@ -59,6 +64,24 @@ class TtsController @Inject constructor(
 
     /** Voz elegida para el idioma del libro en curso; lee también los fragmentos en idiomas sin voz. */
     private var chosenVoiceId: String? = null
+
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+
+    /**
+     * Perder el foco (otra app, una llamada) pausa, y recuperarlo no reanuda (RF-TTS-009). Los avisos breves, como el
+     * sonido de una notificación (LOSS_TRANSIENT_CAN_DUCK), no pausan: decisión del usuario.
+     */
+    private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build(),
+        )
+        .setOnAudioFocusChangeListener { change ->
+            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause()
+        }
+        .build()
 
     private val _session = MutableStateFlow<TtsSession?>(null)
     val session: StateFlow<TtsSession?> = _session.asStateFlow()
@@ -121,6 +144,12 @@ class TtsController @Inject constructor(
             fail(if (unsupported) TtsProblem.UNSUPPORTED_BOOK else TtsProblem.ENGINE, "No se pudo iniciar el TTS: ${error.message}")
             return false
         }
+        // Readium 3.4.0 no pausa en las pérdidas temporales (llamadas) e ignora si se le deniega el foco. Con este uso
+        // deja de gestionarlo, y lo hace handleAudioFocus; la sesión sigue publicando los atributos correctos.
+        navigator.asMedia3Player().setAudioAttributes(
+            Media3AudioAttributes.Builder().setUsage(C.USAGE_VOICE_COMMUNICATION_SIGNALLING).build(),
+            false,
+        )
         from?.text?.highlight?.let { navigator.skipToSentence(it) }
         // Mientras el motor arrancaba, el usuario pudo detener la lectura o pedir otro salto.
         if (_session.value !== replaced) {
@@ -141,6 +170,7 @@ class TtsController @Inject constructor(
             }
             launch { applySettings(navigator, language) }
             launch { handleFailures(navigator, language) }
+            launch { handleAudioFocus(navigator) }
             // Al final del libro la lectura se detiene, sin marcarlo como terminado (doc 03, §1.1).
             navigator.playback.first { it.state is TtsNavigator.State.Ended }
             stop()
@@ -158,6 +188,17 @@ class TtsController @Inject constructor(
             navigator.submitPreferences(
                 preferences.copy(language = current.language.takeIf { current.overrideContentLanguage }),
             )
+        }
+    }
+
+    /** Se observa el estado, y no los botones, porque también se reanuda desde la notificación o los auriculares. */
+    private suspend fun handleAudioFocus(navigator: AndroidTtsNavigator) {
+        navigator.playback.map { it.playWhenReady }.distinctUntilChanged().collect { playing ->
+            if (!playing) {
+                audioManager.abandonAudioFocusRequest(focusRequest)
+            } else if (audioManager.requestAudioFocus(focusRequest) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                navigator.pause() // Por ejemplo, durante una llamada.
+            }
         }
     }
 
@@ -224,6 +265,7 @@ class TtsController @Inject constructor(
         val current = _session.value ?: return
         _session.value = null
         current.navigator.close()
+        audioManager.abandonAudioFocusRequest(focusRequest)
     }
 
     private companion object {

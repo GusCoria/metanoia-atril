@@ -1,6 +1,6 @@
 # Propuesta de la Fase 2: lectura en voz alta (TTS) (2026-12-17)
 
-**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo), 2 (controles y seguimiento) y 3 (voz) hechas; ver secciones 5, 6 y 7. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
+**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo), 2 (controles y seguimiento) y 3 (voz) hechas; ver secciones 5, 6 y 7. Etapa 4 (segundo plano) implementada, a falta de validarla con auriculares reales; ver sección 8. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
 
 ## 1. Dependencias propuestas (comprobadas en Maven el 2026-12-17)
 | Dependencia | Versión | Para qué |
@@ -47,7 +47,7 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 
 **Pendiente para las etapas siguientes:**
 - **Unidad de lectura:** Readium divide por **frases** y RF-TTS-004/005 pide **párrafos**. El usuario decidió mantener las frases (sección 6).
-- **Notificación:** solo muestra pausar; faltan retroceder y avanzar (RF-TTS-008, etapa 4).
+- **Notificación:** solo muestra pausar; faltan retroceder y avanzar (RF-TTS-008). Resuelto en la etapa 4.
 - **Fallos de voz:** idioma sin voz instalada y prueba de voz. Resuelto en la etapa 3.
 
 ## 6. Resultado de la etapa 2, controles y seguimiento (2026-12-17, emulador API 37)
@@ -93,3 +93,28 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 **Sin verificar:** otros motores de voz (Samsung, por ejemplo), un teléfono real y el aviso de fallo del motor.
 
 **Lección:** `TextToSpeech.setLanguage` con un idioma no instalado hace que el motor de Google lo descargue por su cuenta, y `isLanguageAvailable` lo da por disponible. Por eso `VoiceTester` mira las voces instaladas y no llama a `setLanguage` si falta el idioma.
+
+## 8. Resultado de la etapa 4, segundo plano (2026-12-17, emulador API 37)
+| Requisito | Cómo queda |
+|---|---|
+| Notificación y pantalla de bloqueo (RF-TTS-008) | Se añaden anterior y siguiente, de frase en frase como en el lector. También responden los botones multimedia de los auriculares |
+| Otra app reproduce audio (RF-TTS-009) | La lectura se pausa y no se reanuda sola |
+| Aviso breve, como el sonido de una notificación | **Decisión del usuario (2026-12-17), precisa RF-TTS-009:** no pausa la lectura; suena a la vez |
+| Llamada (RF-TTS-009) | Se pausa al sonar y no se reanuda al colgar. Durante la llamada no se puede reanudar |
+| Auriculares desconectados (RF-TTS-010) | Lo hace Readium: pausa con el aviso del sistema `ACTION_AUDIO_BECOMING_NOISY`. Solo revisado en su código |
+
+**Verificado a mano:** anterior, siguiente y reanudar tocados en la notificación; los botones aparecen en la pantalla de bloqueo; notificación con sonido (sigue leyendo); llamada simulada (sonando, en curso y colgada), audio de YouTube Music y liberación del foco al pausar y al detener.
+**Pruebas automáticas:** las unitarias, correctas; lint sin errores. No hay pruebas nuevas: el cambio depende del sistema de audio. Las instrumentadas no se ejecutaron.
+**Sin verificar:** lo que exige un teléfono real; ver la sección 9.
+
+**Lección:** el `AudioFocusManager` de Readium 3.4.0 no pausa en las pérdidas temporales del foco (llamadas) e ignora si se le deniega. Por eso `TtsController` lo desactiva y gestiona el foco. Al actualizar Readium, comprobar si ya está corregido.
+
+## 9. Pruebas pendientes para el primer APK (teléfono real)
+Pedidas por el usuario el 2026-12-17. El emulador no permite hacerlas.
+- [ ] Desconectar los auriculares **de cable** mientras lee: se pausa y no suena por el altavoz (RF-TTS-010).
+- [ ] Desconectar o apagar los auriculares **Bluetooth** mientras lee: igual (RF-TTS-010).
+- [ ] Desconectar otro dispositivo Bluetooth que no reproduce la voz (un reloj, por ejemplo): sigue leyendo (RF-TTS-010).
+- [ ] Notificación y pantalla de bloqueo: se ven y responden anterior, pausar o reanudar y siguiente (RF-TTS-008).
+- [ ] Botones de los auriculares: pausar, reanudar, siguiente y anterior.
+- [ ] Llamada real: se pausa y no se reanuda al colgar. Un mensaje con sonido no pausa (RF-TTS-009).
+- [ ] Pestaña "Voz" con otro motor, como el de Samsung (RF-TTS-002/003).

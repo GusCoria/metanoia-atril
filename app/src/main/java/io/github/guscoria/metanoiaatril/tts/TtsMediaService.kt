@@ -4,6 +4,8 @@ package io.github.guscoria.metanoiaatril.tts
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -38,7 +40,7 @@ class TtsMediaService : MediaSessionService() {
                     stopSelf()
                     return@collect
                 }
-                mediaSession = MediaSession.Builder(this@TtsMediaService, session.navigator.asMedia3Player())
+                mediaSession = MediaSession.Builder(this@TtsMediaService, SentencePlayer(session.navigator.asMedia3Player()))
                     .setId("tts-${session.bookId}")
                     .setSessionActivity(openAppIntent())
                     .setCallback(TrustedControllersOnly())
@@ -55,6 +57,23 @@ class TtsMediaService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
         super.onDestroy()
+    }
+
+    /**
+     * El reproductor de Readium no ofrece anterior ni siguiente. Aquí se anuncian, y van de frase en frase como en el
+     * lector: así aparecen en la notificación y la pantalla de bloqueo, y responden los botones de los auriculares.
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private inner class SentencePlayer(player: Player) : ForwardingPlayer(player) {
+        override fun getAvailableCommands(): Player.Commands = super.getAvailableCommands().buildUpon()
+            .addAll(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_NEXT)
+            .build()
+
+        override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
+
+        override fun seekToPrevious() = controller.previousSentence()
+
+        override fun seekToNext() = controller.nextSentence()
     }
 
     /**
