@@ -42,7 +42,7 @@ Podrán reorganizarse al recibir la especificación maestra.
 | KSP / Hilt | 2.3.9 / 2.59.2 | AGP 9 exige KSP ≥ 2.3.6 y Hilt ≥ 2.59.2; el plugin de Hilt requiere AGP 9. |
 | Dependencias | Solo Compose + Material 3, activity-compose, core-ktx y Hilt | Room, DataStore, WorkManager, Readium y Media3 se añaden en su fase, con su versión verificada. |
 | Permisos | Ninguno (sin INTERNET) | Privacidad y funcionamiento local. |
-| `allowBackup` | `false` | Las copias de seguridad serán propias y controladas por la app. |
+| `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
 | Icono | Provisional | A reemplazar por el definitivo. |
 
 ## Verificación

@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Sin permisos a propósito: la app es local y no usa red ni almacenamiento global. -->
 
+    <!-- Sin copias del sistema: allowBackup=false las desactiva en API 29-30 (por eso no hace falta
+         fullBackupContent) y dataExtractionRules bloquea nube y transferencia en Android 12+. -->
     <application
+        tools:ignore="DataExtractionRules"
         android:name=".MetanoiaAtrilApp"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

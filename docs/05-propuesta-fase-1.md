@@ -1,6 +1,6 @@
 # Propuesta de la Fase 1: núcleo de lectura (2026-12-07)
 
-**Estado: Propuesta, sin aprobar.** No se ha escrito código de la Fase 1. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
+**Estado: dependencias de la sección 2 aprobadas (2026-12-16): Readium 3.4.0, Room 2.8.5, DataStore 1.3.0, lifecycle 2.11.** Las decisiones de la sección 3 siguen siendo propuestas hasta el prototipo. Alcance según la hoja de ruta (`03-propuesta-v1-app-duradera.md`, sección 8): importar (SAF, Compartir), abrir con Readium, ajustes visuales, posición persistente y lista mínima de libros. Los requisitos exactos salen de `01-especificacion-funcional-maestra.md`.
 
 ## 1. Versiones comprobadas en fuentes (consulta del 2026-12-07)
 | Biblioteca | Última estable encontrada | Observaciones |
@@ -32,7 +32,7 @@
 - Importación por SAF sin permisos globales; duplicados por huella del contenido (propuesta ya listada en la sección 3 del doc 03).
 
 ## 4. Pendientes antes de implementar
-1. Tu aprobación (o ajustes) de la sección 2, en especial Readium 3.4.0 frente a 3.3.0 y Room 2.8.5 frente a Room 3.
+1. ~~Aprobación de la sección 2~~: aprobada el 2026-12-16.
 2. Investigar y proponer: librería de navegación entre pantallas, carga de portadas, y el reparto en paquetes (`data`, `domain`, `service`) que justifique esta fase.
 3. Revisar en la especificación los requisitos de importación, biblioteca y lector que entran en la Fase 1 y marcar cuáles quedan para fases posteriores.
 4. Primer prototipo, aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión del punto 3 es firme.
