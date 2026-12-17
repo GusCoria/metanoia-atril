@@ -36,3 +36,19 @@
 2. Investigar y proponer: librería de navegación entre pantallas, carga de portadas, y el reparto en paquetes (`data`, `domain`, `service`) que justifique esta fase.
 3. Revisar en la especificación los requisitos de importación, biblioteca y lector que entran en la Fase 1 y marcar cuáles quedan para fases posteriores.
 4. Primer prototipo, aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión del punto 3 es firme.
+
+## 5. Resultado del prototipo (2026-12-16)
+Código: `app/src/debug/.../prototype/ReaderPrototypeActivity.kt`. Está **solo en debug** y el APK release no lo incluye. Se lanza con
+`adb shell am start -n io.github.guscoria.metanoiaatril/.prototype.ReaderPrototypeActivity` (añadir `--ez pick true` para elegir otro libro).
+Probado en emulador (API 37) con un EPUB sintético y tres EPUB reales (Camus, Hugo, Dostoievski).
+
+| Comprobación | Resultado |
+|---|---|
+| Compilar con Readium 3.4.0 + desugaring 2.1.5 | Correcto. **Requirió Hilt 2.61**: Readium usa metadatos de Kotlin 2.4 (no 2.3 como decían los terceros de la sección 1) y Hilt 2.59.2 falla al procesarlos |
+| Permisos | Readium no pide INTERNET. Media3 (transitivo) añade `ACCESS_NETWORK_STATE` y `WAKE_LOCK`: se eliminan en el manifiesto. Revisar `WAKE_LOCK` en la Fase 2 (TTS) |
+| Abrir por SAF sin permisos globales | Correcto, con permiso persistente sobre la URI. Portadas, CSS de la editorial y paginación correctos en los tres libros reales |
+| D-LEC-3: cuatro márgenes con relleno del contenedor | **Funciona** en vertical y horizontal. Pendiente de diseño: el color de fondo del contenedor debe coincidir con el del tema del lector |
+| D-LEC-9: guardar y restaurar el `Locator` completo | **Funciona**: se restaura exacto al cerrar y reabrir. Al rotar se recoloca en la página más cercana, porque cambia la paginación, y vuelve a la misma progresión al regresar a vertical |
+| Muerte del proceso | El prototipo cierra el lector, como indica la guía de Readium. En la Fase 1 se reabrirá desde la posición guardada |
+
+Observaciones para la Fase 1: hacen falta `fragment-ktx` o la API estándar de `FragmentManager` (el prototipo usa la estándar). Readium se monta en una `FragmentActivity`. Alojarlo dentro de Compose (D-LEC-1) aún no se ha probado.

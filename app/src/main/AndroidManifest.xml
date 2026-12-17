@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Sin permisos a propósito: la app es local y no usa red ni almacenamiento global. -->
+    <!-- Media3 (dependencia de readium-navigator) los añade y no los usamos. WAKE_LOCK volverá con el TTS si hace falta. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 
     <!-- Sin copias del sistema: allowBackup=false las desactiva en API 29-30 (por eso no hace falta
          fullBackupContent) y dataExtractionRules bloquea nube y transferencia en Android 12+. -->
