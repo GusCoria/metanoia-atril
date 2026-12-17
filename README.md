@@ -3,7 +3,8 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fase 1 (núcleo de lectura) completa, pendiente de tu revisión.** Funcionan la importación (selector,
+> **Estado: Fases 1 (núcleo de lectura) y 2 (lectura en voz alta) completas en código.** Faltan las pruebas en un
+> teléfono real con el primer APK (0.1.0): `docs/07-propuesta-fase-2.md`, sección 9. Funcionan la importación (selector,
 > Compartir y Abrir con; almacenamiento privado o carpeta externa), la biblioteca mínima, el lector con la posición
 > guardada y el panel de ajustes (8 temas, tipografía, márgenes, modo de lectura, orientación…).
 > Plan, decisiones y limitaciones: `docs/06-plan-fase-1.md`.
@@ -22,6 +23,16 @@ Nombre en el launcher: **Atril**.
 Desde terminal: `./gradlew assembleDebug` (en Windows, `gradlew.bat assembleDebug`).
 
 Pruebas: `./gradlew testDebugUnitTest` (JVM) y `./gradlew connectedDebugAndroidTest` (requiere emulador o dispositivo).
+
+## APK firmado
+`./gradlew assembleRelease` genera `app/build/outputs/apk/release/app-release.apk`, optimizado con R8 y firmado con la
+clave de `keystore.properties` y `atril-release.jks` (en la raíz, excluidos de Git). Sin ellos, el APK sale sin firmar.
+
+- **Guarda una copia de los dos archivos fuera del equipo.** Si se pierden, no se podrá actualizar la app instalada:
+  habría que desinstalarla, con sus libros.
+- Cada APK nuevo debe subir `versionCode` en `app/build.gradle.kts`.
+- Un APK de depuración no puede actualizar al de release ni al revés: las firmas son distintas.
+- Huella SHA-256 del certificado: `6ec10cd116f748a8ae5e413c22e923a7c69e5a405e1f2c23dfe2ae1c7b78990e`.
 
 ## Estructura
 ```
@@ -58,6 +69,8 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 | Icono | Provisional | A reemplazar por el definitivo. |
 
 ## Verificación
+- **2026-12-17:** APK de release 0.1.0 probado en un emulador limpio (API 37): importar con el selector y con Abrir con,
+  leer, índice, ajustes, voz, notificación, temporizador, llamada simulada y datos conservados al reabrir.
 - **2026-12-16:** compila (debug y release), lint sin errores y se ejecuta en emulador (API 37).
 - Prototipo de Readium validado en emulador: ver `docs/05-propuesta-fase-1.md`, sección 5.
 - Aún no hay pruebas automatizadas.

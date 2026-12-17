@@ -111,11 +111,14 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 
 ## 9. Pruebas pendientes para el primer APK (teléfono real)
 Pedidas por el usuario el 2026-12-17. El emulador no permite hacerlas.
+
+**Resultado (usuario, 2026-12-17):** al desconectar los auriculares, la lectura se pausa. No indicó si eran de cable o Bluetooth; las dos primeras casillas quedan abiertas hasta saberlo.
+
 - [ ] Desconectar los auriculares **de cable** mientras lee: se pausa y no suena por el altavoz (RF-TTS-010).
 - [ ] Desconectar o apagar los auriculares **Bluetooth** mientras lee: igual (RF-TTS-010).
 - [ ] Desconectar otro dispositivo Bluetooth que no reproduce la voz (un reloj, por ejemplo): sigue leyendo (RF-TTS-010).
 - [ ] Notificación y pantalla de bloqueo: se ven y responden anterior, pausar o reanudar y siguiente (RF-TTS-008).
-- [ ] Botones de los auriculares: pausar, reanudar, siguiente y anterior.
+- [x] Botones de los auriculares: funcionan (probado por el usuario, 2026-12-17).
 - [ ] Llamada real: se pausa y no se reanuda al colgar. Un mensaje con sonido no pausa (RF-TTS-009).
 - [ ] Pestaña "Voz" con otro motor, como el de Samsung (RF-TTS-002/003).
 
