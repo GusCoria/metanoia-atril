@@ -33,6 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -96,10 +101,27 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
                 onChapter = viewModel::goToChapter,
                 onBack = onBack,
             )
+            val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
+            if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
             problem?.let { TtsProblemDialog(it, current.voice.language, viewModel::dismissTtsProblem) }
         }
         is ReaderUiState.Error -> Surface(Modifier.fillMaxSize()) { ReaderErrorMessage(current.reason, onBack) }
+    }
+}
+
+/** Aviso con Deshacer tras marcar el libro como terminado (docs/03, §1.1). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
+    val snackbar = remember { SnackbarHostState() }
+    val message = stringResource(R.string.reader_finished)
+    val undo = stringResource(R.string.action_undo)
+    LaunchedEffect(Unit) {
+        onClosed(snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
+    }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = FOOTER_HEIGHT)) {
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 

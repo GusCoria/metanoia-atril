@@ -41,6 +41,9 @@ class OpenBook(
     /** Gesto perpendicular al paso de página: abre el panel de ajustes. */
     val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Intento de pasar de página estando en la última: el libro se da por terminado (docs/03, §1.1). */
+    val finishRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Progreso que muestra el pie del lector. */
     val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
 }

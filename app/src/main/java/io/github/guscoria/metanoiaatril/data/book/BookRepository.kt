@@ -36,6 +36,14 @@ class BookRepository @Inject constructor(
         }
     }
 
+    /** Devuelve false si el libro ya estaba terminado. */
+    suspend fun markFinished(bookId: Long): Boolean = bookDao.markFinished(bookId, System.currentTimeMillis()) > 0
+
+    /** Deshace [markFinished] sin tocar la posición. */
+    suspend fun unmarkFinished(bookId: Long) = bookDao.unmarkFinished(bookId)
+
+    suspend fun restart(bookId: Long) = bookDao.restart(bookId)
+
     /** Mueve la marca "dónde me quedé" (la voz en cada frase, o el usuario), sin tocar el progreso de lectura (D-TTS-4). */
     fun saveTtsPosition(bookId: Long, locator: Locator) {
         val json = locator.toJSON().toString()

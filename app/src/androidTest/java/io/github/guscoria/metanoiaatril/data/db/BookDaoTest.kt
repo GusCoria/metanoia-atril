@@ -55,6 +55,38 @@ class BookDaoTest {
         assertEquals(listOf("Leído ahora", "Leído antes", "Sin abrir"), dao.observeAll().first().map { it.title })
     }
 
+    @Test
+    fun losTerminadosVanAlFinalYSoloSeMarcanUnaVez() = runTest {
+        val finished = dao.insert(book("aaa", "Terminado", addedAt = 1))
+        dao.insert(book("bbb", "Sin abrir", addedAt = 2))
+        dao.updatePosition(finished, "{}", progression = 1.0, readAt = 10)
+
+        assertEquals(1, dao.markFinished(finished, finishedAt = 20))
+        assertEquals(0, dao.markFinished(finished, finishedAt = 30))
+        assertEquals(listOf("Sin abrir", "Terminado"), dao.observeAll().first().map { it.title })
+
+        dao.unmarkFinished(finished)
+        val saved = dao.get(finished)!!
+        assertNull(saved.finishedAt)
+        assertEquals("{}", saved.locatorJson)
+    }
+
+    @Test
+    fun empezarDeNuevoReiniciaProgresoYPosiciones() = runTest {
+        val id = dao.insert(book("aaa", "Libro", addedAt = 1))
+        dao.updatePosition(id, "{}", progression = 1.0, readAt = 10)
+        dao.updateTtsPosition(id, "{}")
+        dao.markFinished(id, finishedAt = 20)
+
+        dao.restart(id)
+
+        val saved = dao.get(id)!!
+        assertNull(saved.finishedAt)
+        assertNull(saved.locatorJson)
+        assertNull(saved.ttsLocatorJson)
+        assertEquals(0.0, saved.progression, 0.0)
+    }
+
     @Test(expected = SQLiteConstraintException::class)
     fun rechazaDosLibrosConLaMismaHuella() = runTest {
         dao.insert(book("aaa", "Uno", addedAt = 1))

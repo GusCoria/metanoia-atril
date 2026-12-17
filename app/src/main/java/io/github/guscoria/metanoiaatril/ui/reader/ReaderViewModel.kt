@@ -132,6 +132,16 @@ class ReaderViewModel @AssistedInject constructor(
         mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
     }
 
+    private val _justFinished = MutableStateFlow(false)
+
+    /** El libro se acaba de marcar como terminado al pasar la última página: se avisa y se puede deshacer. */
+    val justFinished: StateFlow<Boolean> = _justFinished.asStateFlow()
+
+    fun onFinishedNoticeClosed(undo: Boolean) {
+        _justFinished.value = false
+        if (undo) viewModelScope.launch { repository.unmarkFinished(bookId) }
+    }
+
     val ttsProblem: StateFlow<TtsProblem?> = ttsController.problem
 
     fun dismissTtsProblem() = ttsController.dismissProblem()
@@ -174,6 +184,10 @@ class ReaderViewModel @AssistedInject constructor(
                         onBeforeTest = ttsController::pause,
                     ),
                 )
+                viewModelScope.launch {
+                    // Si ya estaba terminado, no se vuelve a avisar.
+                    openBook.finishRequests.collect { if (repository.markFinished(bookId)) _justFinished.value = true }
+                }
                 // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
                 val total = result.publication.positions().size
                 openBook.progress.update { it.copy(bookPages = total) }

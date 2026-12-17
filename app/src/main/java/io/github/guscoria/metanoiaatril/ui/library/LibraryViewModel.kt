@@ -31,7 +31,7 @@ sealed interface ImportState {
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
-    repository: BookRepository,
+    private val repository: BookRepository,
     private val importer: BookImporter,
     private val storageSettings: StorageSettings,
     private val librarySettings: LibrarySettings,
@@ -47,6 +47,18 @@ class LibraryViewModel @Inject constructor(
 
     fun setGrid(grid: Boolean) {
         viewModelScope.launch { librarySettings.setGrid(grid) }
+    }
+
+    fun markFinished(bookId: Long) {
+        viewModelScope.launch { repository.markFinished(bookId) }
+    }
+
+    /** "Empezar a leer de nuevo": abre el libro cuando ya está reiniciado, para que no arranque en la posición antigua. */
+    fun restart(bookId: Long, onRestarted: () -> Unit) {
+        viewModelScope.launch {
+            repository.restart(bookId)
+            onRestarted()
+        }
     }
 
     val destination: StateFlow<BookDestination?> = storageSettings.destination

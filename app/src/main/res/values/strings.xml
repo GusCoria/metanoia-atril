@@ -9,6 +9,14 @@
     <string name="library_import">Importar</string>
     <string name="library_storage_location">Ubicación</string>
     <string name="library_no_author">Autor desconocido</string>
+    <string name="library_finished">Terminado</string>
+    <string name="library_book_options">Opciones del libro</string>
+    <string name="library_mark_finished">Marcar como terminado</string>
+    <string name="library_mark_finished_detail">«%1$s» aparecerá como terminado, al final de la biblioteca.</string>
+    <string name="library_mark_finished_confirm">Marcar</string>
+    <string name="library_restart">Empezar a leer de nuevo</string>
+    <string name="library_restart_detail">«%1$s» dejará de estar terminado y se abrirá desde el principio. Se borrarán el progreso y la marca de lectura.</string>
+    <string name="library_restart_confirm">Empezar de nuevo</string>
     <string name="library_show_grid">Ver en cuadrícula</string>
     <string name="library_show_list">Ver en lista</string>
     <string name="library_progress">%1$d %%</string>
@@ -55,6 +63,7 @@
     <string name="reader_toc">Índice</string>
 
     <!-- Lectura en voz alta -->
+    <string name="reader_finished">Libro terminado</string>
     <string name="tts_listen">Escuchar</string>
     <string name="tts_pause">Pausar</string>
     <string name="tts_resume">Reanudar</string>
@@ -148,5 +157,6 @@
     <!-- Comunes -->
     <string name="action_back">Volver</string>
     <string name="action_close">Cerrar</string>
+    <string name="action_undo">Deshacer</string>
     <string name="action_cancel">Cancelar</string>
 </resources>

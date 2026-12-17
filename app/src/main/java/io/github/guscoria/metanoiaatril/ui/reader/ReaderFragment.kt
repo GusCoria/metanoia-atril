@@ -18,7 +18,9 @@ import kotlin.math.abs
 import androidx.compose.ui.graphics.toArgb
 import io.github.guscoria.metanoiaatril.tts.TtsController
 import io.github.guscoria.metanoiaatril.ui.theme.accent
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -33,11 +35,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.readium.r2.navigator.Decoration
+import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
@@ -129,7 +133,17 @@ class ReaderFragment : Fragment() {
         })
         // Toques en los bordes y teclas de dirección cambian de página; un toque en el centro muestra u oculta
         // los controles (RF-LECT-004). El orden importa: el adaptador consume los toques de los bordes.
-        navigator.addInputListener(DirectionalNavigationAdapter(navigator))
+        navigator.addInputListener(
+            DirectionalNavigationAdapter(
+                object : OverflowableNavigator by navigator {
+                    override fun goForward(animated: Boolean): Boolean {
+                        goForwardOrFinish(navigator, book)
+                        return true
+                    }
+                },
+            ),
+        )
+        navigator.addInputListener(FinishSwipeListener(navigator, book))
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.centerTaps.tryEmit(Unit)
 
@@ -193,7 +207,7 @@ class ReaderFragment : Fragment() {
                             navigator.go(it, false)
                         }
                         host?.volumeKeyHandler = if (settings.volumeKeys) {
-                            { forward -> if (forward) navigator.goForward(false) else navigator.goBackward(false) }
+                            { forward -> if (forward) goForwardOrFinish(navigator, book) else navigator.goBackward(false) }
                         } else {
                             null
                         }
@@ -202,6 +216,49 @@ class ReaderFragment : Fragment() {
                     host?.volumeKeyHandler = null
                 }
             }
+        }
+    }
+
+    /** Toques y teclas: pasa de página o, si ya se está al final del libro, lo da por terminado. */
+    private fun goForwardOrFinish(navigator: EpubNavigatorFragment, book: OpenBook) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (isAtEnd(navigator, book)) book.finishRequests.tryEmit(Unit) else navigator.goForward(false)
+        }
+    }
+
+    private suspend fun isAtEnd(navigator: EpubNavigatorFragment, book: OpenBook): Boolean {
+        val last = book.publication.readingOrder.last().url()
+        if (!navigator.currentLocator.value.href.isEquivalent(last)) return false
+        return navigator.evaluateJavascript(if (book.preferences.scroll == true) SCROLL_AT_END_JS else PAGE_AT_END_JS) == "true"
+    }
+
+    /** Deslizar para avanzar estando ya al final. Se mira al empezar el gesto: al acabarlo, la página ya ha cambiado. */
+    private inner class FinishSwipeListener(
+        private val navigator: EpubNavigatorFragment,
+        private val book: OpenBook,
+    ) : InputListener {
+        private var startedAtEnd: Deferred<Boolean>? = null
+
+        override fun onDrag(event: DragEvent): Boolean {
+            when (event.type) {
+                DragEvent.Type.Start -> startedAtEnd = viewLifecycleOwner.lifecycleScope.async { isAtEnd(navigator, book) }
+                DragEvent.Type.Move -> Unit
+                DragEvent.Type.End -> {
+                    val atEnd = startedAtEnd ?: return false
+                    startedAtEnd = null
+                    if (isForward(event)) {
+                        viewLifecycleOwner.lifecycleScope.launch { if (atEnd.await()) book.finishRequests.tryEmit(Unit) }
+                    }
+                }
+            }
+            return false
+        }
+
+        private fun isForward(event: DragEvent): Boolean {
+            val (dx, dy) = event.offset.x to event.offset.y
+            val rtl = navigator.overflow.value.readingProgression == ReadingProgression.RTL
+            val (forward, across) = if (book.preferences.scroll == true) -dy to dx else (if (rtl) dx else -dx) to dy
+            return forward > FINISH_GESTURE_DP * resources.displayMetrics.density && forward > GESTURE_DOMINANCE * abs(across)
         }
     }
 
@@ -313,6 +370,11 @@ class ReaderFragment : Fragment() {
         const val NAVIGATOR_TAG = "EpubNavigatorFragment"
         const val SETTINGS_GESTURE_DP = 80
         const val GESTURE_DOMINANCE = 1.5f
+        const val FINISH_GESTURE_DP = 40
+
+        /** Si no queda otra página a la derecha (o a la izquierda, de derecha a izquierda). Media página de margen por el redondeo. */
+        const val PAGE_AT_END_JS = "Math.abs(scrollX) + innerWidth * 1.5 > document.documentElement.scrollWidth"
+        const val SCROLL_AT_END_JS = "scrollY + innerHeight + 8 > document.documentElement.scrollHeight"
         const val REFLOW_SETTLE_MS = 400L
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
