@@ -28,4 +28,6 @@ data class BookEntity(
     @ColumnInfo(name = "locator_json") val locatorJson: String? = null,
     /** Progreso total entre 0 y 1. */
     val progression: Double = 0.0,
+    /** Marca "dónde me quedé": última frase leída en voz alta o elegida por el usuario, independiente del progreso de lectura (RF-TTS-005, D-TTS-4). */
+    @ColumnInfo(name = "tts_locator_json") val ttsLocatorJson: String? = null,
 )

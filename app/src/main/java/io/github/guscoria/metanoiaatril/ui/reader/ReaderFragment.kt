@@ -21,6 +21,7 @@ import io.github.guscoria.metanoiaatril.ui.theme.accent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -28,6 +29,9 @@ import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import org.json.JSONTokener
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -107,6 +111,22 @@ class ReaderFragment : Fragment() {
 
     /** Conecta el navegador con la app: toques, posición, ajustes y teclas de volumen. */
     private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
+        // Va primero: al elegir una frase, un toque en los bordes tampoco debe pasar página.
+        navigator.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean {
+                val pick = book.picking.value ?: return false
+                viewLifecycleOwner.lifecycleScope.launch {
+                    // Un toque sin texto debajo (una imagen) no elige nada: se sigue esperando.
+                    val sentence = navigator.sentenceAt(event) ?: return@launch
+                    book.picking.value = null
+                    when (pick) {
+                        SentencePick.LISTEN -> ttsController.start(book.bookId, book.publication, sentence)
+                        SentencePick.MARK -> repository.saveTtsPosition(book.bookId, sentence)
+                    }
+                }
+                return true
+            }
+        })
         // Toques en los bordes y teclas de dirección cambian de página; un toque en el centro muestra u oculta
         // los controles (RF-LECT-004). El orden importa: el adaptador consume los toques de los bordes.
         navigator.addInputListener(DirectionalNavigationAdapter(navigator))
@@ -131,12 +151,13 @@ class ReaderFragment : Fragment() {
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { followSpeech(navigator, book) }
+                launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
                 launch {
                     book.listenRequests.collect {
                         if (ttsController.session.value?.bookId == book.bookId) {
                             ttsController.togglePlayPause()
                         } else {
-                            ttsController.start(book.bookId, book.publication, navigator.firstVisibleElementLocator())
+                            ttsController.start(book.bookId, book.publication, listeningStart(navigator, book))
                         }
                     }
                 }
@@ -156,6 +177,7 @@ class ReaderFragment : Fragment() {
                 val host = activity as? VolumeKeyHost
                 try {
                     settingsRepository.settings.collect { settings ->
+                        markTint = settings.theme.accent.toArgb()
                         highlightTint = settings.theme.accent.copy(alpha = HIGHLIGHT_ALPHA).toArgb()
                         val preferences = settings.toEpubPreferences()
                         val changed = preferences != book.preferences
@@ -187,20 +209,66 @@ class ReaderFragment : Fragment() {
 
     private var highlightTint = 0
 
+    private var markTint = 0
+
+    /** Si la marca está a la vista, se sigue desde su frase; si no, desde el primer párrafo visible. */
+    private suspend fun listeningStart(navigator: EpubNavigatorFragment, book: OpenBook): Locator? {
+        if (navigator.evaluateJavascript(MARK_VISIBLE_JS) == "true") {
+            repository.observeTtsPosition(book.bookId).first()?.let { return it }
+        }
+        return navigator.firstVisibleElementLocator()?.copy(text = Locator.Text())
+    }
+
+    /** Durante un salto desde el índice, la voz aún va por el párrafo antiguo: no debe arrastrar la página de vuelta. */
+    private var jumping = false
+
+    /** RF-LECT-002. Si se está escuchando el libro, la voz va también al punto elegido. */
+    private suspend fun jumpTo(navigator: EpubNavigatorFragment, book: OpenBook, target: Locator) {
+        jumping = true
+        try {
+            navigator.go(target, false)
+            val speech = ttsController.session.value?.takeIf { it.bookId == book.bookId } ?: return
+            withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) { navigator.currentLocator.first { it.href == target.href } } ?: return
+            delay(REFLOW_SETTLE_MS)
+            val chapterStart = navigator.firstVisibleElementLocator()?.copy(text = Locator.Text()) ?: return
+            // Si la voz estaba en pausa, sigue en pausa.
+            val play = speech.navigator.playback.value.playWhenReady
+            ttsController.start(book.bookId, book.publication, chapterStart, play)
+        } finally {
+            jumping = false
+        }
+    }
+
+    /** Frase bajo el toque, con el selector CSS de su párrafo, que Readium necesita para localizarla. */
+    private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? {
+        val result = evaluateJavascript("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})") ?: return null
+        val sentence = JSONTokener(result).nextValue() as? JSONObject ?: return null
+        return currentLocator.value.copy(
+            locations = Locator.Locations(otherLocations = mapOf("cssSelector" to sentence.getString("selector"))),
+            text = Locator.Text(before = sentence.getString("before"), highlight = sentence.getString("text")),
+        )
+    }
+
     /**
-     * RF-TTS-005: resalta el párrafo que se lee y pasa de página para mantenerlo visible. El seguimiento se limita a
+     * RF-TTS-005: resalta la frase que se lee y pasa de página para mantenerla visible. Sin lectura en curso,
+     * subraya la marca "dónde me quedé". El seguimiento se limita a
      * una vez por segundo, como recomienda Readium, para no saturar el WebView.
      */
     private suspend fun followSpeech(navigator: EpubNavigatorFragment, book: OpenBook) = coroutineScope {
         val utterances = ttsController.session
             .flatMapLatest { session ->
-                if (session?.bookId == book.bookId) session.navigator.location.map { it.utteranceLocator } else flowOf(null)
+                if (session?.bookId == book.bookId) {
+                    session.navigator.location.map { it.utteranceLocator to Decoration.Style.Highlight(tint = highlightTint) }
+                } else {
+                    repository.observeTtsPosition(book.bookId)
+                        .map { last -> last?.let { it to Decoration.Style.Underline(tint = markTint) } }
+                }
             }
             .distinctUntilChanged()
         launch {
-            utterances.collect { locator ->
-                val decorations = locator
-                    ?.let { listOf(Decoration(TTS_DECORATION_ID, it, Decoration.Style.Highlight(tint = highlightTint))) }
+            utterances.collect { mark ->
+                val decorations = mark
+                    ?.let { (locator, style) -> listOf(Decoration(TTS_DECORATION_ID, locator, style)) }
                     .orEmpty()
                 navigator.applyDecorations(decorations, TTS_DECORATION_GROUP)
             }
@@ -215,7 +283,7 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 .distinctUntilChanged()
-                .collect { locator -> locator?.let { navigator.go(it, false) } }
+                .collect { locator -> if (locator != null && !jumping) navigator.go(locator, false) }
         }
     }
 
@@ -250,5 +318,45 @@ class ReaderFragment : Fragment() {
         const val TTS_DECORATION_GROUP = "tts"
         const val FOLLOW_INTERVAL_MS = 1_000L
         const val HIGHLIGHT_ALPHA = 0.3f
+        const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
+
+        /**
+         * Devuelve la frase en un punto (en píxeles físicos, como los da TapEvent) y la ruta CSS de su párrafo, o null.
+         * Los espacios se unifican antes de separar frases, igual que hace Readium para la voz.
+         * shortcut: la ruta es por posición (nth-child); si el XHTML del libro es irregular, Readium puede interpretarlo
+         * de otra forma y empezar al inicio del capítulo. Buscar por texto si ocurre con libros reales.
+         */
+        const val SENTENCE_AT_JS = """function(x, y) {
+            const ratio = window.devicePixelRatio;
+            const caret = document.caretRangeFromPoint(x / ratio, y / ratio);
+            const node = caret?.startContainer;
+            if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) return null;
+            let element = node.parentElement.closest(
+                'p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,dt,dd,td,th,figcaption,div,section,article,aside');
+            if (!element) return null;
+            const clean = text => text.replace(/\s+/g, ' ').trimStart();
+            const toCaret = document.createRange();
+            toCaret.setStart(element, 0);
+            toCaret.setEnd(node, caret.startOffset);
+            const full = clean(element.textContent);
+            const offset = Math.min(clean(toCaret.toString()).length, full.trimEnd().length - 1);
+            const sentences = new Intl.Segmenter(document.documentElement.lang || undefined, { granularity: 'sentence' });
+            const sentence = sentences.segment(full).containing(offset);
+            const path = [];
+            for (; element !== document.body; element = element.parentElement) {
+                path.unshift(':nth-child(' + (Array.from(element.parentElement.children).indexOf(element) + 1) + ')');
+            }
+            return {
+                selector: ['body'].concat(path).join(' > '),
+                before: full.slice(Math.max(0, sentence.index - 50), sentence.index),
+                text: sentence.segment.trim(),
+            };
+        }"""
+
+        /** Si el subrayado de la marca cae en la página visible. Readium lo dibuja en un contenedor con el nombre del grupo. */
+        const val MARK_VISIBLE_JS = """[...document.querySelectorAll('[data-group="$TTS_DECORATION_GROUP"] *')].some(e => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+        })"""
     }
 }

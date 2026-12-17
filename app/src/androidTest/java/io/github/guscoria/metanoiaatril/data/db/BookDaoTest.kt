@@ -60,4 +60,19 @@ class BookDaoTest {
         assertEquals(0.42, saved.progression, 0.0)
         assertEquals(99L, saved.lastReadAt)
     }
+
+    @Test
+    fun laPosicionDeVozEsIndependienteDelProgreso() = runTest {
+        val id = dao.insert(book("aaa", "Libro", addedAt = 1))
+        dao.updatePosition(id, """{"href":"c1.xhtml"}""", progression = 0.42, readAt = 99)
+        assertNull(dao.observeTtsPosition(id).first())
+
+        dao.updateTtsPosition(id, """{"href":"c2.xhtml"}""")
+
+        assertEquals("""{"href":"c2.xhtml"}""", dao.observeTtsPosition(id).first())
+        val saved = dao.get(id)!!
+        assertEquals("""{"href":"c1.xhtml"}""", saved.locatorJson)
+        assertEquals(0.42, saved.progression, 0.0)
+        assertEquals(99L, saved.lastReadAt)
+    }
 }

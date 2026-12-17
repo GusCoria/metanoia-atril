@@ -26,9 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONException
-import org.json.JSONObject
-import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positions
 
@@ -40,12 +38,23 @@ sealed interface ReaderUiState {
         val centerTaps: Flow<Unit>,
         val settingsGestures: Flow<Unit>,
         val progress: StateFlow<ReadingProgress>,
+        val picking: StateFlow<SentencePick?>,
+        val toc: List<TocEntry>,
     ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
 }
 
 enum class ReaderError { BOOK_NOT_FOUND, FILE_UNAVAILABLE, DAMAGED }
+
+/** Entrada del índice; [depth] es su nivel (0 = capítulo, 1 = sección…). */
+data class TocEntry(val title: String, val depth: Int, val link: Link)
+
+/** Índice del EPUB en una sola lista, en orden. Las entradas sin título muestran su ruta. */
+private fun List<Link>.toTocEntries(depth: Int = 0): List<TocEntry> = flatMap { link ->
+    listOf(TocEntry(link.title?.takeIf(String::isNotBlank) ?: link.href.toString(), depth, link)) +
+        link.children.toTocEntries(depth + 1)
+}
 
 /** Estado de la lectura en voz alta de este libro. */
 enum class ListenState { INACTIVE, PLAYING, PAUSED }
@@ -85,9 +94,33 @@ class ReaderViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
 
-    /** Escuchar / pausar / reanudar (interfaz provisional del prototipo de la Fase 2). */
+    private val openBook get() = session.current?.takeIf { it.bookId == bookId }
+
+    /** Escuchar / pausar / reanudar. */
     fun onListen() {
-        session.current?.takeIf { it.bookId == bookId }?.listenRequests?.tryEmit(Unit)
+        openBook?.listenRequests?.tryEmit(Unit)
+    }
+
+    fun previousSentence() = ttsController.previousSentence()
+
+    fun nextSentence() = ttsController.nextSentence()
+
+    /** null cancela la elección. */
+    fun pickSentence(pick: SentencePick?) {
+        openBook?.picking?.value = pick
+    }
+
+    fun goToChapter(link: Link) {
+        val book = openBook ?: return
+        book.publication.locatorFromLink(link)?.let(book.jumpRequests::tryEmit)
+    }
+
+    private val mark = repository.observeTtsPosition(bookId).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val hasMark: StateFlow<Boolean> = mark.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun goToMark() {
+        mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
     }
 
     fun stopListening() {
@@ -111,11 +144,18 @@ class ReaderViewModel @AssistedInject constructor(
                 val openBook = OpenBook(
                     bookId = bookId,
                     publication = result.publication,
-                    initialLocator = book.locatorJson?.let(::parseLocator),
+                    initialLocator = book.locatorJson?.let { repository.parseLocator(bookId, it) },
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
                 )
                 session.current = openBook
-                _state.value = ReaderUiState.Ready(book.title, openBook.centerTaps, openBook.settingsGestures, openBook.progress)
+                _state.value = ReaderUiState.Ready(
+                    title = book.title,
+                    centerTaps = openBook.centerTaps,
+                    settingsGestures = openBook.settingsGestures,
+                    progress = openBook.progress,
+                    picking = openBook.picking,
+                    toc = result.publication.tableOfContents.toTocEntries(),
+                )
                 // Readium calcula las posiciones recorriendo el libro: se hace después de mostrarlo, sin bloquear.
                 val total = result.publication.positions().size
                 openBook.progress.update { it.copy(bookPages = total) }
@@ -131,14 +171,6 @@ class ReaderViewModel @AssistedInject constructor(
 
     private fun fail(reason: ReaderError) {
         _state.value = ReaderUiState.Error(reason)
-    }
-
-    /** Una posición guardada ilegible no debe impedir leer: se abre desde el principio y se registra. */
-    private fun parseLocator(json: String): Locator? = try {
-        Locator.fromJSON(JSONObject(json))
-    } catch (e: JSONException) {
-        Log.w(TAG, "Posición guardada no válida para el libro $bookId", e)
-        null
     }
 
     override fun onCleared() {

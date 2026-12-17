@@ -21,4 +21,10 @@ interface BookDao {
 
     @Query("UPDATE books SET locator_json = :locatorJson, progression = :progression, last_read_at = :readAt WHERE id = :id")
     suspend fun updatePosition(id: Long, locatorJson: String, progression: Double, readAt: Long)
+
+    @Query("UPDATE books SET tts_locator_json = :locatorJson WHERE id = :id")
+    suspend fun updateTtsPosition(id: Long, locatorJson: String)
+
+    @Query("SELECT tts_locator_json FROM books WHERE id = :id")
+    fun observeTtsPosition(id: Long): Flow<String?>
 }

@@ -50,11 +50,24 @@
     <string name="reader_progress_percent">%1$d %%</string>
     <string name="reader_progress_description">Progreso del libro: %1$d %%</string>
 
-    <!-- Lectura en voz alta (prototipo de la Fase 2; interfaz provisional) -->
+    <!-- Índice (RF-LECT-002) -->
+    <string name="reader_toc">Índice</string>
+
+    <!-- Lectura en voz alta -->
     <string name="tts_listen">Escuchar</string>
     <string name="tts_pause">Pausar</string>
     <string name="tts_resume">Reanudar</string>
     <string name="tts_stop">Detener</string>
+    <string name="tts_previous">Frase anterior</string>
+    <string name="tts_next">Frase siguiente</string>
+    <string name="tts_pick">Elegir frase</string>
+    <string name="tts_pick_hint">Toca la frase desde la que quieres escuchar</string>
+
+    <!-- Marca "dónde me quedé" -->
+    <string name="mark">Marca de lectura</string>
+    <string name="mark_go">Ir a la marca</string>
+    <string name="mark_set">Poner la marca en una frase</string>
+    <string name="mark_set_hint">Toca la frase donde te quedaste</string>
 
     <!-- Panel de ajustes (RF-LECT-009) -->
     <string name="settings_tab_text">Texto</string>
@@ -113,4 +126,5 @@
     <!-- Comunes -->
     <string name="action_back">Volver</string>
     <string name="action_close">Cerrar</string>
+    <string name="action_cancel">Cancelar</string>
 </resources>

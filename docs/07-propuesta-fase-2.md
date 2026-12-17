@@ -1,6 +1,6 @@
 # Propuesta de la Fase 2: lectura en voz alta (TTS) (2026-12-17)
 
-**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapa 1 (prototipo) hecha; ver sección 5. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
+**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapas 1 (prototipo) y 2 (controles y seguimiento) hechas; ver secciones 5 y 6. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
 
 ## 1. Dependencias propuestas (comprobadas en Maven el 2026-12-17)
 | Dependencia | Versión | Para qué |
@@ -46,6 +46,30 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 | Permisos | Solo los aprobados. El de notificaciones se pide al pulsar Escuchar por primera vez; si se niega, la voz funciona sin notificación |
 
 **Pendiente para las etapas siguientes:**
-- **Unidad de lectura:** Readium divide por **frases** y RF-TTS-004/005 pide **párrafos**. Hay que configurar el tokenizador (etapa 2).
+- **Unidad de lectura:** Readium divide por **frases** y RF-TTS-004/005 pide **párrafos**. El usuario decidió mantener las frases (sección 6).
 - **Notificación:** solo muestra pausar; faltan retroceder y avanzar (RF-TTS-008, etapa 4).
 - **Fallos de voz:** idioma sin voz instalada y prueba de voz (etapa 3).
+
+## 6. Resultado de la etapa 2, controles y seguimiento (2026-12-17, emulador API 37)
+**Decisión del usuario (2026-12-17), modifica RF-TTS-004/005 y D-TTS-3:** la voz lee **por frases**, no por párrafos. Se probó por párrafos y, al interrumpir, había que repetir el párrafo entero. También pidió la marca "dónde me quedé".
+
+| Requisito | Cómo queda |
+|---|---|
+| Barra inferior flotante (docs/08) | Índice, Escuchar, marca y "Aa". Al escuchar, la marca se oculta y se añade una fila: elegir frase, anterior, pausar o reanudar, siguiente y detener |
+| Lectura por frases | División predeterminada de Readium. Al reanudar se repite solo la frase en curso |
+| Anterior y siguiente | De frase en frase |
+| Empezar desde un punto | Botón "Elegir frase" y toque en el texto. Así no choca con el toque central ni con los bordes |
+| Marca "dónde me quedé" (D-TTS-4) | Una por libro, subrayada. Avanza con la voz y queda donde se interrumpe; también se pone a mano tocando una frase. "Ir a la marca" vuelve a ella. Escuchar sigue desde la marca si está a la vista; si no, desde la página visible. Columna `tts_locator_json` (base de datos, versión 2, con migración automática) |
+| Índice (RF-LECT-002) | Capítulos y secciones. Si se está escuchando, la voz va al capítulo elegido; en pausa, sigue en pausa |
+
+**Verificado a mano:** migración de una base real de la versión 1, siguiente, anterior, pausa, elegir frase, marca (a mano y tras cerrar la app a la fuerza), índice con y sin voz, pantalla apagada (avanza y guarda la posición), horizontal y Volver.
+**Pruebas automáticas:** 14 unitarias y 9 instrumentadas, todas correctas. Lint sin errores.
+
+**Comportamientos a conocer:**
+- **La marca es única:** si se empieza a escuchar en otra página, se mueve allí.
+- **Marcadores:** su icono no está en la barra porque la función aún no existe (Fase 6).
+
+**Lecciones sobre Readium 3.4.0:**
+- `TtsNavigator.go()` mueve la voz sin actualizar `location`: el resaltado y la posición guardada se quedan en el texto antiguo. Para saltar se crea otro navegador en el punto elegido (`TtsController.start`).
+- Añade 40 dp de margen vertical en modo paginado, pero no siempre llega a aplicarlo, y el capítulo cambiaba de páginas tras un salto. Se anula en `dimens.xml`.
+- Solo sabe empezar al inicio de un párrafo. Para empezar en una frase, se avanza en pausa hasta encontrarla (`skipToSentence`).

@@ -1,13 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
-import android.Manifest
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -42,7 +35,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +63,7 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import kotlin.math.roundToInt
+import org.readium.r2.shared.publication.Link
 
 @Composable
 fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
@@ -83,11 +76,21 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
         // El fragmento solo se crea cuando la publicación ya está en ReaderSession.
         is ReaderUiState.Ready -> settings?.let {
             val listenState by viewModel.listenState.collectAsStateWithLifecycle()
+            val hasMark by viewModel.hasMark.collectAsStateWithLifecycle()
             ReaderContent(
                 state = current,
                 settings = it,
                 onSettingsChange = viewModel::updateSettings,
-                listen = ListenControls(listenState, viewModel::onListen, viewModel::stopListening),
+                listen = ListenControls(
+                    state = listenState,
+                    onListen = viewModel::onListen,
+                    onStop = viewModel::stopListening,
+                    onPrevious = viewModel::previousSentence,
+                    onNext = viewModel::nextSentence,
+                    onPick = viewModel::pickSentence,
+                    onGoToMark = viewModel::goToMark.takeIf { hasMark },
+                ),
+                onChapter = viewModel::goToChapter,
                 onBack = onBack,
             )
         }
@@ -102,6 +105,7 @@ private fun ReaderContent(
     settings: ReaderSettings,
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     listen: ListenControls,
+    onChapter: (Link) -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
@@ -109,10 +113,21 @@ private fun ReaderContent(
     // Con el modo sin distracciones el libro se abre sin controles (RF-LECT-004); un toque central los muestra.
     var controlsVisible by rememberSaveable { mutableStateOf(!settings.distractionFree) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showToc by rememberSaveable { mutableStateOf(false) }
+    val picking by state.picking.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
-    LaunchedEffect(state.settingsGestures) { state.settingsGestures.collect { showSettings = true } }
-    BackHandler(enabled = showSettings) { showSettings = false }
+    LaunchedEffect(state.settingsGestures) {
+        state.settingsGestures.collect {
+            showToc = false
+            showSettings = true
+        }
+    }
+    BackHandler(enabled = showSettings || showToc || picking != null) {
+        showSettings = false
+        showToc = false
+        listen.onPick(null)
+    }
     WindowBehavior(settings, systemBarsVisible = !settings.distractionFree || controlsVisible)
 
     // El pie (página y progreso) siempre está a la vista salvo en modo sin distracciones, donde acompaña a los
@@ -138,9 +153,7 @@ private fun ReaderContent(
                 title = state.title,
                 background = Color(palette.background),
                 content = Color(palette.text),
-                listen = listen,
                 onBack = onBack,
-                onSettings = { showSettings = true },
             )
         }
         AnimatedVisibility(
@@ -151,9 +164,47 @@ private fun ReaderContent(
         ) {
             ReaderFooter(progress, showChapter = !settings.scroll, background = Color(palette.background), content = Color(palette.text))
         }
-        if (showSettings) {
+        val bottomOverlay = Modifier
+            .align(Alignment.BottomCenter)
+            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+        AnimatedVisibility(
+            controlsVisible && picking == null && !showSettings && !showToc,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = bottomOverlay.padding(bottom = FOOTER_HEIGHT + 12.dp),
+        ) {
+            ReaderBottomBar(
+                listen = listen,
+                onToc = { showToc = true }.takeIf { state.toc.isNotEmpty() },
+                onSettings = { showSettings = true },
+            )
+        }
+        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = FOOTER_HEIGHT + 12.dp)) }
+        if (showSettings || showToc) {
             // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
-            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { showSettings = false } })
+            Box(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectTapGestures {
+                        showSettings = false
+                        showToc = false
+                    }
+                },
+            )
+        }
+        AnimatedVisibility(
+            showToc,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = bottomOverlay,
+        ) {
+            TocPanel(
+                entries = state.toc,
+                onSelect = {
+                    showToc = false
+                    onChapter(it)
+                },
+                modifier = Modifier.padding(12.dp),
+            )
         }
         AnimatedVisibility(
             showSettings,
@@ -272,9 +323,7 @@ private fun ReaderTopBar(
     title: String,
     background: Color,
     content: Color,
-    listen: ListenControls,
     onBack: () -> Unit,
-    onSettings: () -> Unit,
 ) {
     Row(
         Modifier
@@ -295,47 +344,6 @@ private fun ReaderTopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        ListenButtons(listen, content)
-        // "Aa" es un icono tipográfico: el lector de pantalla anuncia su función, no las letras.
-        val settingsLabel = stringResource(R.string.reader_settings)
-        TextButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsLabel }) {
-            Text(
-                stringResource(R.string.reader_settings_short),
-                color = content,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-    }
-}
-
-/** Controles de la lectura en voz alta que ve la pantalla. */
-data class ListenControls(val state: ListenState, val onListen: () -> Unit, val onStop: () -> Unit)
-
-/**
- * PROVISIONAL (prototipo de la Fase 2): botones de texto en la barra superior. La interfaz definitiva será la barra
- * inferior flotante con iconos (docs/08, "lector más inmersivo").
- */
-@Composable
-private fun ListenButtons(listen: ListenControls, content: Color) {
-    // Android 13+: la notificación con controles necesita permiso. Si se niega, la voz funciona igual, sin notificación.
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { listen.onListen() }
-    val context = LocalContext.current
-    val label = when (listen.state) {
-        ListenState.INACTIVE -> R.string.tts_listen
-        ListenState.PLAYING -> R.string.tts_pause
-        ListenState.PAUSED -> R.string.tts_resume
-    }
-    TextButton(
-        onClick = {
-            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                listen.state == ListenState.INACTIVE &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            if (needsPermission) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else listen.onListen()
-        },
-    ) { Text(stringResource(label), color = content) }
-    if (listen.state != ListenState.INACTIVE) {
-        TextButton(onClick = listen.onStop) { Text(stringResource(R.string.tts_stop), color = content) }
     }
 }
 

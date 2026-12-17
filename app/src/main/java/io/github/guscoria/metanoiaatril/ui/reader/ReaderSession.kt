@@ -8,6 +8,9 @@ import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 
+/** Para qué se elige una frase con un toque. */
+enum class SentencePick { LISTEN, MARK }
+
 /** Libro abierto en el lector. La publicación pertenece a [ReaderViewModel], que la cierra. */
 class OpenBook(
     val bookId: Long,
@@ -28,6 +31,12 @@ class OpenBook(
 
     /** Botón Escuchar: el fragmento empieza la lectura en voz alta desde el primer elemento visible. */
     val listenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Si no es null, el siguiente toque elige una frase para ese fin. */
+    val picking = MutableStateFlow<SentencePick?>(null)
+
+    /** Saltos pedidos desde el índice (RF-LECT-002) o para volver a la marca. */
+    val jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
 
     /** Gesto perpendicular al paso de página: abre el panel de ajustes. */
     val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
