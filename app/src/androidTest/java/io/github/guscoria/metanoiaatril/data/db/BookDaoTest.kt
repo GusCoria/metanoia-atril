@@ -35,13 +35,24 @@ class BookDaoTest {
     )
 
     @Test
-    fun buscaPorHuellaYOrdenaPorFechaDeIncorporacion() = runTest {
+    fun buscaPorHuellaYOrdenaLosNoLeidosPorFechaDeIncorporacion() = runTest {
         dao.insert(book("aaa", "Primero", addedAt = 1))
         dao.insert(book("bbb", "Segundo", addedAt = 2))
 
         assertEquals("Primero", dao.findByHash("aaa")?.title)
         assertNull(dao.findByHash("zzz"))
         assertEquals(listOf("Segundo", "Primero"), dao.observeAll().first().map { it.title })
+    }
+
+    @Test
+    fun loUltimoLeidoVaPrimero() = runTest {
+        val old = dao.insert(book("aaa", "Leído antes", addedAt = 1))
+        val recent = dao.insert(book("bbb", "Leído ahora", addedAt = 2))
+        dao.insert(book("ccc", "Sin abrir", addedAt = 3))
+        dao.updatePosition(old, "{}", progression = 0.1, readAt = 10)
+        dao.updatePosition(recent, "{}", progression = 0.1, readAt = 20)
+
+        assertEquals(listOf("Leído ahora", "Leído antes", "Sin abrir"), dao.observeAll().first().map { it.title })
     }
 
     @Test(expected = SQLiteConstraintException::class)

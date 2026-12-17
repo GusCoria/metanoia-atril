@@ -9,6 +9,7 @@ import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
+import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,11 +34,20 @@ class LibraryViewModel @Inject constructor(
     repository: BookRepository,
     private val importer: BookImporter,
     private val storageSettings: StorageSettings,
+    private val librarySettings: LibrarySettings,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
     val books: StateFlow<List<BookEntity>?> = repository.observeBooks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Cuadrícula o lista; null hasta leer la última elección. */
+    val grid: StateFlow<Boolean?> = librarySettings.grid
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun setGrid(grid: Boolean) {
+        viewModelScope.launch { librarySettings.setGrid(grid) }
+    }
 
     val destination: StateFlow<BookDestination?> = storageSettings.destination
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

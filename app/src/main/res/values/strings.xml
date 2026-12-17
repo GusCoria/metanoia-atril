@@ -9,7 +9,8 @@
     <string name="library_import">Importar</string>
     <string name="library_storage_location">Ubicación</string>
     <string name="library_no_author">Autor desconocido</string>
-    <string name="library_not_started">Sin empezar</string>
+    <string name="library_show_grid">Ver en cuadrícula</string>
+    <string name="library_show_list">Ver en lista</string>
     <string name="library_progress">%1$d %%</string>
     <string name="library_cover_description">Portada de %1$s</string>
 

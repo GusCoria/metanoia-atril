@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookDao {
-    @Query("SELECT * FROM books ORDER BY added_at DESC")
+    /** Primero lo último leído; después, los libros sin abrir (SQLite deja los nulos al final), del más nuevo al más antiguo. */
+    @Query("SELECT * FROM books ORDER BY last_read_at DESC, added_at DESC")
     fun observeAll(): Flow<List<BookEntity>>
 
     @Query("SELECT * FROM books WHERE id = :id")
