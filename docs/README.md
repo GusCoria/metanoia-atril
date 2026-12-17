@@ -12,6 +12,7 @@ Contexto reunido para continuar el desarrollo (también para Claude Code). Orden
 | `06-plan-fase-1.md` | Plan, decisiones confirmadas y estado de la Fase 1 | Máxima para la Fase 1 |
 | `07-propuesta-fase-2.md` | Lectura en voz alta: dependencias, permisos (aprobados) y etapas | Máxima para la Fase 2 |
 | `08-diseno.md` | Dirección de diseño aprobada y estado de cada etapa. Maqueta en `diseno/atril-aves.html` | Diseño (sobre la maqueta) |
+| `09-sesiones-de-lectura.md` | Registro del tiempo leído y escuchado: reglas, datos y pendientes | Máxima para las sesiones |
 | `00-descripcion-proyecto.md` | Descripción y alcance de la primera etapa | Contexto |
 
 Las reglas de trabajo están en `../CLAUDE.md`.

@@ -9,6 +9,8 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
@@ -94,6 +96,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val session: ReaderSession,
     private val settingsRepository: ReaderSettingsRepository,
     private val ttsController: TtsController,
+    private val readingLog: ReadingLog,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -197,6 +200,7 @@ class ReaderViewModel @AssistedInject constructor(
                     publication = result.publication,
                     initialLocator = book.locatorJson?.let { repository.parseLocator(bookId, it) },
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
+                    readingMeter = readingLog.meter(book.contentHash, SessionKind.READ),
                 )
                 session.current = openBook
                 _state.value = ReaderUiState.Ready(

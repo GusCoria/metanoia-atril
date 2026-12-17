@@ -89,6 +89,25 @@ class ReaderFragment : Fragment() {
         val book = session.current ?: return
         navigator()?.let { bind(it, book) }
         recreateNavigatorOnResize(view, book)
+        measureReading(book)
+    }
+
+    /** Cuenta como lectura mientras el libro está a la vista, salvo si se escucha: ese tiempo lo mide [TtsController]. */
+    private fun measureReading(book: OpenBook) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                try {
+                    ttsController.session
+                        .flatMapLatest { session ->
+                            if (session?.bookId == book.bookId) session.navigator.playback.map { it.playWhenReady } else flowOf(false)
+                        }
+                        .distinctUntilChanged()
+                        .collect { listening -> if (listening) book.readingMeter.suspend() else book.readingMeter.resume() }
+                } finally {
+                    book.readingMeter.suspend()
+                }
+            }
+        }
     }
 
     private fun navigator() = childFragmentManager.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment
@@ -181,6 +200,7 @@ class ReaderFragment : Fragment() {
                                 chapterTitle = locator.title ?: it.chapterTitle,
                             )
                         }
+                        book.readingMeter.onMoved(locator.locations.position)
                         repository.savePosition(book.bookId, locator)
                     }
                 }
@@ -282,6 +302,7 @@ class ReaderFragment : Fragment() {
     /** RF-LECT-002. Si se está escuchando el libro, la voz va también al punto elegido. */
     private suspend fun jumpTo(navigator: EpubNavigatorFragment, book: OpenBook, target: Locator) {
         jumping = true
+        book.readingMeter.onJump()
         try {
             navigator.go(target, false)
             val speech = ttsController.session.value?.takeIf { it.bookId == book.bookId } ?: return

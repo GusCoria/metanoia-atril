@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -17,6 +18,8 @@ class OpenBook(
     val publication: Publication,
     initialLocator: Locator?,
     initialPreferences: EpubPreferences,
+    /** Mide el tiempo de lectura; vive aquí para que girar la pantalla no parta la sesión. */
+    val readingMeter: SessionMeter,
 ) {
     /** Última ubicación conocida: se usa como posición inicial si el navegador se vuelve a crear (rotación). */
     @Volatile

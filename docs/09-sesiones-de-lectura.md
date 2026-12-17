@@ -1,0 +1,31 @@
+# Registro de sesiones de lectura (2026-12-17)
+
+Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, aprobado: `08-diseno.md`). De momento **solo se guardan**; no hay pantallas. No salen del dispositivo.
+
+## Reglas confirmadas por el usuario
+| Regla | Cómo queda |
+|---|---|
+| Qué se guarda | Libro, inicio, duración y páginas avanzadas |
+| Pausa | Diez minutos o más sin cambiar de página no cuentan |
+| Página | La del pie del lector ("Pág. 18 de 714"): las posiciones de Readium, que no cambian con la letra |
+| Voz | Lo escuchado se guarda aparte de lo leído (`LISTEN` y `READ`) |
+
+## Detalles (propuestas aplicadas, revisables)
+- Se lee mientras el lector está en primer plano con la pantalla encendida. Si la voz suena, cuenta como escuchado, nunca como las dos cosas. Con la voz en pausa y el libro a la vista, cuenta como leído.
+- El tiempo fuera de la app no cuenta. Al volver antes de diez minutos sigue la misma sesión; después, empieza otra. Girar la pantalla no la parte.
+- Los saltos (índice, marca, barra de progreso, enlaces internos) no suman páginas. Volver atrás y repetir páginas no las cuenta dos veces.
+- Una sesión que pasa de medianoche pertenece entera al día en que empezó.
+
+## Cómo está hecho
+- Tabla `reading_sessions` (base de datos, versión 4, con migración automática). Apunta al libro por su huella: las sesiones sobreviven a eliminarlo y se reconectan al importarlo de nuevo, igual que en las copias de seguridad (docs/03, §5).
+- `data/reading/SessionMeter.kt` no usa un cronómetro: suma el tiempo entre cambios de página y guarda en cada uno. Si Android cierra la app se pierde, como mucho, la página en curso.
+- Lo alimentan `ReaderFragment` (lectura) y `TtsController` (voz).
+
+## Verificación
+- Pruebas unitarias de `SessionMeter` y una instrumentada de la tabla.
+- En emulador (API 37): migración desde la versión 3 con libros reales; lectura, salida breve, giro, voz con la pantalla apagada, pausa, salto desde el índice y cierre forzado.
+- Sin probar en emulador: la espera real de diez minutos (cubierta por las pruebas unitarias) y un teléfono real.
+
+## Pendiente de decidir
+- **Historial de libros terminados:** hoy solo se guarda la última fecha, y "Empezar a leer de nuevo" la borra. Para contar libros terminados por mes y relecturas hace falta guardar cada final.
+- En qué fase entran las pantallas, y si la voz suma a la meta de tiempo.

@@ -12,6 +12,9 @@ import android.util.Log
 import androidx.media3.common.C
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
+import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import java.util.Locale
 import javax.inject.Inject
@@ -37,6 +40,7 @@ import org.readium.navigator.media.tts.android.AndroidTtsEngine
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.positions
 import org.readium.r2.shared.util.getOrElse
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 
@@ -59,11 +63,16 @@ class TtsController @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val repository: BookRepository,
     private val settingsRepository: ReaderSettingsRepository,
+    private val readingLog: ReadingLog,
 ) {
 
     // El navegador de Readium y su reproductor Media3 deben usarse en el hilo principal.
     private val scope = MainScope()
     private var sessionJob: Job? = null
+
+    /** Mide el tiempo escuchado. Se conserva entre saltos del mismo libro, que sustituyen la sesión de voz. */
+    private var listeningMeter: SessionMeter? = null
+    private var listeningBookId: Long? = null
 
     /** Voz elegida para el idioma del libro en curso; lee también los fragmentos en idiomas sin voz. */
     private var chosenVoiceId: String? = null
@@ -163,6 +172,12 @@ class TtsController @Inject constructor(
             return false
         }
         sessionJob?.cancel()
+        listeningMeter?.suspend()
+        if (listeningBookId != bookId) {
+            listeningMeter = repository.getBook(bookId)?.let { readingLog.meter(it.contentHash, SessionKind.LISTEN) }
+            listeningBookId = bookId
+        }
+        listeningMeter?.onJump()
         _session.value = TtsSession(bookId, navigator)
         replaced?.navigator?.close()
         // La app está en primer plano; Media3 promueve el servicio a primer plano al empezar a sonar.
@@ -178,6 +193,7 @@ class TtsController @Inject constructor(
             launch { handleFailures(navigator, language) }
             launch { handleAudioFocus(navigator) }
             launch { handleSleepTimer(navigator) }
+            listeningMeter?.let { launch { measureListening(navigator, publication, it) } }
             // Al final del libro la lectura se detiene, sin marcarlo como terminado (doc 03, §1.1).
             navigator.playback.first { it.state is TtsNavigator.State.Ended }
             stop()
@@ -207,6 +223,19 @@ class TtsController @Inject constructor(
                 navigator.pause() // Por ejemplo, durante una llamada.
             }
         }
+    }
+
+    private suspend fun measureListening(navigator: AndroidTtsNavigator, publication: Publication, meter: SessionMeter) = coroutineScope {
+        val pages = publication.positions().size
+        launch {
+            navigator.location.map { it.utteranceLocator }.distinctUntilChanged().collect { locator ->
+                // La voz no informa de la página, pero sí del progreso total, que Readium reparte por igual entre ellas.
+                // El margen evita caer en la página anterior por el redondeo.
+                meter.onMoved(locator.locations.totalProgression?.let { (it * pages + 1e-6).toInt().coerceAtMost(pages - 1) + 1 })
+            }
+        }
+        navigator.playback.map { it.playWhenReady }.distinctUntilChanged()
+            .collect { playing -> if (playing) meter.resume() else meter.suspend() }
     }
 
     /** Pausa la lectura al llegar al límite del temporizador (RF-TTS-007). */
@@ -288,6 +317,7 @@ class TtsController @Inject constructor(
     fun stop() {
         sessionJob?.cancel()
         sessionJob = null
+        listeningMeter?.suspend()
         sleepTimer.set(null)
         val current = _session.value ?: return
         _session.value = null

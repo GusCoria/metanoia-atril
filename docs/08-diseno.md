@@ -55,7 +55,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Archivos de los libros | Se siguen copiando (RF-IMP-002), no se guarda solo la referencia. "Libro que no está" es para la carpeta externa |
 | Fichas de notas | Siguen el tema elegido, no son siempre oscuras. Sin DM Sans |
 | Guardar notas | Automático, sin botón (RF-NOT-010). La ficha muestra el capítulo. Sin texto propio, el título sale de la cita |
-| Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Conviene registrar pronto las sesiones: ese tiempo no se puede recuperar después |
+| Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Las sesiones ya se registran (`09-sesiones-de-lectura.md`); faltan las pantallas |
 | Portadas | Las reales, con un lomo sutil como mucho. Sin portada: el título sobre un color liso (RF-IMP-003) |
 | Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
@@ -68,7 +68,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 
 **Pendiente de decidir:**
 1. En qué fase entran las estadísticas, y si se abren desde un icono en la biblioteca.
-2. Qué es una "página" para el cronómetro (se proponen las posiciones de Readium) y si la voz suma a la meta de tiempo.
+2. Si la voz suma a la meta de tiempo.
 3. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
 
 **Pendiente de hacer:** portadas sin imagen con su título; imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho).

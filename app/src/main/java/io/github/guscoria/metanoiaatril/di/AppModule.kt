@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
+import io.github.guscoria.metanoiaatril.data.db.ReadingSessionDao
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ object AppModule {
 
     @Provides
     fun provideBookDao(database: AtrilDatabase): BookDao = database.bookDao()
+
+    @Provides
+    fun provideReadingSessionDao(database: AtrilDatabase): ReadingSessionDao = database.readingSessionDao()
 
     @Provides
     @Singleton
