@@ -1,0 +1,31 @@
+package io.github.guscoria.metanoiaatril.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
+
+/** Un libro de la biblioteca. La huella del contenido identifica el EPUB aunque cambie de nombre (RF-IMP-005). */
+@Entity(tableName = "books", indices = [Index(value = ["content_hash"], unique = true)])
+data class BookEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** SHA-256 en hexadecimal del archivo importado. */
+    @ColumnInfo(name = "content_hash") val contentHash: String,
+    val title: String,
+    /** Autores separados por ", " tal como los declara el EPUB. */
+    val authors: String?,
+    val language: String?,
+    val publisher: String?,
+    /** Ruta absoluta de la miniatura en el almacenamiento privado; null si el EPUB no trae portada. */
+    @ColumnInfo(name = "cover_path") val coverPath: String?,
+    @ColumnInfo(name = "storage_location") val storageLocation: StorageLocation,
+    /** URI file:// (privado) o content:// (carpeta externa) del EPUB. */
+    @ColumnInfo(name = "file_uri") val fileUri: String,
+    @ColumnInfo(name = "added_at") val addedAt: Long,
+    @ColumnInfo(name = "last_read_at") val lastReadAt: Long? = null,
+    /** Locator completo de Readium serializado en JSON (D-LEC-9). */
+    @ColumnInfo(name = "locator_json") val locatorJson: String? = null,
+    /** Progreso total entre 0 y 1. */
+    val progression: Double = 0.0,
+)

@@ -1,6 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name">Atril</string>
-    <string name="home_title">Metanoia Atril</string>
-    <string name="home_subtitle">Tu biblioteca aparecerá aquí.</string>
+
+    <!-- Biblioteca -->
+    <string name="library_title">Biblioteca</string>
+    <string name="library_empty_title">Tu biblioteca está vacía</string>
+    <string name="library_empty_body">Importa libros EPUB desde tus archivos o compártelos con Atril desde otra app.</string>
+    <string name="library_import">Importar</string>
+    <string name="library_storage_location">Ubicación</string>
+    <string name="library_no_author">Autor desconocido</string>
+    <string name="library_not_started">Sin empezar</string>
+    <string name="library_progress">%1$d %%</string>
+    <string name="library_cover_description">Portada de %1$s</string>
+
+    <!-- Importación -->
+    <string name="import_in_progress">Importando %1$d de %2$d…</string>
+    <string name="import_results_title">Resultado de la importación</string>
+    <string name="import_result_imported">Importado: %1$s</string>
+    <string name="import_result_duplicate">Ya está en tu biblioteca como «%1$s». Se conservó el existente.</string>
+    <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
+    <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>
+    <string name="import_failure_damaged">El EPUB está dañado y no se puede abrir. El archivo original no se modificó.</string>
+    <string name="import_failure_destination">No se pudo guardar en la carpeta elegida. Comprueba que siga disponible o elige otra ubicación.</string>
+    <string name="import_failure_unexpected">Error inesperado al importar.</string>
+
+    <!-- Ubicación de los libros -->
+    <string name="storage_title">¿Dónde guardar los libros importados?</string>
+    <string name="storage_private">Almacenamiento privado de la app</string>
+    <string name="storage_private_detail">Solo Atril puede ver los archivos.</string>
+    <string name="storage_external">Carpeta que elijas</string>
+    <string name="storage_external_detail">Los EPUB quedan visibles en esa carpeta.</string>
+    <string name="storage_external_current">Carpeta actual: %1$s</string>
+    <string name="storage_choose_folder">Elegir carpeta…</string>
+    <string name="storage_scope_note">Se aplica a los libros que importes a partir de ahora.</string>
+
+    <!-- Lector -->
+    <string name="reader_error_not_found">Este libro ya no está en la biblioteca.</string>
+    <string name="reader_error_unavailable">No se puede acceder al archivo del libro. Si estaba en una carpeta externa, comprueba que siga disponible.</string>
+    <string name="reader_error_damaged">El EPUB está dañado y no se puede abrir.</string>
+
+    <!-- Comunes -->
+    <string name="action_back">Volver</string>
+    <string name="action_close">Cerrar</string>
 </resources>

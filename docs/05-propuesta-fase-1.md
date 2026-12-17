@@ -38,8 +38,7 @@
 4. Primer prototipo, aislado: abrir un EPUB con Readium y comprobar desugaring, márgenes y posición. Hasta entonces, ninguna decisión del punto 3 es firme.
 
 ## 5. Resultado del prototipo (2026-12-16)
-Código: `app/src/debug/.../prototype/ReaderPrototypeActivity.kt`. Está **solo en debug** y el APK release no lo incluye. Se lanza con
-`adb shell am start -n io.github.guscoria.metanoiaatril/.prototype.ReaderPrototypeActivity` (añadir `--ez pick true` para elegir otro libro).
+El código del prototipo (`ReaderPrototypeActivity`, solo debug) se eliminó al implementar el lector real. Está en el historial de git, commit `0ebf8d0`.
 Probado en emulador (API 37) con un EPUB sintético y tres EPUB reales (Camus, Hugo, Dostoievski).
 
 | Comprobación | Resultado |

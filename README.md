@@ -3,8 +3,9 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fase 0 (cimientos) cerrada.** Solo hay una pantalla provisional. La funcionalidad se definirá con la
-> Especificación Funcional Maestra. La primera compilación fue correcta, según el desarrollador (ver "Verificación").
+> **Estado: Fase 1 (núcleo de lectura) en curso.** Ya funcionan la importación (selector, Compartir y Abrir con;
+> almacenamiento privado o carpeta externa), la biblioteca mínima y el lector con la posición guardada.
+> Faltan los ajustes visuales del lector (etapa 4). Plan y estado: `docs/06-plan-fase-1.md`.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -19,17 +20,27 @@ Nombre en el launcher: **Atril**.
 
 Desde terminal: `./gradlew assembleDebug` (en Windows, `gradlew.bat assembleDebug`).
 
+Pruebas: `./gradlew testDebugUnitTest` (JVM) y `./gradlew connectedDebugAndroidTest` (requiere emulador o dispositivo).
+
 ## Estructura
 ```
 app/src/main/java/io/github/guscoria/metanoiaatril/
-├── MetanoiaAtrilApp.kt   Application (punto de entrada de Hilt)
-├── MainActivity.kt       Solo aloja la UI
-└── ui/                   Tema M3 y pantallas
+├── MetanoiaAtrilApp.kt    Application (punto de entrada de Hilt)
+├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
+├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
+├── data/
+│   ├── db/                Room: tabla books y su DAO
+│   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
+│   └── settings/          DataStore: ubicación de los libros importados
+├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
+└── ui/
+    ├── navigation/        Navigation 3: rutas y pila
+    ├── library/           Biblioteca y diálogos (resultado de importación, ubicación)
+    ├── reader/            Lector: ViewModel, sesión y fragmento anfitrión de Readium
+    └── theme/             Tema Material 3
 ```
-Los paquetes `data/`, `domain/`, `service/`, `worker/` y `di/` se crearán cuando tengan código real,
-para no dejar paquetes vacíos. Responsabilidades previstas: `data` (persistencia), `domain` (modelos y
-casos de uso), `service` (EPUB, TTS, diccionarios), `worker` (segundo plano), `di` (módulos Hilt).
-Podrán reorganizarse al recibir la especificación maestra.
+`app/schemas/` guarda los esquemas de Room versionados (base de las migraciones). Los paquetes `domain/`,
+`service/` y `worker/` se crearán cuando tengan código real.
 
 ## Decisiones técnicas (propuestas, pendientes de verificación en compilación)
 | Tema | Decisión | Motivo |
