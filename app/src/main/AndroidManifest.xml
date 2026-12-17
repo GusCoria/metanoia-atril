@@ -2,10 +2,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Sin permisos a propósito: la app es local y no usa red ni almacenamiento global. -->
-    <!-- Media3 (dependencia de readium-navigator) los añade y no los usamos. WAKE_LOCK volverá con el TTS si hace falta. -->
+    <!-- Sin INTERNET ni almacenamiento global: la app es local (SAF para archivos). -->
+    <!-- Media3 lo añade y no lo usamos. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <!-- Lectura en voz alta en segundo plano (RF-TTS-008), aprobados el 2026-12-17 (docs/07). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- Android 11+: para encontrar el motor TTS instalado. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <!-- Sin copias del sistema: allowBackup=false las desactiva en API 29-30 (por eso no hace falta
          fullBackupContent) y dataExtractionRules bloquea nube y transferencia en Android 12+. -->
@@ -42,6 +53,20 @@
                 <data android:mimeType="application/epub+zip" />
             </intent-filter>
         </activity>
+
+        <!-- Lectura en voz alta (RF-TTS-008). Exportado para que el sistema, los auriculares y la pantalla de
+             bloqueo puedan controlar la sesión, como exige Media3. No puede pedir un permiso (el sistema no lo
+             tendría): TtsMediaService rechaza en código a los controladores que no son de confianza. -->
+        <service
+            tools:ignore="ExportedService"
+            android:name=".tts.TtsMediaService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

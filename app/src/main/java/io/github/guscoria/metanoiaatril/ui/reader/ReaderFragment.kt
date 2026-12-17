@@ -15,10 +15,20 @@ import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import javax.inject.Inject
 import kotlin.math.abs
+import androidx.compose.ui.graphics.toArgb
+import io.github.guscoria.metanoiaatril.tts.TtsController
+import io.github.guscoria.metanoiaatril.ui.theme.accent
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.DragEvent
@@ -32,7 +42,7 @@ import org.readium.r2.shared.publication.Locator
  * Anfitrión del navegador EPUB de Readium (D-LEC-1). Existe porque Readium exige fijar la
  * FragmentFactory antes de super.onCreate, algo que AndroidFragment de Compose no permite hacer directamente.
  */
-@OptIn(ExperimentalReadiumApi::class)
+@OptIn(ExperimentalReadiumApi::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 @AndroidEntryPoint
 class ReaderFragment : Fragment() {
 
@@ -41,6 +51,8 @@ class ReaderFragment : Fragment() {
     @Inject lateinit var repository: BookRepository
 
     @Inject lateinit var settingsRepository: ReaderSettingsRepository
+
+    @Inject lateinit var ttsController: TtsController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val book = session.current
@@ -118,6 +130,16 @@ class ReaderFragment : Fragment() {
         boundNavigatorJob?.cancel()
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { followSpeech(navigator, book) }
+                launch {
+                    book.listenRequests.collect {
+                        if (ttsController.session.value?.bookId == book.bookId) {
+                            ttsController.togglePlayPause()
+                        } else {
+                            ttsController.start(book.bookId, book.publication, navigator.firstVisibleElementLocator())
+                        }
+                    }
+                }
                 launch {
                     navigator.currentLocator.collect { locator ->
                         book.lastLocator = locator
@@ -134,6 +156,7 @@ class ReaderFragment : Fragment() {
                 val host = activity as? VolumeKeyHost
                 try {
                     settingsRepository.settings.collect { settings ->
+                        highlightTint = settings.theme.accent.copy(alpha = HIGHLIGHT_ALPHA).toArgb()
                         val preferences = settings.toEpubPreferences()
                         val changed = preferences != book.preferences
                         // RF-LECT-009: el panel no hace perder la posición. Tras repaginar, Readium conserva la fracción
@@ -162,6 +185,40 @@ class ReaderFragment : Fragment() {
 
     private var boundNavigatorJob: Job? = null
 
+    private var highlightTint = 0
+
+    /**
+     * RF-TTS-005: resalta el párrafo que se lee y pasa de página para mantenerlo visible. El seguimiento se limita a
+     * una vez por segundo, como recomienda Readium, para no saturar el WebView.
+     */
+    private suspend fun followSpeech(navigator: EpubNavigatorFragment, book: OpenBook) = coroutineScope {
+        val utterances = ttsController.session
+            .flatMapLatest { session ->
+                if (session?.bookId == book.bookId) session.navigator.location.map { it.utteranceLocator } else flowOf(null)
+            }
+            .distinctUntilChanged()
+        launch {
+            utterances.collect { locator ->
+                val decorations = locator
+                    ?.let { listOf(Decoration(TTS_DECORATION_ID, it, Decoration.Style.Highlight(tint = highlightTint))) }
+                    .orEmpty()
+                navigator.applyDecorations(decorations, TTS_DECORATION_GROUP)
+            }
+        }
+        launch {
+            ttsController.session
+                .flatMapLatest { session ->
+                    if (session?.bookId == book.bookId) {
+                        session.navigator.location.sample(FOLLOW_INTERVAL_MS).map { it.tokenLocator ?: it.utteranceLocator }
+                    } else {
+                        flowOf(null)
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { locator -> locator?.let { navigator.go(it, false) } }
+        }
+    }
+
     /**
      * Si el área de lectura cambia de tamaño con el libro cargado (márgenes, ventana múltiple, plegables), Readium
      * deja las columnas desalineadas y la página desplazada. Se recrea el navegador en la ubicación previa al cambio,
@@ -189,5 +246,9 @@ class ReaderFragment : Fragment() {
         const val SETTINGS_GESTURE_DP = 80
         const val GESTURE_DOMINANCE = 1.5f
         const val REFLOW_SETTLE_MS = 400L
+        const val TTS_DECORATION_ID = "tts-utterance"
+        const val TTS_DECORATION_GROUP = "tts"
+        const val FOLLOW_INTERVAL_MS = 1_000L
+        const val HIGHLIGHT_ALPHA = 0.3f
     }
 }

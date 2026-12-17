@@ -13,10 +13,14 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import io.github.guscoria.metanoiaatril.tts.TtsController
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +47,10 @@ sealed interface ReaderUiState {
 
 enum class ReaderError { BOOK_NOT_FOUND, FILE_UNAVAILABLE, DAMAGED }
 
+/** Estado de la lectura en voz alta de este libro. */
+enum class ListenState { INACTIVE, PLAYING, PAUSED }
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, org.readium.r2.shared.ExperimentalReadiumApi::class)
 @HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
 class ReaderViewModel @AssistedInject constructor(
     @Assisted private val bookId: Long,
@@ -50,6 +58,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val epubOpener: EpubOpener,
     private val session: ReaderSession,
     private val settingsRepository: ReaderSettingsRepository,
+    private val ttsController: TtsController,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -65,6 +74,25 @@ class ReaderViewModel @AssistedInject constructor(
     /** null hasta leer los ajustes guardados por primera vez. */
     val settings: StateFlow<ReaderSettings?> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val listenState: StateFlow<ListenState> = ttsController.session
+        .flatMapLatest { session ->
+            if (session?.bookId != bookId) {
+                flowOf(ListenState.INACTIVE)
+            } else {
+                session.navigator.playback.map { if (it.playWhenReady) ListenState.PLAYING else ListenState.PAUSED }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
+
+    /** Escuchar / pausar / reanudar (interfaz provisional del prototipo de la Fase 2). */
+    fun onListen() {
+        session.current?.takeIf { it.bookId == bookId }?.listenRequests?.tryEmit(Unit)
+    }
+
+    fun stopListening() {
+        if (ttsController.session.value?.bookId == bookId) ttsController.stop()
+    }
 
     /** Cambios del panel de ajustes: se aplican al momento y se guardan (RF-LECT-009). */
     fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
@@ -114,6 +142,8 @@ class ReaderViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
+        // La voz usa la publicación: hay que detenerla antes de cerrarla.
+        stopListening()
         if (session.current?.bookId == bookId) session.current = null
         publication?.close()
     }

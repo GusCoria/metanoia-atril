@@ -1,6 +1,13 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import android.Manifest
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -74,7 +81,16 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
         // El fragmento solo se crea cuando la publicación ya está en ReaderSession.
-        is ReaderUiState.Ready -> settings?.let { ReaderContent(current, it, viewModel::updateSettings, onBack) }
+        is ReaderUiState.Ready -> settings?.let {
+            val listenState by viewModel.listenState.collectAsStateWithLifecycle()
+            ReaderContent(
+                state = current,
+                settings = it,
+                onSettingsChange = viewModel::updateSettings,
+                listen = ListenControls(listenState, viewModel::onListen, viewModel::stopListening),
+                onBack = onBack,
+            )
+        }
         is ReaderUiState.Error -> Surface(Modifier.fillMaxSize()) { ReaderErrorMessage(current.reason, onBack) }
     }
 }
@@ -85,6 +101,7 @@ private fun ReaderContent(
     state: ReaderUiState.Ready,
     settings: ReaderSettings,
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+    listen: ListenControls,
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
@@ -121,6 +138,7 @@ private fun ReaderContent(
                 title = state.title,
                 background = Color(palette.background),
                 content = Color(palette.text),
+                listen = listen,
                 onBack = onBack,
                 onSettings = { showSettings = true },
             )
@@ -250,7 +268,14 @@ private fun WindowBehavior(settings: ReaderSettings, systemBarsVisible: Boolean)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReaderTopBar(title: String, background: Color, content: Color, onBack: () -> Unit, onSettings: () -> Unit) {
+private fun ReaderTopBar(
+    title: String,
+    background: Color,
+    content: Color,
+    listen: ListenControls,
+    onBack: () -> Unit,
+    onSettings: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -270,6 +295,7 @@ private fun ReaderTopBar(title: String, background: Color, content: Color, onBac
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        ListenButtons(listen, content)
         // "Aa" es un icono tipográfico: el lector de pantalla anuncia su función, no las letras.
         val settingsLabel = stringResource(R.string.reader_settings)
         TextButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsLabel }) {
@@ -280,6 +306,36 @@ private fun ReaderTopBar(title: String, background: Color, content: Color, onBac
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+    }
+}
+
+/** Controles de la lectura en voz alta que ve la pantalla. */
+data class ListenControls(val state: ListenState, val onListen: () -> Unit, val onStop: () -> Unit)
+
+/**
+ * PROVISIONAL (prototipo de la Fase 2): botones de texto en la barra superior. La interfaz definitiva será la barra
+ * inferior flotante con iconos (docs/08, "lector más inmersivo").
+ */
+@Composable
+private fun ListenButtons(listen: ListenControls, content: Color) {
+    // Android 13+: la notificación con controles necesita permiso. Si se niega, la voz funciona igual, sin notificación.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { listen.onListen() }
+    val context = LocalContext.current
+    val label = when (listen.state) {
+        ListenState.INACTIVE -> R.string.tts_listen
+        ListenState.PLAYING -> R.string.tts_pause
+        ListenState.PAUSED -> R.string.tts_resume
+    }
+    TextButton(
+        onClick = {
+            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                listen.state == ListenState.INACTIVE &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (needsPermission) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else listen.onListen()
+        },
+    ) { Text(stringResource(label), color = content) }
+    if (listen.state != ListenState.INACTIVE) {
+        TextButton(onClick = listen.onStop) { Text(stringResource(R.string.tts_stop), color = content) }
     }
 }
 

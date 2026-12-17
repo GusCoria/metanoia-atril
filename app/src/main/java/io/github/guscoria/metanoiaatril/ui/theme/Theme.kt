@@ -20,7 +20,7 @@ fun MetanoiaAtrilTheme(theme: ReaderTheme = ReaderTheme.LIGHT, content: @Composa
 }
 
 /** Color de acento de cada tema: botones, selección y progreso. */
-private val ReaderTheme.accent: Color
+internal val ReaderTheme.accent: Color
     get() = when (this) {
         ReaderTheme.LIGHT -> Color(0xFF3F5AA9)
         ReaderTheme.DARK -> Color(0xFFA8C0FF)

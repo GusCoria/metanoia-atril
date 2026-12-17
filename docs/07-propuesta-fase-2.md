@@ -1,6 +1,6 @@
 # Propuesta de la Fase 2: lectura en voz alta (TTS) (2026-12-17)
 
-**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Empieza la etapa 1 (prototipo). Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
+**Estado: dependencias y permisos de las secciones 1 y 2 aprobados por el usuario (2026-12-17).** Etapa 1 (prototipo) hecha; ver sección 5. Requisitos: RF-TTS-001 a 011 (`01`, §9). Decisiones técnicas previas: D-TTS-1 a 8 (`02`, §2).
 
 ## 1. Dependencias propuestas (comprobadas en Maven el 2026-12-17)
 | Dependencia | Versión | Para qué |
@@ -30,3 +30,22 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 - **Fragmentos en otro idioma** (RF-TTS-011): depende de que Readium exponga el idioma de cada fragmento. Se verificará en el prototipo.
 - **Voces masculinas y femeninas** (RF-TTS-002): Android no lo expone de forma estándar en todos los motores. Si el motor no lo informa, se usará su voz predeterminada, como prevé el requisito.
 - **Auriculares:** hay que validarlo con auriculares reales, de cable y Bluetooth (D-TTS-7). El emulador no lo permite.
+
+## 5. Resultado de la etapa 1, prototipo (2026-12-17, emulador API 37 con Speech Services de Google)
+**Interfaz provisional:** botones de texto "Escuchar / Pausar / Reanudar / Detener" en la barra superior. La definitiva será la barra inferior con iconos (docs/08).
+
+| Comprobación | Resultado |
+|---|---|
+| Readium TTS + Media3 | `TtsController` (único en la app) crea el navegador de voz; `TtsMediaService` (`MediaSessionService`) publica la sesión con `asMedia3Player()` |
+| Resaltado y seguimiento | El fragmento en curso se resalta con el acento del tema y el lector pasa de página y de capítulo solo |
+| Pantalla apagada | Tras 25 s sigue en `PLAYING` y avanza al capítulo siguiente |
+| Notificación y controles del sistema | Portada, título, autor y pausa (servicio en primer plano, `mediaPlayback`) |
+| Pausar, reanudar, detener | Correcto. Detener quita el resaltado, la notificación y el servicio. Salir del libro detiene la voz, que usa la publicación |
+| Final del libro | Se detiene (`State.Ended`) sin marcar el libro, según doc 03; falta comprobarlo con un libro corto |
+| Seguridad | El servicio está exportado (lo exige Media3), pero solo acepta controladores de confianza (sistema) y la propia app |
+| Permisos | Solo los aprobados. El de notificaciones se pide al pulsar Escuchar por primera vez; si se niega, la voz funciona sin notificación |
+
+**Pendiente para las etapas siguientes:**
+- **Unidad de lectura:** Readium divide por **frases** y RF-TTS-004/005 pide **párrafos**. Hay que configurar el tokenizador (etapa 2).
+- **Notificación:** solo muestra pausar; faltan retroceder y avanzar (RF-TTS-008, etapa 4).
+- **Fallos de voz:** idioma sin voz instalada y prueba de voz (etapa 3).

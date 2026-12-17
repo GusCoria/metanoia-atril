@@ -50,6 +50,12 @@
     <string name="reader_progress_percent">%1$d %%</string>
     <string name="reader_progress_description">Progreso del libro: %1$d %%</string>
 
+    <!-- Lectura en voz alta (prototipo de la Fase 2; interfaz provisional) -->
+    <string name="tts_listen">Escuchar</string>
+    <string name="tts_pause">Pausar</string>
+    <string name="tts_resume">Reanudar</string>
+    <string name="tts_stop">Detener</string>
+
     <!-- Panel de ajustes (RF-LECT-009) -->
     <string name="settings_tab_text">Texto</string>
     <string name="settings_tab_layout">Diseño</string>
