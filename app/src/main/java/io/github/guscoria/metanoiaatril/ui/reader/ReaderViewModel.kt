@@ -194,6 +194,17 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
+    /** "Nueva nota" sin selección: queda asociada al capítulo actual (RF-NOT-003). */
+    fun createChapterNote(onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val current = book ?: return@launch
+            val open = openBook ?: return@launch
+            val locator = open.lastLocator ?: return@launch
+            val chapter = open.progress.value.chapterTitle ?: locator.title
+            onCreated(withContext(NonCancellable) { noteRepository.createForChapter(current, chapter, locator) })
+        }
+    }
+
     /** Escuchar / pausar / reanudar. */
     fun onListen() {
         openBook?.listenRequests?.tryEmit(Unit)

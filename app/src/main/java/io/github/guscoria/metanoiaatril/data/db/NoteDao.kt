@@ -24,6 +24,17 @@ interface NoteDao {
     @Query("UPDATE notes SET content = :content, modified_at = :modifiedAt WHERE id = :id AND content != :content")
     suspend fun updateContent(id: String, content: String, modifiedAt: Long)
 
+    /** Título automático (RF-NOT-007): solo si no tiene uno, y sin contar como edición. */
+    @Query("UPDATE notes SET title = :title WHERE id = :id AND title = ''")
+    suspend fun fillTitle(id: String, title: String)
+
+    @Query("UPDATE notes SET title = :title, modified_at = :modifiedAt WHERE id = :id AND title != :title")
+    suspend fun updateTitle(id: String, title: String, modifiedAt: Long)
+
+    /** Borra una nota que se dejó sin escribir nada: no hay nada que conservar ni que llevar a la papelera. */
+    @Query("DELETE FROM notes WHERE id = :id AND quote IS NULL AND content = '' AND title = ''")
+    suspend fun deleteIfEmpty(id: String)
+
     /** null la saca de la papelera. */
     @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id = :id")
     suspend fun setDeleted(id: String, deletedAt: Long?)

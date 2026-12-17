@@ -16,12 +16,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Una nota y su libro; [book] es null si el libro ya no está en la biblioteca (RF-NOT-017). */
@@ -43,7 +44,15 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
     }
 
     fun forgetDeleted() = notes.forgetDeleted()
+
+    /** "Nueva nota" (RF-NOT-004): sin libro, y se abre para escribir. */
+    fun createNote(onCreated: (String) -> Unit) {
+        viewModelScope.launch { onCreated(notes.createFree()) }
+    }
 }
+
+/** Cambios aún no guardados; null es "sin cambios". */
+private data class Pending(val content: String? = null, val title: String? = null)
 
 @OptIn(FlowPreview::class)
 @HiltViewModel(assistedFactory = NoteViewModel.Factory::class)
@@ -63,19 +72,18 @@ class NoteViewModel @AssistedInject constructor(
         note?.let { NoteCard(it, library.firstOrNull { book -> book.contentHash == it.bookHash }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    /** Texto aún no guardado. */
-    private val edits = MutableStateFlow<String?>(null)
+    private val edits = MutableStateFlow(Pending())
 
     init {
         // Guardado automático (RF-NOT-010), sin escribir en cada tecla.
         viewModelScope.launch {
-            edits.filterNotNull().debounce(SAVE_DELAY_MS).collect { save() }
+            edits.filter { it != Pending() }.debounce(SAVE_DELAY_MS).collect { save() }
         }
     }
 
-    fun onContentChange(markdown: String) {
-        edits.value = markdown
-    }
+    fun onContentChange(markdown: String) = edits.update { it.copy(content = markdown) }
+
+    fun onTitleChange(title: String) = edits.update { it.copy(title = title) }
 
     /** Al salir de la pantalla o de la app: lo escrito no se pierde (RF-NOT-010). */
     fun flush() {
@@ -83,11 +91,17 @@ class NoteViewModel @AssistedInject constructor(
     }
 
     private suspend fun save() {
-        val markdown = edits.getAndUpdate { null } ?: return
-        notes.updateContent(noteId, markdown)
+        val pending = edits.getAndUpdate { Pending() }
+        pending.title?.let { notes.updateTitle(noteId, it) }
+        pending.content?.let { notes.updateContent(noteId, it) }
     }
 
-    override fun onCleared() = flush()
+    override fun onCleared() {
+        applicationScope.launch {
+            save()
+            notes.finishEditing(noteId)
+        }
+    }
 
     /** RF-NOT-011: a la papelera, sin confirmación; [onDone] vuelve atrás, donde se ofrece deshacer. */
     fun delete(onDone: () -> Unit) {

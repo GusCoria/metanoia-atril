@@ -193,6 +193,9 @@
     <string name="notes_delete">Eliminar</string>
     <string name="notes_deleted">Nota eliminada</string>
     <string name="notes_my_text">Mi texto</string>
+    <string name="notes_new">Nueva nota</string>
+    <string name="notes_title_hint">Título</string>
+    <string name="notes_edited">Editada: %1$s</string>
     <string name="notes_text_hint">Añade un texto</string>
     <string name="format_bold">Negrita</string>
     <string name="format_italic">Cursiva</string>
@@ -205,5 +208,6 @@
     <string name="action_back">Volver</string>
     <string name="action_close">Cerrar</string>
     <string name="action_undo">Deshacer</string>
+    <string name="action_redo">Rehacer</string>
     <string name="action_cancel">Cancelar</string>
 </resources>

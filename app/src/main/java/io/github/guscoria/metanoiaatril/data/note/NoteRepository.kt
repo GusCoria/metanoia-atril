@@ -41,8 +41,50 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         return note.id
     }
 
+    /** Nota sin libro (RF-NOT-002, nota independiente), vacía hasta que se escriba. */
+    suspend fun createFree(): String = insert(NoteEntity(newId(), null, null, null, null, null, null, null, title = "", createdAt = 0, modifiedAt = 0))
+
+    /** Nota del capítulo que se está leyendo, sin fragmento (RF-NOT-003). [locator] permite volver a ese punto. */
+    suspend fun createForChapter(book: BookEntity, chapter: String?, locator: Locator): String = insert(
+        NoteEntity(
+            id = newId(),
+            bookHash = book.contentHash,
+            bookTitle = book.title,
+            bookAuthors = book.authors,
+            chapter = chapter,
+            quote = null,
+            locatorJson = locator.toJSON().toString(),
+            page = locator.locations.position,
+            title = "",
+            createdAt = 0,
+            modifiedAt = 0,
+        ),
+    )
+
+    private suspend fun insert(note: NoteEntity): String {
+        val now = System.currentTimeMillis()
+        dao.insert(note.copy(createdAt = now, modifiedAt = now))
+        return note.id
+    }
+
+    private fun newId() = UUID.randomUUID().toString()
+
     suspend fun updateContent(id: String, markdown: String) {
         dao.updateContent(id, markdown, System.currentTimeMillis())
+    }
+
+    suspend fun updateTitle(id: String, title: String) {
+        dao.updateTitle(id, title, System.currentTimeMillis())
+    }
+
+    /**
+     * Al cerrar la nota: si no tiene título, el automático (RF-NOT-007), con el texto ya escrito y no con lo que había
+     * en la primera pausa; si se dejó vacía, se descarta.
+     */
+    suspend fun finishEditing(id: String) {
+        val note = dao.get(id) ?: return
+        if (note.title.isBlank() && note.content.isNotBlank()) dao.fillTitle(id, autoTitle(NoteMarkdown.plainText(note.content)))
+        dao.deleteIfEmpty(id)
     }
 
     private val _lastDeleted = MutableStateFlow<String?>(null)

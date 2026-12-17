@@ -78,7 +78,7 @@ import kotlin.math.roundToInt
 import org.readium.r2.shared.publication.Link
 
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     when (val current = state) {
@@ -107,6 +107,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
                 ),
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
+                onNewNote = { viewModel.createChapterNote(onNewNote) },
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
@@ -144,6 +145,7 @@ private fun ReaderContent(
     listen: ListenControls,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
+    onNewNote: () -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
@@ -222,6 +224,7 @@ private fun ReaderContent(
             ReaderBottomBar(
                 listen = listen,
                 onToc = { showToc = true }.takeIf { state.toc.isNotEmpty() },
+                onNewNote = onNewNote,
                 onSettings = { showSettings = true },
             )
         }

@@ -34,6 +34,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -57,6 +64,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
+import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
+import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
@@ -65,9 +74,18 @@ import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 /** Mis notas: fichas de la más reciente a la más antigua (docs/10, etapa 1). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit) {
+fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.notes_title)) }) }) { padding ->
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.notes_title)) }) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                text = { Text(stringResource(R.string.notes_new)) },
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                onClick = { viewModel.createNote(onNewNote) },
+            )
+        },
+    ) { padding ->
         when (val current = cards) {
             null -> Unit
             emptyList<NoteCard>() -> EmptyNotes(Modifier.padding(padding))
@@ -90,6 +108,17 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit) {
                                 fontSize = 16.sp,
                                 lineHeight = 24.sp,
                                 maxLines = 8,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        // El título automático repite las primeras palabras de la cita o del texto (docs/10, N-5): solo se
+                        // muestra si se cambió.
+                        card.note.title.takeIf { it.isNotBlank() && it != autoTitle(card.note.quote ?: NoteMarkdown.plainText(card.note.content)) }?.let {
+                            Text(
+                                it,
+                                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -128,13 +157,15 @@ private fun EmptyNotes(modifier: Modifier) {
     }
 }
 
-/** Detalle de una nota (RF-NOT-016). El título y la fecha de modificación repetirían la cita y la de creación hasta la etapa 2, que permite editar. */
+/** Detalle y edición de una nota (RF-NOT-016, RF-NOT-010). [isNew]: recién creada, se abre lista para escribir. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
+fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val editor = remember { NoteEditorState() }
+    // Una sola vez: al girar o volver a la nota no se abre otra vez el teclado.
+    var focusEditor by rememberSaveable { mutableStateOf(isNew) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
     Scaffold(
         bottomBar = { FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
@@ -162,6 +193,7 @@ fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId
         val current = card ?: return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             BookHeader(current, coverWidth = 44.dp)
+            TitleField(current.note, viewModel::onTitleChange)
             current.note.quote?.let {
                 Text(
                     "«${it.trim()}»",
@@ -184,9 +216,19 @@ fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId
                     onChange = viewModel::onContentChange,
                     state = editor,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    focus = focusEditor,
+                    onFocused = { focusEditor = false },
                 )
             }
-            NoteFooter(current.note, Modifier.padding(16.dp))
+            NoteFooter(current.note, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+            if (current.note.modifiedAt - current.note.createdAt > EDITED_AFTER_MS) {
+                Text(
+                    stringResource(R.string.notes_edited, noteDate(current.note.modifiedAt)),
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (current.book != null && current.note.locatorJson != null) {
                 TextButton(onClick = { onGoToPage(current.book.id) }, Modifier.padding(horizontal = 4.dp)) {
                     Text(stringResource(R.string.notes_go_to_page))
@@ -194,6 +236,35 @@ fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId
             }
         }
     }
+}
+
+/**
+ * Título editable (RF-NOT-007, hasta 50 caracteres). Lo que se escribe manda; mientras no se toque sigue a la base de
+ * datos.
+ */
+@Composable
+private fun TitleField(note: NoteEntity, onChange: (String) -> Unit) {
+    var title by rememberSaveable(note.id) { mutableStateOf(note.title) }
+    var touched by rememberSaveable(note.id) { mutableStateOf(false) }
+    LaunchedEffect(note.title) { if (!touched) title = note.title }
+    val style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+    BasicTextField(
+        value = title,
+        onValueChange = {
+            // Lo que se pega de más se recorta (RF-NOT-008).
+            title = it.replace('\n', ' ').take(TITLE_MAX_CHARS)
+            touched = true
+            onChange(title)
+        },
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp),
+        textStyle = style,
+        singleLine = true,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        decorationBox = { field ->
+            if (title.isEmpty()) Text(stringResource(R.string.notes_title_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            field()
+        },
+    )
 }
 
 /** "Mi texto" en la ficha: lo del usuario, separado de las palabras del autor. */
@@ -263,3 +334,6 @@ private fun Context.shareNote(note: NoteEntity) {
 }
 
 private const val COVER_RATIO = 2f / 3f
+
+/** Por debajo, la edición es parte de la creación y no se menciona. */
+private const val EDITED_AFTER_MS = 60_000L

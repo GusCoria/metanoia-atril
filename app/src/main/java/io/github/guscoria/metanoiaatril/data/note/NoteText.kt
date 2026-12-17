@@ -3,7 +3,8 @@ package io.github.guscoria.metanoiaatril.data.note
 /** Fragmento más largo que se puede guardar en una nota (RF-NOT-008). */
 const val QUOTE_MAX_CHARS = 5000
 
-private const val TITLE_MAX_CHARS = 50
+/** RF-NOT-008. */
+const val TITLE_MAX_CHARS = 50
 private const val TITLE_MAX_WORDS = 8
 private val WHITESPACE = Regex("\\s+")
 

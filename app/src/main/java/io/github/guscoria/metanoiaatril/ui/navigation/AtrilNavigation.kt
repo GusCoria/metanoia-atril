@@ -70,7 +70,8 @@ sealed interface Route {
     /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
     data class Reader(val bookId: Long, val noteId: String? = null) : Route
 
-    data class Note(val id: String) : Route
+    /** [isNew]: recién creada; se abre con el teclado. */
+    data class Note(val id: String, val isNew: Boolean = false) : Route
 }
 
 /** Pestañas de la barra inferior (docs/10). Marcadores se añadirá en la Fase 6. */
@@ -85,7 +86,7 @@ internal fun Route.key(): String = when (this) {
     Route.Notes -> "notes"
     Route.Settings -> "settings"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
-    is Route.Note -> "note:$id"
+    is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
 
 internal fun routeOf(key: String): Route {
@@ -94,7 +95,7 @@ internal fun routeOf(key: String): Route {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
-        "note" -> Route.Note(parts[1])
+        "note" -> Route.Note(parts[1], parts.getOrNull(2) == "new")
         else -> Route.Library
     }
 }
@@ -188,7 +189,11 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                 )
             }
             entry<Route.Notes> {
-                NotesScreen(hiltViewModel<NotesViewModel>(), onOpenNote = { id -> backStack.add(Route.Note(id)) })
+                NotesScreen(
+                    hiltViewModel<NotesViewModel>(),
+                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
+                    onNewNote = { id -> backStack.add(Route.Note(id, isNew = true)) },
+                )
             }
             entry<Route.Settings> {
                 SettingsScreen(hiltViewModel<SettingsViewModel>())
@@ -198,6 +203,7 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                     viewModel = hiltViewModel<NoteViewModel, NoteViewModel.Factory>(
                         creationCallback = { factory -> factory.create(route.id) },
                     ),
+                    isNew = route.isNew,
                     onBack = dropUnlessResumed { backStack.removeLastOrNull() },
                     onGoToPage = { bookId ->
                         // Un solo lector abierto: si la nota se abrió desde él, se sustituye por el que va a la cita.
@@ -213,6 +219,7 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                     ),
                     onBack = dropUnlessResumed { backStack.removeLastOrNull() },
                     onOpenNote = { id -> backStack.add(Route.Note(id)) },
+                    onNewNote = { id -> backStack.add(Route.Note(id, isNew = true)) },
                 )
             }
         },

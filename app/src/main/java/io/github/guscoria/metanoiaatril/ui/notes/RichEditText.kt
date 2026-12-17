@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.text.Editable
 import android.text.InputFilter
 import android.text.Layout
@@ -51,6 +52,15 @@ class RichEditText(context: Context, private val accent: Int) : EditText(context
     /** Entre el aviso de Android antes del cambio y el de después: el cursor se mueve, pero no lo mueve el usuario. */
     private var changing = false
 
+    /** Se llama cuando cambia lo que se puede deshacer o rehacer. */
+    var onHistoryChanged: ((canUndo: Boolean, canRedo: Boolean) -> Unit)? = null
+
+    /** Deshacer y rehacer (RF-NOT-010): solo mientras el editor está abierto, no se guarda. */
+    private val undoStack = ArrayDeque<Snapshot>()
+    private val redoStack = ArrayDeque<Snapshot>()
+    private var last = Snapshot("", 0)
+    private var lastChangeAt = 0L
+
     init {
         filters = arrayOf(InputFilter.LengthFilter(CONTENT_MAX_CHARS))
         addTextChangedListener(object : TextWatcher {
@@ -67,7 +77,8 @@ class RichEditText(context: Context, private val accent: Int) : EditText(context
                 changing = false
                 if (adjusting) return
                 adjust { afterEdit(s) }
-                onContentChanged?.invoke(markdown)
+                // Intro empieza otro paso de deshacer.
+                changed(boundary = changeCount == 1 && s.getOrNull(changeStart) == '\n')
                 reportFormat()
             }
         })
@@ -77,7 +88,49 @@ class RichEditText(context: Context, private val accent: Int) : EditText(context
         get() = NoteMarkdown.write(text.toBlocks())
         set(value) {
             adjust { setText(NoteMarkdown.read(value).toSpannable()) }
+            last = Snapshot(markdown, 0)
+            undoStack.clear()
+            redoStack.clear()
+            reportHistory()
         }
+
+    fun undo() = restore(undoStack, redoStack)
+
+    fun redo() = restore(redoStack, undoStack)
+
+    private fun restore(from: ArrayDeque<Snapshot>, to: ArrayDeque<Snapshot>) {
+        val target = from.removeLastOrNull() ?: return
+        to.addLast(last)
+        adjust { setText(NoteMarkdown.read(target.markdown).toSpannable()) }
+        setSelection(target.cursor.coerceIn(0, length()))
+        last = target
+        lastChangeAt = 0
+        pending.clear()
+        onContentChanged?.invoke(target.markdown)
+        reportHistory()
+        reportFormat()
+    }
+
+    /** Guarda el estado anterior al empezar cada racha de escritura, no en cada tecla. */
+    private fun changed(boundary: Boolean) {
+        val now = Snapshot(markdown, selectionEnd)
+        if (now.markdown != last.markdown) {
+            val time = SystemClock.uptimeMillis()
+            if (boundary || time - lastChangeAt > UNDO_PAUSE_MS) {
+                undoStack.addLast(last)
+                if (undoStack.size > HISTORY_MAX) undoStack.removeFirst()
+            }
+            lastChangeAt = time
+            redoStack.clear()
+        }
+        last = now
+        onContentChanged?.invoke(now.markdown)
+        reportHistory()
+    }
+
+    private fun reportHistory() {
+        onHistoryChanged?.invoke(undoStack.isNotEmpty(), redoStack.isNotEmpty())
+    }
 
     fun toggle(style: InlineStyle) {
         val start = selectionStart
@@ -87,7 +140,7 @@ class RichEditText(context: Context, private val accent: Int) : EditText(context
         } else {
             val on = !text.covers(style, start, end)
             adjust { text.setStyle(style, start, end, on) }
-            onContentChanged?.invoke(markdown)
+            changed(boundary = true)
         }
         reportFormat()
     }
@@ -100,7 +153,7 @@ class RichEditText(context: Context, private val accent: Int) : EditText(context
             val types = text.paragraphs().map { p -> if (p in paragraphs) target else text.blockAt(p.first) }
             text.applyBlocks(types)
         }
-        onContentChanged?.invoke(markdown)
+        changed(boundary = true)
         reportFormat()
     }
 
@@ -323,3 +376,9 @@ internal fun Spanned.toBlocks(): List<TextBlock> = paragraphs().map { range ->
     }
     TextBlock(blockAt(range.first), runs)
 }
+
+private data class Snapshot(val markdown: String, val cursor: Int)
+
+/** Una pausa más larga empieza otro paso de deshacer. */
+private const val UNDO_PAUSE_MS = 1_000L
+private const val HISTORY_MAX = 100

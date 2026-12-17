@@ -1,6 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
 import android.util.TypedValue
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
@@ -36,11 +40,25 @@ class NoteEditorState {
         internal set
     var block by mutableStateOf(BlockType.PARAGRAPH)
         internal set
+    var canUndo by mutableStateOf(false)
+        internal set
+    var canRedo by mutableStateOf(false)
+        internal set
 }
 
-/** Campo de texto con formato. [initial] solo se lee al crearse: después manda lo que se escribe. */
+/**
+ * Campo de texto con formato. [initial] solo se lee al crearse: después manda lo que se escribe. Con [focus], toma el
+ * foco con el cursor al inicio y abre el teclado (RF-NOT-010, al crear una nota) y luego llama a [onFocused].
+ */
 @Composable
-fun NoteEditor(initial: String, onChange: (String) -> Unit, state: NoteEditorState, modifier: Modifier = Modifier) {
+fun NoteEditor(
+    initial: String,
+    onChange: (String) -> Unit,
+    state: NoteEditorState,
+    modifier: Modifier = Modifier,
+    focus: Boolean = false,
+    onFocused: () -> Unit = {},
+) {
     val colors = MaterialTheme.colorScheme
     val textSize = MaterialTheme.typography.bodyLarge.fontSize.value
     val currentOnChange by rememberUpdatedState(onChange)
@@ -60,7 +78,19 @@ fun NoteEditor(initial: String, onChange: (String) -> Unit, state: NoteEditorSta
                     state.styles = styles
                     state.block = block
                 }
+                onHistoryChanged = { undo, redo ->
+                    state.canUndo = undo
+                    state.canRedo = redo
+                }
                 state.view = this
+                if (focus) {
+                    post {
+                        requestFocus()
+                        setSelection(0)
+                        context.getSystemService(InputMethodManager::class.java).showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+                        onFocused()
+                    }
+                }
             }
         },
         onRelease = { if (state.view === it) state.view = null },
@@ -72,13 +102,20 @@ fun NoteEditor(initial: String, onChange: (String) -> Unit, state: NoteEditorSta
 @Composable
 fun FormatBar(state: NoteEditorState, modifier: Modifier = Modifier) {
     Surface(modifier.fillMaxWidth(), tonalElevation = 3.dp) {
-        Row {
+        // Con desplazamiento: en pantallas estrechas o con letra grande no caben todos.
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
             StyleButton(state, InlineStyle.BOLD, R.string.format_bold) { Text("B", fontWeight = FontWeight.Bold) }
             StyleButton(state, InlineStyle.ITALIC, R.string.format_italic) { Text("I", fontStyle = FontStyle.Italic) }
             StyleButton(state, InlineStyle.UNDERLINE, R.string.format_underline) { Text("U", textDecoration = TextDecoration.Underline) }
             BlockButton(state, BlockType.BULLET, R.string.format_bullets) { Icon(painterResource(R.drawable.ic_list), null) }
             BlockButton(state, BlockType.NUMBERED, R.string.format_numbers) { Text("1.") }
             BlockButton(state, BlockType.QUOTE, R.string.format_quote) { Icon(painterResource(R.drawable.ic_quote), null) }
+            IconButton(onClick = { state.view?.undo() }, enabled = state.canUndo) {
+                Icon(painterResource(R.drawable.ic_undo), stringResource(R.string.action_undo))
+            }
+            IconButton(onClick = { state.view?.redo() }, enabled = state.canRedo) {
+                Icon(painterResource(R.drawable.ic_redo), stringResource(R.string.action_redo))
+            }
         }
     }
 }

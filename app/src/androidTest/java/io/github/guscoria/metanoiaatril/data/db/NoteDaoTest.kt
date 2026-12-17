@@ -34,4 +34,29 @@ class NoteDaoTest {
             database.close()
         }
     }
+
+    @Test
+    fun elTituloAutomaticoSoloLlenaUnTituloVacio() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()
+        try {
+            val dao = database.noteDao()
+            dao.insert(NoteEntity("n", null, null, null, null, null, null, null, title = "", createdAt = 1, modifiedAt = 1))
+            dao.updateContent("n", "Hola", modifiedAt = 3)
+            dao.fillTitle("n", "Hola")
+            dao.fillTitle("n", "Otro")
+            assertEquals("Hola" to 3L, dao.get("n")?.let { it.title to it.modifiedAt })
+            // Sin cambios no se toca la fecha.
+            dao.updateTitle("n", "Hola", modifiedAt = 9)
+            assertEquals(3L, dao.get("n")?.modifiedAt)
+
+            dao.deleteIfEmpty("n")
+            assertEquals("n", dao.get("n")?.id)
+            dao.insert(NoteEntity("vacia", null, null, null, null, null, null, null, title = "", createdAt = 1, modifiedAt = 1))
+            dao.deleteIfEmpty("vacia")
+            assertEquals(null, dao.get("vacia"))
+        } finally {
+            database.close()
+        }
+    }
 }

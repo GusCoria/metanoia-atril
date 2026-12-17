@@ -83,4 +83,13 @@ Implementada como está descrita arriba, con estos detalles:
 
 **Corregido:** el título automático no seguía RF-NOT-007. Ahora son las primeras ocho palabras, hasta 50 caracteres, sin cortar palabras ni añadir "…".
 
-**Pendiente de la etapa 2:** deshacer y rehacer, título editable, nueva nota desde Mis notas (sin libro o asociada a un libro y capítulo), nueva nota de capítulo desde el lector, teclado abierto al crear, y cambiar o quitar la asociación con el libro (RF-NOT-006).
+**Segunda parte (2026-12-17):**
+- **Nueva nota** en Mis notas (botón flotante): nota sin libro. En el lector, botón "Nueva nota" en la barra: nota del capítulo actual, con la página para volver a ella (RF-NOT-003).
+- Al crear, el teclado se abre con el cursor al inicio del texto (RF-NOT-010). Al girar o volver no se abre de nuevo.
+- **Deshacer y rehacer** en la barra de formato, solo mientras la nota está abierta. Cada paso es una racha de escritura (se corta tras 1 s de pausa, con Intro o al cambiar el formato). Hasta 100 pasos.
+- **Título editable**, hasta 50 caracteres (lo pegado de más se recorta). Si no tiene, el automático se genera **al cerrar la nota**, con todo lo escrito: generarlo al guardar dejaba como título lo escrito hasta la primera pausa.
+- Una nota nueva que se cierra sin escribir nada se descarta (no va a la papelera: no hay nada que conservar).
+- La ficha muestra el título solo si no es el automático: repetiría el principio de la cita o del texto (como N-5).
+- El detalle muestra "Editada: fecha" si se modificó más de un minuto después de crearse.
+
+**Pendiente de la etapa 2:** crear desde Mis notas una nota ya asociada a un libro y capítulo (RF-NOT-004) y cambiar o quitar la asociación (RF-NOT-006). Necesita separar la ubicación original de la asociación actual en la tabla; ver la propuesta en el resumen de la tarea.

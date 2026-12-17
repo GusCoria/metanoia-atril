@@ -69,7 +69,13 @@ data class ListenControls(
  * libro no trae índice.
  */
 @Composable
-fun ReaderBottomBar(listen: ListenControls, onToc: (() -> Unit)?, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun ReaderBottomBar(
+    listen: ListenControls,
+    onToc: (() -> Unit)?,
+    onNewNote: () -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // Android 13+: la notificación con controles necesita permiso. Si se niega, la voz funciona igual, sin notificación.
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { listen.onListen() }
     val context = LocalContext.current
@@ -91,6 +97,7 @@ fun ReaderBottomBar(listen: ListenControls, onToc: (() -> Unit)?, onSettings: ()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (onToc != null) BarButton(R.drawable.ic_toc, R.string.reader_toc, onToc)
+                BarButton(R.drawable.ic_note, R.string.notes_new, onNewNote)
                 if (listen.state == ListenState.INACTIVE) {
                     BarButton(R.drawable.ic_headphones, R.string.tts_listen) {
                         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
