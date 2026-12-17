@@ -16,6 +16,11 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 - Los saltos (índice, marca, barra de progreso, enlaces internos) no suman páginas. Volver atrás y repetir páginas no las cuenta dos veces.
 - Una sesión que pasa de medianoche pertenece entera al día en que empezó.
 
+## Historial de libros terminados (confirmado por el usuario)
+- Cada vez que se marca un libro como terminado, a mano o al pasar la última página, se anota la fecha en `finished_readings`. Las relecturas suman otra.
+- "Deshacer" quita la última anotación. "Empezar a leer de nuevo" no borra ninguna.
+- Base de datos, versión 5. La migración copia los libros que ya estaban terminados; las fechas borradas antes de esta versión no se pueden recuperar.
+
 ## Cómo está hecho
 - Tabla `reading_sessions` (base de datos, versión 4, con migración automática). Apunta al libro por su huella: las sesiones sobreviven a eliminarlo y se reconectan al importarlo de nuevo, igual que en las copias de seguridad (docs/03, §5).
 - `data/reading/SessionMeter.kt` no usa un cronómetro: suma el tiempo entre cambios de página y guarda en cada uno. Si Android cierra la app se pierde, como mucho, la página en curso.
@@ -26,6 +31,7 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 - En emulador (API 37): migración desde la versión 3 con libros reales; lectura, salida breve, giro, voz con la pantalla apagada, pausa, salto desde el índice y cierre forzado.
 - Sin probar en emulador: la espera real de diez minutos (cubierta por las pruebas unitarias) y un teléfono real.
 
+- Historial: prueba instrumentada de relectura y "Deshacer"; en emulador, la migración, volver a empezar un libro y marcarlo otra vez. "Deshacer" no se probó desde la pantalla.
+
 ## Pendiente de decidir
-- **Historial de libros terminados:** hoy solo se guarda la última fecha, y "Empezar a leer de nuevo" la borra. Para contar libros terminados por mes y relecturas hace falta guardar cada final.
 - En qué fase entran las pantallas, y si la voz suma a la meta de tiempo.

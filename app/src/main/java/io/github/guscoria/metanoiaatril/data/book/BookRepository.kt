@@ -37,7 +37,7 @@ class BookRepository @Inject constructor(
     }
 
     /** Devuelve false si el libro ya estaba terminado. */
-    suspend fun markFinished(bookId: Long): Boolean = bookDao.markFinished(bookId, System.currentTimeMillis()) > 0
+    suspend fun markFinished(bookId: Long): Boolean = bookDao.markFinished(bookId, System.currentTimeMillis())
 
     /** Deshace [markFinished] sin tocar la posición. */
     suspend fun unmarkFinished(bookId: Long) = bookDao.unmarkFinished(bookId)

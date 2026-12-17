@@ -9,7 +9,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,8 +63,8 @@ class BookDaoTest {
         dao.insert(book("bbb", "Sin abrir", addedAt = 2))
         dao.updatePosition(finished, "{}", progression = 1.0, readAt = 10)
 
-        assertEquals(1, dao.markFinished(finished, finishedAt = 20))
-        assertEquals(0, dao.markFinished(finished, finishedAt = 30))
+        assertTrue(dao.markFinished(finished, finishedAt = 20))
+        assertFalse(dao.markFinished(finished, finishedAt = 30))
         assertEquals(listOf("Sin abrir", "Terminado"), dao.observeAll().first().map { it.title })
 
         dao.unmarkFinished(finished)
@@ -85,6 +87,19 @@ class BookDaoTest {
         assertNull(saved.locatorJson)
         assertNull(saved.ttsLocatorJson)
         assertEquals(0.0, saved.progression, 0.0)
+    }
+
+    @Test
+    fun elHistorialConservaLasRelecturasYDeshacerSoloQuitaLaUltima() = runTest {
+        val id = dao.insert(book("aaa", "Libro", addedAt = 1))
+        dao.markFinished(id, finishedAt = 20)
+        dao.markFinished(id, finishedAt = 25) // Ya estaba terminado: no se anota.
+        dao.restart(id)
+        dao.markFinished(id, finishedAt = 30)
+        assertEquals(listOf(20L, 30L), dao.getFinishedReadings().map { it.finishedAt })
+
+        dao.unmarkFinished(id)
+        assertEquals(listOf(FinishedReadingEntity("aaa", 20)), dao.getFinishedReadings())
     }
 
     @Test(expected = SQLiteConstraintException::class)

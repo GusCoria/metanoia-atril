@@ -41,7 +41,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
-│   ├── db/                Room: tablas books y reading_sessions, con sus DAO
+│   ├── db/                Room: tablas books, reading_sessions y finished_readings, con sus DAO
 │   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
 │   ├── reading/           Medición y registro de las sesiones de lectura
 │   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
