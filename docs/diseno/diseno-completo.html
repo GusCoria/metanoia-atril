@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diseño completo de Atril</title>
+<!-- Solo esta página usa Google Fonts. En la app, Newsreader iría incluida, sin Internet. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&family=Roboto:wght@400;500&display=swap">
+<style>
+:root{--bg:#FBF7EE;--ink:#1F2733;--ac:#24476B;--t:'Newsreader',Georgia,serif;--u:Roboto,'Segoe UI',sans-serif;
+  --c1:color-mix(in srgb,var(--ink) 5%,var(--bg));--c2:color-mix(in srgb,var(--ink) 9%,var(--bg));--line:color-mix(in srgb,var(--ink) 18%,var(--bg));
+  --mut:color-mix(in srgb,var(--ink) 75%,var(--bg));--soft:color-mix(in srgb,var(--ac) 18%,var(--bg))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:150px}
+body{margin:0;background:#E4E6E8;color:#1B2027;font:16px/1.5 var(--u)}
+.w{max-width:1320px;margin:auto;padding:0 20px}
+h1{font:500 40px/1.05 var(--t);margin:32px 0 10px}
+h2{font:500 30px/1.1 var(--t);margin:52px 0 6px}
+main>p,section>p{max-width:68ch;margin:0 0 14px}
+nav.top{position:sticky;top:0;z-index:5;background:#1B2027;color:#fff}
+nav.top .w{padding-top:10px;padding-bottom:10px}
+.links{display:flex;gap:4px;overflow-x:auto}
+.links a{color:#fff;text-decoration:none;padding:8px 12px;white-space:nowrap;border-radius:8px;flex:none}
+.links a:hover{background:#fff2}
+#sel{display:flex;gap:6px;overflow-x:auto;padding:6px 2px}
+#sel button{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;font:500 14px var(--u);color:#fff;background:#fff1;border:2px solid transparent;border-radius:10px;padding:4px 10px;cursor:pointer}
+#sel button[aria-pressed=true]{border-color:#fff;background:#fff3}
+button:focus-visible,a:focus-visible{outline:3px solid #7FB2F0;outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:32px 20px;margin-top:22px}
+figure{margin:0;justify-self:center;width:300px}
+figure.wide{grid-column:1/-1;width:min(100%,860px)}
+figcaption{margin:12px 4px 0;font-size:14px;line-height:1.4}
+figcaption b{display:block;font-size:16px}
+.st{display:inline-block;font-size:13px;font-weight:500;border-radius:6px;padding:1px 8px;margin-bottom:3px;background:#D3E6D6;color:#174A23}
+.st.f{background:#D5DEEC;color:#1C3A63}
+.ph{height:620px;border:7px solid #15181C;border-radius:34px;background:var(--bg);color:var(--ink);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:13px;line-height:1.4}
+.wide .ph{height:500px;border-radius:24px}
+.ph svg{width:21px;height:21px;fill:currentColor;flex:none;display:block}
+.bar{display:flex;align-items:center;gap:14px;padding:24px 16px 10px}
+.bar h3{font:500 25px/1.1 var(--t);margin:0;flex:1}
+.bar.s h3{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.body{flex:1;overflow:hidden;padding:2px 16px}
+.m{color:var(--mut)} .sm{font-size:11.5px} .tt{font:500 15px/1.25 var(--t)} .ac{color:var(--ac);font-weight:500}
+.row{display:flex;gap:12px;align-items:center;padding:9px 0} .row>.g{flex:1}
+.sep{border-top:1px solid var(--line)}
+.lab{color:var(--ac);font-weight:500;margin:14px 0 4px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;padding:3px 0 9px} .chips.one{flex-wrap:nowrap;overflow:hidden}
+.ch{border:1px solid color-mix(in srgb,var(--ink) 45%,var(--bg));border-radius:8px;padding:5px 11px;font-size:12px;font-weight:500;white-space:nowrap;flex:none}
+.ch.on{background:var(--soft);border-color:transparent}
+.tag{background:var(--c2);border-radius:6px;padding:2px 7px;font-size:11px;display:inline-block;margin-right:4px}
+.nb{display:flex;background:var(--c1);padding:9px 4px 16px}
+.nb div{flex:1;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--mut)}
+.nb i{padding:4px 17px;border-radius:16px} .nb .on{color:var(--ink)} .nb .on i{background:var(--soft)}
+.fab{position:absolute;right:16px;bottom:86px;background:var(--ac);color:var(--bg);border-radius:16px;padding:13px 17px;display:flex;gap:9px;font-weight:500;align-items:center;box-shadow:0 3px 9px #0004}
+.gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 10px}
+.cv{aspect-ratio:2/3;border-radius:5px;position:relative;padding:9px 7px;color:#F8F1E2;font:500 12px/1.15 var(--t);box-shadow:0 1px 4px #0003;overflow:hidden}
+.cv svg.h{position:absolute;top:5px;right:5px;width:17px;height:17px;filter:drop-shadow(0 0 2px #000a)}
+.bd{position:absolute;left:4px;bottom:4px;background:var(--bg);color:var(--ink);border-radius:6px;padding:3px 5px;font:500 9.5px/1 var(--u);display:flex;gap:3px;align-items:center} .bd svg{width:11px;height:11px}
+.fin .cv{outline:3px solid var(--ac);outline-offset:-3px} .fin .bd{background:var(--ac);color:var(--bg)}
+.mini{width:42px;flex:none;font-size:0;padding:0}
+.sh{position:absolute;inset:auto 0 0;background:var(--c1);border-radius:24px 24px 0 0;padding:9px 18px 20px;box-shadow:0 -4px 18px #0003}
+.sh::before{content:"";display:block;width:34px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 9px}
+.sh h4,.dg h4{font:500 19px/1.2 var(--t);margin:0 0 6px}
+.veil{position:absolute;inset:0;background:#0007}
+.dg{position:absolute;left:18px;right:18px;top:22%;background:var(--c1);border-radius:24px;padding:20px}
+.bt{background:var(--ac);color:var(--bg);border-radius:20px;padding:9px 18px;font-weight:500;display:inline-block;text-align:center}
+.bt.o{background:none;color:var(--ac);border:1px solid var(--line)}
+.sw{width:42px;height:24px;border-radius:14px;border:2px solid var(--mut);position:relative;flex:none}
+.sw::after{content:"";position:absolute;width:12px;height:12px;border-radius:50%;background:var(--mut);left:4px;top:4px}
+.sw.on{background:var(--ac);border-color:var(--ac)}
+.sw.on::after{background:var(--bg);left:20px;width:16px;height:16px;top:2px}
+.sl{height:4px;border-radius:4px;margin:13px 0;position:relative;background:linear-gradient(90deg,var(--ac) var(--v),var(--line) var(--v))}
+.sl::after{content:"";position:absolute;left:var(--v);top:-7px;width:4px;height:18px;border-radius:3px;background:var(--ac)}
+.sg{display:flex;border:1px solid var(--mut);border-radius:20px;overflow:hidden;margin:3px 0 8px}
+.sg div{flex:1;text-align:center;padding:7px 2px;font-weight:500;font-size:12px}
+.sg div+div{border-left:1px solid var(--mut)}
+.sg .on{background:var(--soft)}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin-bottom:8px}
+.tabs div{flex:1;text-align:center;padding:8px 0;font-weight:500;color:var(--mut)}
+.tabs .on{color:var(--ac);box-shadow:inset 0 -3px var(--ac)}
+.pg{font:14.5px/1.62 'Noto Serif',Georgia,serif;text-align:justify;hyphens:auto;padding:0 20px;flex:1;overflow:hidden}
+.pg h3{font:500 22px/1.2 var(--t);text-align:left;margin:8px 0 12px}
+.pill{position:absolute;left:50%;transform:translateX(-50%);bottom:56px;background:var(--c1);border-radius:26px;box-shadow:0 4px 16px #0004;display:flex;gap:20px;align-items:center;padding:12px 20px;white-space:nowrap}
+.ft{padding:6px 16px 20px;font-size:10.5px;color:var(--mut)}
+.ft div{display:flex;justify-content:space-between}
+.ft hr{height:2px;border:0;margin:5px 0 0;background:linear-gradient(90deg,var(--ac) 34%,var(--line) 34%)}
+mark{color:inherit;background:var(--soft)} .hl{color:#1d1d1d;background:#F4DA72}
+.q{border-left:3px solid var(--line);padding-left:11px;font:14px/1.5 var(--t)}
+.dot{width:26px;height:26px;border-radius:50%;flex:none;border:1px solid #0003}
+.dot.add{display:grid;place-content:center}
+.snk{position:absolute;left:12px;right:12px;bottom:58px;background:var(--ink);color:var(--bg);border-radius:8px;padding:13px 15px;display:flex;justify-content:space-between}
+.pal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pc{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pc.on{outline:3px solid var(--ac);outline-offset:-1px}
+.pc .p{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font:500 19px var(--t)}
+.pc .p i{width:20px;height:20px;border-radius:50%}
+.pc .n{padding:5px 10px;font-size:11.5px;font-weight:500;background:var(--c1)}
+.two{display:flex;flex:1;overflow:hidden}
+.rail{width:78px;flex:none;background:var(--c1);display:grid;align-content:start;gap:16px;padding-top:26px}
+.rail div{display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:500}
+.rail i{padding:4px 15px;border-radius:16px} .rail .on i{background:var(--soft)}
+.wide .gr{grid-template-columns:repeat(6,minmax(0,1fr))}
+.dec{background:#fff;border-radius:14px;padding:6px 24px 18px;margin:52px 0 60px}
+.dec h2{margin-top:20px} .dec li{margin:7px 0;max-width:75ch}
+@media(max-width:700px){.wide .gr{grid-template-columns:repeat(3,minmax(0,1fr))}h1{font-size:33px}}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Secciones y temas"><div class="w">
+  <div class="links"><a href="#temas">Temas</a><a href="#biblioteca">Biblioteca</a><a href="#lector">Lector</a><a href="#notas">Mis notas</a><a href="#marcadores">Mis marcadores</a><a href="#ajustes">Ajustes y copias</a><a href="#tableta">Tableta</a><a href="#decidir">Por decidir</a></div>
+  <div id="sel" role="group" aria-label="Tema de la vista previa"></div>
+</div></nav>
+<main class="w">
+  <h1>Diseño completo de Atril</h1>
+  <p>Todas las pantallas previstas, con la letra Newsreader y el tema Tinta azul. Pulsa otro tema arriba y cambiarán todas a la vez. Es una <b>propuesta</b>: nada está aplicado en la app. Los libros, las notas y las portadas son ejemplos.</p>
+  <p><span class="st">Ya existe</span> funciona hoy y cambiaría de aspecto. <span class="st f">Fase 3</span> se construirá en esa fase. La barra inferior de secciones es nueva en todas.</p>
+  <div id="out"></div>
+  <section class="dec" id="decidir"><h2>Lo que falta decidir</h2><ol>
+    <li><b>Navegación:</b> cuatro secciones abajo (Biblioteca, Notas, Marcadores y Ajustes). La especificación pide esas secciones, pero no dice cómo se llega a ellas. Cada una aparecería al construirse.</li>
+    <li><b>Los ocho temas actuales:</b> propongo conservarlos en el grupo «Más temas», debajo de los seis nuevos.</li>
+    <li><b>Ubicación de los libros:</b> pasaría de la barra de la biblioteca a Ajustes, porque se usa poco.</li>
+    <li><b>Colores de resaltado:</b> amarillo, verde, azul, rosa y naranja, más los que crees.</li>
+    <li><b>Marca y marcadores:</b> la marca (bandera) es única y dice dónde te quedaste; los marcadores (cinta) son todos los que quieras guardar. Ambos estarían en la barra del lector.</li>
+  </ol></section>
+</main>
+<script>{
+const T=[['Tinta azul','#FBF7EE','#1F2733','#24476B','#CFDDEC'],['Tinta azul noche','#14191F','#E6E0D2','#8FB4D9'],['Lacre','#FAF5EA','#2B2622','#8C2F26'],['Lacre noche','#1C1815','#EADFCB','#E5917A'],['Nogal','#F5EFE3','#2E2418','#7A4E24'],['Nogal noche','#1A1510','#E9DCC3','#D9A25F'],
+['Claro','#FFFFFF','#1B1B1B','#3F5AA9'],['Oscuro','#1E1E1E','#E2E2E2','#A8C0FF'],['Sepia','#FAF4E8','#3C2F23','#8B5E34'],['Negro puro','#000000','#CFCFCF','#9FB4FF'],['Papel crema','#FFF8E7','#3B2F2F','#7A5230'],['Gris pizarra','#3A3F44','#D8DCDF','#9CC3E6'],['Verde descanso','#E3EFD9','#1F2A1F','#2E6B3A'],['Nocturno ámbar','#000000','#FFB74D','#FFB74D']];
+const P={copy:'M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z',quote:'M6 17h3l2-4V7H5v6h3zm8 0h3l2-4V7h-6v6h3z',
+book:'M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.500-1.500L6 12z',
+note:'M3 17.250V21h3.750L17.800 9.900l-3.750-3.750zM20.700 7a1 1 0 0 0 0-1.400l-2.300-2.300a1 1 0 0 0-1.400 0l-1.900 1.800 3.750 3.750z',
+mk:'M17 3H7a2 2 0 0 0-2 2v16l7-3 7 3V5a2 2 0 0 0-2-2z',
+set:'M3 17v2h6v-2zM3 5v2h10V5zm10 16v-2h8v-2h-8v-2h-2v6zM7 9v2H3v2h4v2h2V9zm14 4v-2H11v2zm-6-4h2V7h4V5h-4V3h-2z',
+find:'M15.500 14h-.8l-.3-.3a6.500 6.500 0 1 0-.7.7l.3.3v.8l5 5 1.500-1.500zm-6 0a4.500 4.500 0 1 1 0-9 4.500 4.500 0 0 1 0 9z',
+list:'M3 13h2v-2H3zm0 4h2v-2H3zm0-8h2V7H3zm4 4h14v-2H7zm0 4h14v-2H7zM7 7v2h14V7z',
+grid:'M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z',
+filt:'M10 18h4v-2h-4zM3 6v2h18V6zm3 7h12v-2H6z',
+plus:'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z',
+back:'M20 11H7.800l5.600-5.600L12 4l-8 8 8 8 1.400-1.400L7.800 13H20z',
+more:'M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+heart:'M12 21.300l-1.500-1.300C5.400 15.400 2 12.300 2 8.500A5.500 5.500 0 0 1 7.500 3c1.700 0 3.400.8 4.500 2.100A6 6 0 0 1 16.500 3 5.500 5.500 0 0 1 22 8.500c0 3.800-3.400 6.900-8.500 11.500z',
+open:'M2 5c3-1.200 6.500-1 9 .8v14.700C8.500 18.800 5 18.500 2 19.700zm20 0c-3-1.200-6.500-1-9 .8v14.700c2.500-1.700 6-2 9-.8z',
+ok:'M9 16.200 4.800 12l-1.400 1.400L9 19 21 7l-1.400-1.400z',
+ear:'M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h4v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h4a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z',
+flag:'M14.400 6 14 4H5v17h2v-7h5.600l.4 2h7V6z',
+toc:'M3 9h14V7H3zm0 4h14v-2H3zm0 4h14v-2H3zm16 0h2v-2h-2zm0-10v2h2V7zm0 6h2v-2h-2z',
+bin:'M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.500l-1-1h-5l-1 1H5v2h14z',
+prev:'M6 6h2v12H6zm3.500 6 8.500 6V6z',next:'M6 18l8.500-6L6 6zM16 6v12h2V6z',pause:'M6 19h4V5H6zm8-14v14h4V5z',stop:'M6 6h12v12H6z',
+clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm-1 3v6l5 3 .8-1.300-4.300-2.500V7z',
+share:'M18 16a3 3 0 0 0-2 .8l-7.100-4.200a3 3 0 0 0 0-1.300L16 7.200A3 3 0 1 0 15 5l.1.7L8 9.800a3 3 0 1 0 0 4.400l7.100 4.200A3 3 0 1 0 18 16z',
+tagi:'M21.400 11.600l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1 .6 1.400l9 9a2 2 0 0 0 2.800 0l7-7a2 2 0 0 0 0-2.800zM5.500 7a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z',
+x:'M19 6.400 17.600 5 12 10.600 6.400 5 5 6.400l5.600 5.600L5 17.600 6.400 19l5.600-5.600 5.600 5.600 1.400-1.400-5.600-5.600z',
+undo:'M12.500 8c-2.600 0-5 1-6.900 2.600L2 7v9h9l-3.600-3.600A8 8 0 0 1 20 16l2.400-.8A10.500 10.500 0 0 0 12.500 8z',
+fold:'M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z',
+chev:'M10 6 8.600 7.400l4.600 4.600-4.600 4.600L10 18l6-6z',save:'M12 3 6 9h4v6h4V9h4zM5 18v2h14v-2z',
+mic:'M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.900V21h2v-3.100A7 7 0 0 0 19 11z'};
+const I=(n,a='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" ${a}><path d="${P[n]}"/></svg>`;
+const B=[['Don Quijote de la Mancha','Miguel de Cervantes','#7B4B2A',34,1],['La Regenta','Leopoldo Alas','#35524A',8],['Marianela','Benito Pérez Galdós','#5A3E5C'],['Platero y yo','Juan Ramón Jiménez','#41597A'],['Niebla','Miguel de Unamuno','#5E5A50','F',1],['Pepita Jiménez','Juan Valera','#8A5A44','F']];
+const badge=p=>p==='F'?`<span class="bd">${I('ok')}Terminado</span>`:p?`<span class="bd">${I('open')}${p} %</span>`:'';
+const grid=`<div class="gr">${B.map(([t,a,c,p,h])=>`<div class="${p==='F'?'fin':''}"><div class="cv" style="background:${c}">${t}${h?I('heart','class="h"'):''}${badge(p)}</div><div class="tt" style="font-size:13px;margin-top:6px">${t}</div><div class="m sm">${a}</div></div>`).join('')}</div>`;
+const mini=c=>`<div class="cv mini" style="background:${c}"></div>`;
+const N=[['book','Biblioteca'],['note','Notas'],['mk','Marcadores'],['set','Ajustes']];
+const nav=k=>N.map(([i,n],j)=>`<div class="${j===k?'on':''}"><i>${I(i)}</i>${n}</div>`).join('');
+const nb=k=>`<div class="nb">${nav(k)}</div>`;
+const bar=(t,ic='',back=0)=>`<div class="bar ${back?'s':''}">${back?I(back===2?'x':'back'):''}<h3>${t}</h3>${ic.split(' ').filter(Boolean).map(i=>I(i)).join('')}</div>`;
+const fab=(t,low)=>`<div class="fab" ${low?'style="bottom:22px"':''}>${I('plus')}${t}</div>`;
+const chips=(a,on=[0],one='')=>`<div class="chips ${one}">${a.map((c,i)=>`<span class="ch ${on.includes(i)?'on':''}">${c}</span>`).join('')}</div>`;
+const row=(i,t,s='',e='')=>`<div class="row">${i?(i[0]==='<'?i:I(i)):''}<div class="g"><div>${t}</div>${s?`<div class="m sm">${s}</div>`:''}</div>${e}</div>`;
+const sw=on=>`<span class="sw ${on?'on':''}"></span>`;
+const pick=(cl,a,k)=>`<div class="${cl}">${a.map((x,i)=>`<div class="${i===k?'on':''}">${x}</div>`).join('')}</div>`;
+const seg=(a,k)=>pick('sg',a,k), tabs=(a,k)=>pick('tabs',a,k);
+const col=chips(['Todos','Favoritos','Clásicos','Poesía'],[0],'one');
+const lib=x=>bar('Biblioteca','find filt list')+`<div class="body">${col}${x}</div>`;
+const modal=(h,top='22%')=>lib(grid)+nb(0)+`<div class="veil"></div><div class="dg" style="top:${top}">${h}</div>`;
+const Q=['En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero, adarga antigua, rocín flaco y galgo corredor.','Una olla de algo más vaca que carnero, salpicón las más noches, duelos y quebrantos los sábados, lantejas los viernes, algún palomino de añadidura los domingos, consumían las tres partes de su hacienda.','El resto della concluían sayo de velarte, calzas de velludo para las fiestas, con sus pantuflos de lo mesmo, y los días de entre semana se honraba con su vellorí de lo más fino.'];
+const DQ='Don Quijote de la Mancha';
+const page=(b=Q.join(' '))=>bar(DQ,'',1)+`<div class="pg"><h3>Capítulo primero</h3>${b}</div>`;
+const foot=`<div class="ft"><div><span>Pág. 18 de 714 · I 2/9</span><span>34 %</span></div><hr></div>`;
+const pill=`<div class="pill">${['toc','mk','ear','flag'].map(i=>I(i)).join('')}<b>Aa</b></div>`;
+const note=(t,s,m,g='')=>`<div class="sep" style="padding:11px 0"><div class="tt">${t}</div><div style="margin:2px 0 4px">${s}</div><div class="m sm">${m}</div>${g?`<div style="margin-top:6px">${g.split(',').map(x=>`<span class="tag">${x}</span>`).join('')}</div>`:''}</div>`;
+const pal=(l,k=-1)=>`<div class="pal">${l.map((t,i)=>`<div class="pc ${i===k?'on':''}"><div class="p" style="background:${t[1]};color:${t[2]}">Aa<i style="background:${t[3]}"></i></div><div class="n">${t[0]}</div></div>`).join('')}</div>`;
+const H=['#F4DA72','#A9D8A0','#9CC7EC','#F0AFC6','#F3B983'];
+const dots=(add,sel=-1)=>H.map((h,i)=>`<span class="dot" style="background:${h};${i===sel?'outline:3px solid var(--ac);outline-offset:2px':''}"></span>`).join('')+(add?`<span class="dot add">${I('plus')}</span>`:'');
+const E='Ya existe';
+const S=[
+['temas','Temas con su paleta','Cada tema enseña su fondo, su letra y su color de acento antes de elegirlo.',[
+ ['Aspecto','Ajustes > Aspecto. Tinta azul viene elegido; cada paleta tiene versión clara y de noche.','Nueva',()=>bar('Aspecto','',1)+`<div class="body"><div class="lab">Temas de Atril</div>${pal(T.slice(0,6),cur)}<div class="lab">Más temas</div>${pal(T.slice(6),cur-6)}</div>`],
+ ['Tema desde el lector','Los mismos temas en el panel «Aa», para verlos sobre el libro. El panel ya existe; las paletas son nuevas.','Nueva',()=>page()+`<div class="sh">${tabs(['Texto','Diseño','Pantalla','Voz'],2)}<div class="lab" style="margin-top:4px">Tema</div>${pal(T.slice(0,4),cur)}<div class="lab">Modo de lectura</div>${seg(['Paginado','Continuo'],0)}</div>`],
+ ['Diálogos','Botones, selección y avisos siguen al tema elegido.',E,()=>modal(`<h4>¿Marcar como terminado?</h4><p style="margin:0 0 18px">«La Regenta» aparecerá como terminado, al final de la biblioteca.</p><div style="text-align:right"><span class="ac" style="margin-right:18px">Cancelar</span><span class="bt">Marcar</span></div>`)]]],
+['biblioteca','Biblioteca','Lo último leído va primero y los terminados, al final.',[
+ ['Cuadrícula','Portada y progreso ya existen. Colecciones, favoritos, búsqueda y filtros llegan en la Fase 4.',E,()=>lib(grid)+fab('Importar')+nb(0)],
+ ['Lista','Miniatura, título, autor y progreso.',E,()=>bar('Biblioteca','find filt grid')+`<div class="body">${col}${B.map(([t,a,c,p,h])=>`<div class="row" style="${p==='F'?'background:var(--soft);margin:0 -16px;padding:9px 16px':''}">${mini(c)}<div class="g"><div class="tt">${t}</div><div class="m sm">${a}</div>${p?`<div class="ac sm">${p==='F'?'Terminado':p+' %'}</div>`:''}</div>${h?I('heart','style="color:var(--ac)"'):''}</div>`).join('')}</div>`+nb(0)],
+ ['Biblioteca vacía','Explica el primer paso y ofrece el botón.',E,()=>bar('Biblioteca')+`<div class="body" style="display:grid;align-content:center;text-align:center;justify-items:center;gap:10px">${I('open','style="width:72px;height:72px;color:var(--ac)"')}<div class="tt" style="font-size:22px">Tu biblioteca está vacía</div><div class="m">Importa libros EPUB desde tus archivos o compártelos con Atril desde otra app.</div><span class="bt">Importar</span></div>`+nb(0)],
+ ['Ordenar y filtrar','Los filtros se combinan y la app recuerda el orden.','Fase 4',()=>lib(grid)+nb(0)+`<div class="sh"><h4>Ordenar y filtrar</h4><div class="lab">Ordenar por</div>${chips(['Última lectura ↓','Incorporación','Título','Autor'])}<div class="lab">Estado</div>${chips(['No iniciado','En progreso','Terminado'],[1])}<div class="lab">Idioma</div>${chips(['Español','Inglés','Francés'],[0])}${row('','Autor','Todos',I('chev'))}${row('','Editorial','Todas',I('chev'))}<span class="bt" style="display:block;margin-top:8px">Ver 2 libros</span></div>`],
+ ['Opciones del libro','Al mantener pulsado. Marcar como terminado ya existe; lo demás es nuevo.','Fase 4',()=>lib(grid)+`<div class="sh"><div class="row">${mini('#35524A')}<div class="g"><div class="tt">La Regenta</div><div class="m sm">Leopoldo Alas · Español · 8 %</div></div></div><div class="sep">${row('heart','Añadir a favoritos')}${row('fold','Colecciones','Clásicos')}${row('ok','Marcar como terminado')}${row('save','Cambiar la ubicación del archivo')}${row('bin','Eliminar de la biblioteca','Tus notas se conservan')}</div></div>`],
+ ['Colecciones','Un libro puede estar en varias. Eliminar una no borra sus libros.','Fase 4',()=>bar('Colecciones','',1)+`<div class="body">${[['Clásicos','4 libros','#7B4B2A'],['Poesía','1 libro','#41597A'],['Para el verano','3 libros','#5A3E5C']].map(([n,c,k])=>row(mini(k),`<span class="tt">${n}</span>`,c,I('more'))).join('')}</div>`+fab('Nueva')+nb(0)],
+ ['Resultado de importar','El resumen ya existe. Elegir entre conservar o sustituir un duplicado es nuevo.','Fase 4',()=>modal(`<h4>Resultado de la importación</h4>${row('ok','Niebla','Importado')}${row('x','apuntes.pdf','No es un archivo EPUB compatible')}${row('book','Marianela','Ya está en tu biblioteca')}<div style="display:flex;gap:8px;margin-top:8px"><span class="bt o">Sustituir</span><span class="bt">Conservar</span></div>`,'16%')]]],
+['lector','Lector','El libro manda: los controles flotan y se ocultan con un toque.',[
+ ['Página','Índice, marcador, escuchar, marca y ajustes. El botón de marcador llega en la Fase 6.',E,()=>page()+pill+foot],
+ ['Seleccionar texto','Las seis acciones y los colores de resaltado. «Otra app» abre WordReference o Traductor.','Fase 3',()=>page(`${Q[0]} <mark>${Q[1].slice(0,86)}</mark>${Q[1].slice(86)} ${Q[2]}`)+`<div class="sh"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 4px">${[['copy','Copiar'],['quote','Copiar como cita'],['book','Diccionario'],['share','Otra app'],['mk','Resaltar'],['note','Crear nota']].map(([i,n])=>`<div style="display:grid;justify-items:center;gap:5px;text-align:center;font-size:12px">${I(i)}${n}</div>`).join('')}</div><div class="row sep" style="margin-top:12px;padding-top:14px">${dots(1)}</div></div>`],
+ ['Escuchar','La frase actual se resalta. Temporizador a la derecha.',E,()=>page(`${Q[0]} <mark>${Q[1]}</mark> ${Q[2]}`)+`<div class="pill">${I('stop')}${I('prev')}<span style="background:var(--ac);color:var(--bg);border-radius:50%;padding:9px;margin:-6px 0">${I('pause')}</span>${I('next')}${I('clock')}</div>`+foot],
+ ['Índice','El capítulo actual, destacado.',E,()=>page()+`<div class="sh" style="top:130px"><h4>Índice</h4>${['Prólogo','Capítulo primero','Capítulo II','Capítulo III','Capítulo IV','Capítulo V','Capítulo VI','Capítulo VII'].map((c,i)=>`<div style="padding:11px 14px;border-radius:12px;${i===1?'background:var(--soft);font-weight:500':''}">${c}</div>`).join('')}</div>`],
+ ['Ajustes de texto','Cada cambio se ve al momento sobre el libro.',E,()=>page()+`<div class="sh">${tabs(['Texto','Diseño','Pantalla','Voz'],0)}<div>Tamaño del texto</div><div class="sl" style="--v:45%"></div><div>Tipo de letra</div>${chips(['Del libro','Serif','Sans serif','OpenDyslexic'],[0])}<div>Interlineado</div><div class="sl" style="--v:60%"></div></div>`],
+ ['Mover la barra','Mantenerla pulsada dos segundos y arrastrar. Opcional.',E,()=>page()+`<div class="pill" style="display:block;text-align:center"><div class="tt">Capítulo XI</div>Pág. 358 de 714 · 50 %</div><div class="ft"><hr style="height:9px;border-radius:5px;background:linear-gradient(90deg,var(--ac) 50%,var(--line) 50%);margin-bottom:6px"><div><span>Pág. 18 de 714</span><span>34 %</span></div></div>`],
+ ['Diccionario','Sin conexión, hasta tres palabras, sin perder la página.','Fase 5',()=>page(`${Q[0].replace('adarga','<mark>adarga</mark>')} ${Q[1]}`)+`<div class="sh"><h4 style="font-size:24px">adarga</h4><div class="m">nombre femenino</div><p style="margin:8px 0">Escudo de cuero, ovalado o en forma de corazón.</p><div class="q">Tomó la adarga y salió al campo.</div><div class="row sep" style="margin-top:12px"><div class="g m sm">Entrada de ejemplo</div><span class="ac">Consultar en otra app</span></div></div>`],
+ ['Libro terminado','Aviso al pasar de la última página.',E,()=>page(Q[2]).replace('Capítulo primero','Final')+foot.replace('Pág. 18 de 714 · I 2/9','Pág. 714 de 714').replace('34 %','100 %').replace('<hr>','<hr style="background:var(--ac)">')+`<div class="snk"><span>Libro terminado</span><b style="color:color-mix(in srgb,var(--ac) 22%,var(--bg))">Deshacer</b></div>`],
+ ['Pantalla bloqueada','Aspecto aproximado: Android dibuja estos controles con sus propios colores.',E,()=>`<div style="flex:1;background:#2A3440;color:#fff;padding:70px 14px 0;text-align:center"><div style="font-size:58px;line-height:1.1">9:41</div><div>jueves, 17 de diciembre</div><div style="background:#3E4C5B;border-radius:22px;padding:15px;margin-top:210px;text-align:left"><div class="row" style="padding:0">${mini('#7B4B2A')}<div class="g"><b>${DQ}</b><div class="sm">Miguel de Cervantes</div></div></div><div style="display:flex;justify-content:center;gap:34px;margin-top:12px">${I('prev')}${I('pause')}${I('next')}</div></div></div>`]]],
+['notas','Mis notas','Independientes de los libros: siguen aquí aunque elimines el EPUB.',[
+ ['Recientes','Cada nota dice de qué tipo es y de dónde viene.','Fase 3',()=>bar('Mis notas','find tagi more')+`<div class="body">${seg(['Recientes','Por libro'],0)}${note('El hidalgo guarda las armas','El hidalgo guarda las armas, pero no las usa.','Fragmento · Don Quijote, capítulo primero · 16 dic','Símbolos,Tesis')}${note('Vetusta como personaje','La ciudad vigila tanto como el Magistral.','Capítulo · La Regenta, I · 14 dic','Tesis')}${note('Libros para enero','Niebla, San Manuel Bueno y Marianela.','Independiente · 11 dic')}</div>`+fab('Nota')+nb(1)],
+ ['Por libro','Agrupadas por libro y capítulo; las de libros eliminados, aparte.','Fase 3',()=>bar('Mis notas','find tagi more')+`<div class="body">${seg(['Recientes','Por libro'],1)}<div class="lab">${DQ}</div><div class="m sm">Capítulo primero</div>${note('El hidalgo guarda las armas','El hidalgo guarda las armas, pero no las usa.','16 dic')}<div class="lab">La Regenta</div><div class="m sm">Capítulo I</div>${note('Vetusta como personaje','La ciudad vigila tanto como el Magistral.','14 dic')}<div class="lab">Libros no disponibles</div>${note('El jardín del poema','Vuelve la imagen del agua quieta.','Soledades, Antonio Machado')}</div>`+nb(1)],
+ ['Ver una nota','Fragmento original, fechas y acceso al libro.','Fase 3',()=>bar('','note share bin',1)+`<div class="body"><div style="font:500 24px/1.15 var(--t)">El hidalgo guarda las armas</div><p>El hidalgo guarda las armas, pero <b>no las usa</b>. Son memoria de un mundo acabado.</p><div class="q">${Q[0]}</div><div class="row" style="margin-top:8px">${mini('#7B4B2A')}<div class="g"><div class="tt">${DQ}</div><div class="m sm">Miguel de Cervantes · Capítulo primero</div></div></div><span class="bt o">Ir al fragmento</span><div style="margin:16px 0 8px"><span class="tag">Símbolos</span><span class="tag">Tesis</span></div><div class="m sm">Creada el 16 de diciembre de 2026<br>Modificada el 17 de diciembre de 2026</div></div>`],
+ ['Escribir','Se guarda sola. Negrita, cursiva, subrayado, listas y citas.','Fase 3',()=>bar('','undo mic more',1)+`<div class="body"><div style="font:500 24px/1.15 var(--t)">Vetusta como personaje</div><p>La ciudad <i>vigila</i> tanto como el Magistral.</p><ul style="padding-left:18px"><li>La torre lo ve todo</li><li>Nadie está a solas</li></ul><span class="ac">La Regenta · Capítulo I</span><div style="margin-top:9px"><span class="tag">Tesis</span><span class="tag">+ Etiqueta</span></div></div><div style="display:flex;justify-content:space-around;align-items:center;background:var(--c1);padding:12px;font-size:17px"><b>B</b><i>I</i><u>U</u>${I('list')}<span>1.</span><span>«»</span></div><div style="height:180px;background:var(--c2);display:grid;place-content:center" class="m">Teclado de Android</div>`],
+ ['Varias a la vez','Etiquetar, exportar en Markdown o enviar a la papelera.','Fase 3',()=>bar('2 notas','tagi share bin',2)+`<div class="body">${[['El hidalgo guarda las armas',1],['Vetusta como personaje',1],['Libros para enero',0],['El jardín del poema',0]].map(([t,o])=>`<div class="row" style="${o?'background:var(--soft);':''}margin:0 -16px;padding:15px 16px"><span style="width:21px;height:21px;border-radius:5px;${o?'background:var(--ac);color:var(--bg)':'border:2px solid var(--mut)'}">${o?I('ok'):''}</span><div class="tt g">${t}</div></div>`).join('')}</div>`+nb(1)],
+ ['Papelera','Muestra la fecha en que se borrarán, no una cuenta atrás.','Fase 3',()=>bar('Papelera','',1)+`<div class="body"><div class="m" style="padding-bottom:10px">Las notas se guardan aquí 30 días.</div>${note('Idea suelta sobre Galdós','Los narradores que saben demasiado.','Se eliminará el 14 de enero de 2027')}<div style="display:flex;gap:18px;padding-bottom:12px" class="ac"><span>Restaurar</span><span>Eliminar</span></div>${note('Lista antigua','Títulos pendientes de 2025.','Se eliminará el 8 de enero de 2027')}<div style="display:flex;gap:18px" class="ac"><span>Restaurar</span><span>Eliminar</span></div></div><div style="padding:16px"><span class="bt o" style="display:block">Vaciar la papelera</span></div>`]]],
+['marcadores','Mis marcadores','Pertenecen al libro: si lo eliminas, se ocultan hasta que vuelva.',[
+ ['Marcadores','Con título y descripción que puedes editar.','Fase 6',()=>bar('Mis marcadores','find filt')+`<div class="body">${seg(['Marcadores','Resaltados'],0)}${[['La quema de los libros','Escrutinio del cura y el barbero','Don Quijote · Capítulo VI · 15 dic'],['Descripción de la torre','','La Regenta · I · 14 dic'],['Platero y la flor','Para leer en voz alta','Platero y yo · II · 9 dic']].map(([t,d,m])=>`<div class="sep">${row('<span class="ac">'+I('mk')+'</span>',`<span class="tt">${t}</span>`,(d?d+'<br>':'')+m,I('more'))}</div>`).join('')}</div>`+nb(2)],
+ ['Resaltados','El texto con su color; se puede cambiar aquí o en el libro.','Fase 6',()=>bar('Mis marcadores','find filt')+`<div class="body">${seg(['Marcadores','Resaltados'],1)}<div style="display:flex;gap:9px;padding:4px 0 12px">${dots(0)}</div>${[[0,'rocín flaco y galgo corredor','Don Quijote · Capítulo primero'],[2,'La heroica ciudad dormía la siesta','La Regenta · I'],[3,'Platero es pequeño, peludo, suave','Platero y yo · I']].map(([c,t,m])=>`<div class="sep" style="padding:12px 0"><span class="tt" style="background:${H[c]};color:#1d1d1d;padding:2px 5px">${t}</span><div class="m sm" style="margin-top:6px">${m}</div></div>`).join('')}</div>`+nb(2)],
+ ['Opciones de un resaltado','Convertirlo en nota conserva el resaltado.','Fase 6',()=>page(Q[0].replace('rocín flaco y galgo corredor','<span class="hl">rocín flaco y galgo corredor</span>')+' '+Q[1])+`<div class="sh"><h4>Resaltado</h4><div class="row">${dots(1,0)}</div>${row('note','Convertir en nota')}${row('bin','Eliminar resaltado','Podrás deshacerlo unos segundos')}</div>`]]],
+['ajustes','Ajustes y copias de seguridad','Lo que se cambia pocas veces, reunido en un solo sitio.',[
+ ['Ajustes','Punto de entrada único. Los ajustes de lectura siguen también en «Aa».','Nueva',()=>bar('Ajustes')+`<div class="body">${[['set','Aspecto',T[cur][0]],['open','Lectura','Texto, diseño y pantalla'],['ear','Voz','Velocidad, tono y voces'],['fold','Ubicación de los libros','Almacenamiento privado'],['book','Diccionarios','Inglés → Español'],['save','Copias de seguridad','Última: 1 de diciembre']].map(a=>row(a[0],`<span style="font-size:15px">${a[1]}</span>`,a[2],I('chev'))).join('')}</div>`+nb(3)],
+ ['Diccionarios','Se instalan desde un archivo. Uno activo por par de idiomas.','Fase 5',()=>bar('Diccionarios','',1)+`<div class="body"><div class="lab">Inglés → Español</div>${row('','Diccionario A','Versión 2024 · 18 MB',sw(1))}${row('','Diccionario B','Versión 1.2 · 6 MB',sw(0))}<div class="m sm" style="margin-top:6px">Los nombres son ejemplos. Atril no incluye ni descarga diccionarios.</div></div>`+fab('Instalar',1)],
+ ['Copias de seguridad','Guardan los datos, no los EPUB.','Fase 7',()=>bar('Copias de seguridad','',1)+`<div class="body"><div class="lab" style="margin-top:4px">Automáticas</div><div class="m sm">Una al mes. Se conservan las 4 últimas.</div>${['1 de diciembre','1 de noviembre','1 de octubre','1 de septiembre'].map(f=>row('ok',f,'Verificada')).join('')}<div class="lab">Manuales</div>${row('fold','Carpeta','Documentos/Atril',I('chev'))}<span class="bt">Crear copia ahora</span><div class="sep" style="margin-top:14px">${row('undo','Restaurar una copia','',I('chev'))}${row('list','Informe de actividad','',I('chev'))}</div></div>`],
+ ['Antes de restaurar','Vista previa. Se combina con lo que tienes, sin reemplazarlo.','Fase 7',()=>bar('Restaurar','',1)+`<div class="body"><div class="tt" style="font-size:21px">Copia del 1 de diciembre</div>${[['Libros','6'],['Notas','41'],['Marcadores','12'],['Resaltados','87'],['Colecciones','3']].map(([a,b])=>row('',a,'',`<b>${b}</b>`)).join('')}<div style="background:var(--soft);border-radius:12px;padding:13px;margin:8px 0 14px">Primero se guardará una copia de lo que tienes ahora.</div><span class="bt" style="display:block">Restaurar</span></div>`],
+ ['Resolver un conflicto','Si una nota cambió en ambos lados, eliges tú.','Fase 7',()=>bar('Conflicto 1 de 2','',1)+`<div class="body"><div class="tt" style="font-size:20px;margin-bottom:10px">Vetusta como personaje</div>${[['En este dispositivo','14 de diciembre','La ciudad vigila tanto como el Magistral.',1],['En la copia','28 de noviembre','La ciudad es un personaje más.',0]].map(([a,f,t,o])=>`<div style="border:${o?'3px solid var(--ac)':'1px solid var(--line)'};border-radius:14px;padding:14px;margin-bottom:12px"><b>${a}</b><div class="m sm">${f}</div><p style="margin:8px 0 0">${t}</p></div>`).join('')}<span class="bt" style="display:block">Conservar esta y seguir</span></div>`]]],
+['tableta','Tableta y horizontal','La navegación pasa al lateral y se aprovecha el ancho.',[
+ ['Biblioteca ancha','Más portadas por fila ya existe; la navegación lateral es nueva.',E,()=>`<div class="two"><div class="rail">${nav(0)}</div><div style="flex:1;overflow:hidden">${lib(grid)}</div></div>`,1],
+ ['Lector a dos columnas','Como un libro abierto.',E,()=>bar(DQ,'',1)+`<div class="pg" style="columns:2 240px;column-gap:44px;padding:0 32px"><h3>Capítulo primero</h3>${Q.join(' ')} Es, pues, de saber que este sobredicho hidalgo, los ratos que estaba ocioso, que eran los más del año, se daba a leer libros de caballerías con tanta afición y gusto, que olvidó casi de todo punto el ejercicio de la caza.</div>`+foot,1]]]];
+let cur=0;
+const sel=document.getElementById('sel');
+document.getElementById('out').innerHTML=S.map(([id,t,d,l])=>`<section id="${id}"><h2>${t}</h2><p>${d}</p><div class="board">${l.map(([n,c,s,,w])=>`<figure class="${w?'wide':''}"><div class="ph" aria-hidden="true"></div><figcaption><b>${n}</b><span class="st ${s===E?'':'f'}">${s}</span><br>${c}</figcaption></figure>`).join('')}</div></section>`).join('');
+const draws=S.flatMap(s=>s[3].map(x=>x[3])), phones=[...document.querySelectorAll('.ph')];
+sel.innerHTML=T.map((t,i)=>`<button type="button" data-i="${i}"><span style="display:flex;border-radius:5px;overflow:hidden;border:1px solid #fff5">${t.slice(1,4).map(c=>`<i style="width:12px;height:24px;background:${c}"></i>`).join('')}</span>${t[0]}</button>`).join('');
+const apply=i=>{cur=i;['--bg','--ink','--ac'].forEach((v,j)=>document.documentElement.style.setProperty(v,T[i][j+1]));document.documentElement.style.setProperty('--soft',T[i][4]||'color-mix(in srgb,var(--ac) 18%,var(--bg))');[...sel.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));phones.forEach((p,j)=>p.innerHTML=draws[j]())};
+sel.addEventListener('click',e=>{const b=e.target.closest('button');if(b)apply(+b.dataset.i)});
+const q=+new URLSearchParams(location.search).get('tema');
+apply(T[q]?q:0);
+}</script>
+</body>
+</html>

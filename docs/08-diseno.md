@@ -4,7 +4,7 @@ Ideas propuestas con la skill `mobile-android-design` (Material Design 3) y **ap
 
 | Idea | Qué es | Estado |
 |---|---|---|
-| **Tema global** | El tema elegido (los 8 de lectura) se aplica a toda la app: biblioteca, barras, panel y diálogos. Un solo lugar para elegir el aspecto | En curso |
+| **Tema global** | El tema elegido (los 8 de lectura) se aplica a toda la app: biblioteca, barras, panel y diálogos. Un solo lugar para elegir el aspecto | Hecho |
 | **Lector más inmersivo** | Barra superior solo con el título; controles con iconos (índice, marcadores, TTS, ajustes) en una barra inferior flotante | Hecho (Fase 2, etapa 2), salvo el icono de marcadores, que llegará con su función (Fase 6) |
 | **Seguir leyendo** | Los libros que se están leyendo van primero, del leído más recientemente al más antiguo; después, los no abiertos | Hecho (2026-12-17). El usuario descartó la tarjeta aparte porque puede leer varios libros a la vez |
 | **Cuadrícula de portadas** | Portadas grandes con el progreso encima, alternable con la lista (RF-BIB-001, adelanta parte de la Fase 4); se adapta a tableta y horizontal | Hecho (2026-12-17). Se recuerda la última vista; la primera vez, cuadrícula (propuesta, revisable) |
@@ -30,5 +30,27 @@ Reglas: docs/03, §1.1 y RF-LECT-003. Columna `finished_at` (base de datos, vers
 
 **Corregido el mismo día:** en modo continuo, deslizar hacia un lado pasaba de capítulo y abría a la vez el panel de ajustes. Ahora solo pasa de capítulo.
 
-## Identidad visual (pendiente de elegir)
-Opciones de colores, letra de los títulos e icono en `diseno/identidad-opciones.html` (se abre en el navegador). Son **propuestas**: nada está aplicado en la app.
+## Identidad visual
+**Confirmado por el usuario (2026-12-17), sin implementar:**
+- Tema predeterminado: **Tinta azul**. Letra de los títulos: **Newsreader**.
+- Las tres paletas (Tinta azul, Lacre y Nogal) quedan como temas elegibles, y el selector enseña la paleta de cada uno.
+- El icono se diseñará después, con una skill de diseño específica.
+
+| Tema | Fondo | Texto | Acento |
+|---|---|---|---|
+| Tinta azul | `#FBF7EE` | `#1F2733` | `#24476B` (selección: `#CFDDEC`) |
+| Tinta azul noche | `#14191F` | `#E6E0D2` | `#8FB4D9` |
+| Lacre | `#FAF5EA` | `#2B2622` | `#8C2F26` |
+| Lacre noche | `#1C1815` | `#EADFCB` | `#E5917A` |
+| Nogal | `#F5EFE3` | `#2E2418` | `#7A4E24` |
+| Nogal noche | `#1A1510` | `#E9DCC3` | `#D9A25F` |
+
+## Diseño completo (propuesta, pendiente de aprobar)
+`diseno/diseno-completo.html` (se abre en el navegador) reúne todas las pantallas previstas, con cualquiera de los temas, e indica cuáles existen y en qué fase llegan las demás. Falta decidir:
+1. Navegación con cuatro secciones abajo (lateral en tableta): Biblioteca, Notas, Marcadores y Ajustes.
+2. Conservar los ocho temas actuales en el grupo "Más temas".
+3. Mover la ubicación de los libros a Ajustes.
+4. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
+5. Marca de lectura (única) y marcadores (varios), ambos en la barra del lector.
+
+`diseno/identidad-opciones.html` conserva las opciones que se compararon.
