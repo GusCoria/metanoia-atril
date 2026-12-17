@@ -1,0 +1,71 @@
+# Plan de la Fase 3: notas (2026-12-17)
+
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapa 1 implementada; etapas 2 a 4 pendientes. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+
+## Etapas
+| Etapa | Contenido |
+|---|---|
+| 1. Guardar una cita | Seleccionar texto, crear la nota, verla en Mis notas y volver a su página. Barra inferior |
+| 2. Escribir | Texto propio con formato, título editable, guardado automático, notas de capítulo y notas sin libro. Requiere elegir el editor (D-NOT-1) |
+| 3. Organizar | Etiquetas, búsqueda, vista por libro, selección múltiple y papelera |
+| 4. Resaltados y exportar | Resaltado básico, convertirlo en nota y exportar a Markdown |
+
+Importar Markdown (RF-NOT-022) sigue para una versión posterior (`03`, §3).
+
+## Etapa 1: alcance
+**Lector**
+- Al seleccionar texto se abre la hoja propia con Copiar, Copiar como cita (RF-SEL-002), Otra app y Crear nota. La selección y la página se conservan (RF-SEL-001).
+- "Crear nota" la guarda y muestra el aviso del halcón, "Guardada en Mis notas", con "Ver".
+- Un fragmento de más de 5000 caracteres no se guarda y se explica por qué (RF-NOT-008).
+
+**Mis notas**
+- Fichas de la más reciente a la más antigua: libro, autor, capítulo, cita, página y fecha. Siguen el tema elegido.
+- Detalle de la nota con lo que pide RF-NOT-016, "Ir a la página", compartir y eliminar con "Deshacer".
+- Pantalla vacía con el halcón.
+- Si el libro ya no está, la nota se puede leer, pero no abre la página y se muestra como libro no disponible (RF-NOT-017).
+
+**Barra inferior:** Biblioteca, Notas y Ajustes; en tableta, lateral. Marcadores se añadirá en la Fase 6. Sustituye al botón de Ajustes de la biblioteca.
+
+**Fuera de la etapa 1:** escribir texto, etiquetas, búsqueda, pantalla de la papelera y resaltar.
+
+## Decisiones aprobadas
+| ID | Asunto | Recomendación |
+|---|---|---|
+| N-1 | **Choque con la especificación.** RF-NOT-010 abre el teclado al crear una nota; en la maqueta, la cita se guarda sin escribir nada | La maqueta: leer no se interrumpe. El teclado se abrirá al pulsar "Añadir un texto" o "Nueva nota" |
+| N-2 | Acciones que aún no existen (Diccionario y Resaltar) | No mostrarlas hasta que funcionen |
+| N-3 | "Otra app" estaba prevista para la Fase 5 | Adelantarla: la hoja propia sustituye al menú de Android, donde hoy aparece WordReference, y sin ella se perdería |
+| N-4 | Eliminar antes de que exista la papelera | Marcar la nota como eliminada, con "Deshacer". Aparecerá en la papelera en la etapa 3 y hasta entonces no se borra nada definitivamente |
+| N-5 | El título automático de una cita repite sus primeras palabras | Guardarlo, pero no mostrarlo en la ficha. Servirá para la papelera, la búsqueda y la exportación |
+
+## Datos
+Tabla `notes` (base de datos, versión 6, con migración automática):
+- Identificador estable (UUID), como piden las copias de seguridad (`03`, §5).
+- Libro por su huella, más una copia del título, el autor y el capítulo, para que la nota sobreviva al libro (RF-NOT-017).
+- Cita, ubicación completa de Readium y página.
+- Título, texto propio (vacío en esta etapa), fechas de creación, modificación y eliminación.
+
+Sin bibliotecas ni permisos nuevos. El manifiesto declara la consulta de apps que aceptan texto (`ACTION_PROCESS_TEXT`).
+
+## Riesgo principal
+Readium deja sustituir el menú de selección (`selectionActionModeCallback`) y da el texto elegido (`currentSelection`), pero no está comprobado que la selección siga viva con una hoja propia abierta, ni cómo se mueven los tiradores. **Es lo primero que se prueba.** Si falla, la alternativa es el menú flotante de Android con nuestras acciones: misma función, distinto aspecto. Se consultaría antes de cambiar.
+
+## Orden de trabajo
+1. Prototipo de la selección en el emulador, con los libros reales, en modo paginado y continuo.
+2. Tabla, título automático y formato de la cita, con pruebas.
+3. Hoja de acciones y aviso en el lector.
+4. Mis notas, detalle y vuelta a la página.
+5. Barra inferior y lateral.
+6. Verificación: girar, cierre forzado, voz en marcha, temas claro y oscuro, letra grande y migración con datos reales.
+
+## Etapa 1: resultado (2026-12-17)
+Implementada como está descrita arriba, con estos detalles:
+- **Selección:** la prueba de riesgo salió bien. Readium acepta un menú vacío: Android no muestra su barra, la selección y sus tiradores siguen funcionando, y la hoja propia lee el texto exacto. No hizo falta el plan B.
+- **Color de la selección:** era ilegible en los temas oscuros (texto claro sobre azul claro). Ahora es fijo para todos los temas: el azul de Tinta azul (`#CFDDEC`) con texto oscuro.
+- **Otra app:** el selector de Android abría directamente la única app disponible, y el texto salía sin elegirla. Se sustituyó por una lista propia, que aparece aunque haya una sola app y no envía nada al cancelar.
+- **Detalle de la nota:** no muestra el título ni la fecha de modificación, que en esta etapa repetirían la cita y la fecha de creación. Llegarán con la edición (etapa 2).
+- **Eliminar** solo desde el detalle (la selección múltiple es de la etapa 3). El aviso "Nota eliminada" con Deshacer aparece en la pantalla a la que se vuelve.
+- **Ir a la página** abre el libro en la cita. Si la nota se abrió desde el lector, ese lector se sustituye: nunca hay dos abiertos.
+- Base de datos, versión 6 (tabla `notes`), con migración automática.
+
+**Verificación:** pruebas unitarias del título y del formato de la cita, y de las rutas al restaurarse. Prueba instrumentada de la tabla. En emulador (API 37), con los libros reales y la base migrada desde la versión 5: biblioteca y notas vacías, crear una nota, aviso con "Ver", detalle, ir a la página, eliminar y deshacer, lista de apps, Atrás con selección, horizontal con barra lateral y restauración tras la muerte del proceso.
+**Sin probar:** un teléfono real (incluida la lista con WordReference), el modo continuo con selección, una selección de más de 5000 caracteres en pantalla (cubierta solo por el código) y TalkBack.

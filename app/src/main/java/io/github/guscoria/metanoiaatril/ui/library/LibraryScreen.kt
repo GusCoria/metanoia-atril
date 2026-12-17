@@ -84,7 +84,6 @@ fun LibraryScreen(
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
     onOpenBook: (Long) -> Unit,
-    onOpenSettings: () -> Unit,
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
@@ -118,9 +117,6 @@ fun LibraryScreen(
                                 contentDescription = stringResource(if (isGrid) R.string.library_show_list else R.string.library_show_grid),
                             )
                         }
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(painterResource(R.drawable.ic_settings), contentDescription = stringResource(R.string.settings_title))
                     }
                 },
             )
@@ -334,7 +330,7 @@ private fun Authors(book: BookEntity, style: TextStyle = MaterialTheme.typograph
 }
 
 @Composable
-private fun Cover(book: BookEntity, modifier: Modifier) {
+internal fun Cover(book: BookEntity, modifier: Modifier) {
     val cover by produceState<ImageBitmap?>(null, book.coverPath) {
         value = book.coverPath?.let { path ->
             withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path)?.asImageBitmap() }

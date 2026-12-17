@@ -1,0 +1,230 @@
+package io.github.guscoria.metanoiaatril.ui.notes
+
+import android.content.Context
+import android.content.Intent
+import android.text.format.DateUtils
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.note.quotation
+import io.github.guscoria.metanoiaatril.ui.library.Cover
+import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
+import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+
+/** Mis notas: fichas de la más reciente a la más antigua (docs/10, etapa 1). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit) {
+    val cards by viewModel.cards.collectAsStateWithLifecycle()
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.notes_title)) }) }) { padding ->
+        when (val current = cards) {
+            null -> Unit
+            emptyList<NoteCard>() -> EmptyNotes(Modifier.padding(padding))
+            else -> LazyVerticalStaggeredGrid(
+                // Una columna en el teléfono; más en tableta u horizontal.
+                columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = PaddingValues(12.dp),
+                verticalItemSpacing = 12.dp,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(current, key = { it.note.id }) { card ->
+                    OutlinedCard(onClick = { onOpenNote(card.note.id) }) {
+                        BookHeader(card, coverWidth = 28.dp)
+                        card.note.quote?.let {
+                            Text(
+                                "«${it.trim()}»",
+                                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                                fontFamily = Newsreader,
+                                fontSize = 16.sp,
+                                lineHeight = 24.sp,
+                                maxLines = 8,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        NoteFooter(card.note, Modifier.padding(12.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNotes(modifier: Modifier) {
+    Column(
+        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painterResource(R.drawable.ave_halcon),
+            contentDescription = null,
+            modifier = Modifier.width(120.dp),
+            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.notes_empty_title), style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.notes_empty_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** Detalle de una nota (RF-NOT-016). El título y la fecha de modificación repetirían la cita y la de creación hasta la etapa 2, que permite editar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoteScreen(viewModel: NoteViewModel, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
+    val card by viewModel.card.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {},
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                actions = {
+                    card?.let { current ->
+                        IconButton(onClick = { context.shareNote(current.note) }) {
+                            Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.notes_share))
+                        }
+                        IconButton(onClick = { viewModel.delete(onBack) }) {
+                            Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.notes_delete))
+                        }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val current = card ?: return@Scaffold
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            BookHeader(current, coverWidth = 44.dp)
+            current.note.quote?.let {
+                Text(
+                    "«${it.trim()}»",
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
+                    fontFamily = Newsreader,
+                    fontSize = 21.sp,
+                    lineHeight = 33.sp,
+                )
+            }
+            current.note.content.takeIf(String::isNotBlank)?.let {
+                Text(it, Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), style = MaterialTheme.typography.bodyLarge)
+            }
+            NoteFooter(current.note, Modifier.padding(16.dp))
+            if (current.book != null && current.note.locatorJson != null) {
+                TextButton(onClick = { onGoToPage(current.book.id) }, Modifier.padding(horizontal = 4.dp)) {
+                    Text(stringResource(R.string.notes_go_to_page))
+                }
+            }
+        }
+    }
+}
+
+/** Portada, título, autor y capítulo. Sin el libro se conservan los datos guardados en la nota (RF-NOT-017). */
+@Composable
+private fun BookHeader(card: NoteCard, coverWidth: Dp) {
+    val note = card.note
+    if (note.bookTitle == null) return
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        card.book?.let { Cover(it, Modifier.width(coverWidth).aspectRatio(COVER_RATIO)) }
+        Column(Modifier.padding(start = if (card.book != null) 12.dp else 0.dp)) {
+            Text(note.bookTitle, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val details = if (card.book == null) {
+                listOfNotNull(note.bookAuthors, stringResource(R.string.notes_book_unavailable))
+            } else {
+                listOfNotNull(note.bookAuthors, note.chapter)
+            }
+            if (details.isNotEmpty()) {
+                Text(
+                    details.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteFooter(note: NoteEntity, modifier: Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        val style = MaterialTheme.typography.bodySmall
+        val color = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(note.page?.let { stringResource(R.string.notes_page, it) }.orEmpty(), style = style, color = color)
+        Text(noteDate(note.createdAt), style = style, color = color)
+    }
+}
+
+@Composable
+private fun noteDate(time: Long): String = when {
+    DateUtils.isToday(time) -> stringResource(R.string.notes_today)
+    DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS) -> stringResource(R.string.notes_yesterday)
+    // Sin el año si es el actual.
+    else -> DateUtils.formatDateTime(LocalContext.current, time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+}
+
+/** Comparte la nota como texto, con el mismo formato que "Copiar como cita". */
+private fun Context.shareNote(note: NoteEntity) {
+    val text = listOfNotNull(
+        note.quote?.let { quotation(it, note.bookAuthors, note.bookTitle) },
+        note.content.takeIf(String::isNotBlank),
+    ).joinToString("\n\n")
+    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+}
+
+private const val COVER_RATIO = 2f / 3f

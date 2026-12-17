@@ -1,20 +1,59 @@
 package io.github.guscoria.metanoiaatril.ui.navigation
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.library.LibraryScreen
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
+import io.github.guscoria.metanoiaatril.ui.notes.NoteScreen
+import io.github.guscoria.metanoiaatril.ui.notes.NoteViewModel
+import io.github.guscoria.metanoiaatril.ui.notes.NotesScreen
+import io.github.guscoria.metanoiaatril.ui.notes.NotesViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
@@ -24,34 +63,55 @@ import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 sealed interface Route {
     data object Library : Route
 
+    data object Notes : Route
+
     data object Settings : Route
 
-    data class Reader(val bookId: Long) : Route
+    /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
+    data class Reader(val bookId: Long, val noteId: String? = null) : Route
+
+    data class Note(val id: String) : Route
+}
+
+/** Pestañas de la barra inferior (docs/10). Marcadores se añadirá en la Fase 6. */
+private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
+    LIBRARY(Route.Library, R.drawable.ic_book_open, R.string.library_title),
+    NOTES(Route.Notes, R.drawable.ic_note, R.string.notes_tab),
+    SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
+}
+
+internal fun Route.key(): String = when (this) {
+    Route.Library -> "library"
+    Route.Notes -> "notes"
+    Route.Settings -> "settings"
+    is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
+    is Route.Note -> "note:$id"
+}
+
+internal fun routeOf(key: String): Route {
+    val parts = key.split(":", limit = 3)
+    return when (parts[0]) {
+        "notes" -> Route.Notes
+        "settings" -> Route.Settings
+        "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
+        "note" -> Route.Note(parts[1])
+        else -> Route.Library
+    }
 }
 
 // shortcut: Saver propio en vez de rememberNavBackStack (que exige kotlinx.serialization); cambiar si las rutas crecen.
-private val BackStackSaver = listSaver<SnapshotStateList<Route>, Long>(
-    save = { stack ->
-        stack.map {
-            when (it) {
-                Route.Library -> LIBRARY_ID
-                Route.Settings -> SETTINGS_ID
-                is Route.Reader -> it.bookId
-            }
-        }
-    },
-    restore = { ids ->
-        ids.map {
-            when (it) {
-                LIBRARY_ID -> Route.Library
-                SETTINGS_ID -> Route.Settings
-                else -> Route.Reader(it)
-            }
-        }.toMutableStateList()
-    },
+private val BackStackSaver = listSaver<SnapshotStateList<Route>, String>(
+    save = { stack -> stack.map { it.key() } },
+    restore = { keys -> keys.map(::routeOf).toMutableStateList() },
 )
-private const val LIBRARY_ID = -1L
-private const val SETTINGS_ID = -2L
+
+private fun SnapshotStateList<Route>.showOnly(route: Route) {
+    clear()
+    add(route)
+}
+
+/** Ancho a partir del cual la barra inferior pasa a ser lateral (tabletas y horizontal amplio). */
+private val RAIL_MIN_WIDTH = 600.dp
 
 @Composable
 fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
@@ -59,9 +119,57 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
 
     // Un libro recibido por Compartir o Abrir con se importa en la biblioteca, aunque el lector esté abierto.
     LaunchedEffect(pendingImport) {
-        if (pendingImport.isNotEmpty()) backStack.retainAll(listOf(Route.Library))
+        if (pendingImport.isNotEmpty()) backStack.showOnly(Route.Library)
     }
 
+    // La barra solo acompaña a las pantallas principales; el lector y el detalle de una nota ocupan todo.
+    val tab = Tab.entries.firstOrNull { listOf(it.route) == backStack.toList() }
+    // Atrás desde Notas o Ajustes vuelve a la Biblioteca antes de salir.
+    BackHandler(enabled = tab != null && tab != Tab.LIBRARY) { backStack.showOnly(Route.Library) }
+    val rail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= RAIL_MIN_WIDTH
+
+    Row(Modifier.fillMaxSize()) {
+        if (tab != null && rail) {
+            NavigationRail {
+                Tab.entries.forEach {
+                    NavigationRailItem(
+                        selected = it == tab,
+                        onClick = { backStack.showOnly(it.route) },
+                        icon = { Icon(painterResource(it.icon), contentDescription = null) },
+                        label = { Text(stringResource(it.label)) },
+                    )
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            // La barra ya reserva el espacio de la del sistema: las pantallas no deben volver a hacerlo.
+            val taken = when {
+                tab == null -> WindowInsets(0)
+                rail -> WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                else -> WindowInsets.navigationBars
+            }
+            Box(Modifier.weight(1f).consumeWindowInsets(taken)) {
+                Screens(backStack, pendingImport, onPendingImportConsumed)
+                DeletedNoteNotice(hiltViewModel<NotesViewModel>(), Modifier.align(Alignment.BottomCenter))
+            }
+            if (tab != null && !rail) {
+                NavigationBar {
+                    Tab.entries.forEach {
+                        NavigationBarItem(
+                            selected = it == tab,
+                            onClick = { backStack.showOnly(it.route) },
+                            icon = { Icon(painterResource(it.icon), contentDescription = null) },
+                            label = { Text(stringResource(it.label)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -77,20 +185,51 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
                     onOpenBook = { bookId -> backStack.add(Route.Reader(bookId)) },
-                    onOpenSettings = dropUnlessResumed { backStack.add(Route.Settings) },
                 )
             }
+            entry<Route.Notes> {
+                NotesScreen(hiltViewModel<NotesViewModel>(), onOpenNote = { id -> backStack.add(Route.Note(id)) })
+            }
             entry<Route.Settings> {
-                SettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { backStack.removeLastOrNull() })
+                SettingsScreen(hiltViewModel<SettingsViewModel>())
+            }
+            entry<Route.Note> { route ->
+                NoteScreen(
+                    viewModel = hiltViewModel<NoteViewModel, NoteViewModel.Factory>(
+                        creationCallback = { factory -> factory.create(route.id) },
+                    ),
+                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onGoToPage = { bookId ->
+                        // Un solo lector abierto: si la nota se abrió desde él, se sustituye por el que va a la cita.
+                        backStack.removeAll { it is Route.Reader }
+                        backStack.add(Route.Reader(bookId, route.id))
+                    },
+                )
             }
             entry<Route.Reader> { route ->
                 ReaderScreen(
                     viewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
-                        creationCallback = { factory -> factory.create(route.bookId) },
+                        creationCallback = { factory -> factory.create(route.bookId, route.noteId) },
                     ),
                     onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
                 )
             }
         },
     )
+}
+
+/** "Nota eliminada" con Deshacer (docs/10, N-4). Va aquí porque al eliminar se vuelve a la pantalla anterior. */
+@Composable
+private fun DeletedNoteNotice(viewModel: NotesViewModel, modifier: Modifier) {
+    val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
+    val host = remember { SnackbarHostState() }
+    val message = stringResource(R.string.notes_deleted)
+    val undo = stringResource(R.string.action_undo)
+    LaunchedEffect(deleted) {
+        val id = deleted ?: return@LaunchedEffect
+        val result = host.showSnackbar(message, undo, duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(id) else viewModel.forgetDeleted()
+    }
+    SnackbarHost(host, modifier.windowInsetsPadding(WindowInsets.navigationBars))
 }

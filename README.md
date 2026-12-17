@@ -41,15 +41,17 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
-│   ├── db/                Room: tablas books, reading_sessions y finished_readings, con sus DAO
+│   ├── db/                Room: tablas books, reading_sessions, finished_readings y notes, con sus DAO
 │   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
+│   ├── note/              Repositorio de notas, título automático y formato de cita
 │   ├── reading/           Medición y registro de las sesiones de lectura
 │   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
 ├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
 └── ui/
-    ├── navigation/        Navigation 3: rutas y pila
+    ├── navigation/        Navigation 3: rutas, pila y barra inferior (lateral en pantallas anchas)
     ├── library/           Biblioteca y diálogos (resultado de importación, estado de lectura)
-    ├── reader/            Lector: pantalla, panel de ajustes, ViewModel, sesión y fragmento anfitrión de Readium
+    ├── notes/             Mis notas y detalle de una nota
+    ├── reader/            Lector: pantalla, panel de ajustes, hoja de selección, ViewModel, sesión y fragmento de Readium
     ├── settings/          Ajustes generales: tema y ubicación de los libros
     └── theme/             Tema Material 3, letra de los títulos, muestras de los temas y color de las aves
 ```

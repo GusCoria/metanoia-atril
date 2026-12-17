@@ -5,6 +5,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -46,6 +47,13 @@ class OpenBook(
 
     /** Intento de pasar de página estando en la última: el libro se da por terminado (docs/03, §1.1). */
     val finishRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Hay texto seleccionado: se muestra la hoja de acciones (RF-SEL-001) en lugar del menú de Android. */
+    val selecting = MutableStateFlow(false)
+
+    /** Navegador vigente, para leer o quitar la selección; null mientras no hay vista. */
+    @Volatile
+    var selectable: SelectableNavigator? = null
 
     /** Progreso que muestra el pie del lector. */
     val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))

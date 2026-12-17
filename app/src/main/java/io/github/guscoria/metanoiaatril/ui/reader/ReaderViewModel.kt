@@ -9,7 +9,11 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import io.github.guscoria.metanoiaatril.data.note.NoteRepository
+import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
+import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -30,7 +34,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -47,6 +53,7 @@ sealed interface ReaderUiState {
         /** Páginas del libro, para ir a cualquiera desde la barra de progreso; vacía hasta que Readium las calcula. */
         val positions: StateFlow<List<BookPosition>>,
         val picking: StateFlow<SentencePick?>,
+        val selecting: StateFlow<Boolean>,
         val toc: List<TocEntry>,
         val voice: VoicePanelBook,
     ) : ReaderUiState
@@ -84,6 +91,18 @@ private fun List<Locator>.withChapters(publication: Publication): List<BookPosit
 
 private fun Link.withDescendants(): List<Link> = listOf(this) + children.flatMap { it.withDescendants() }
 
+/** Avisos de la hoja de selección. */
+sealed interface ReaderNotice {
+    data class NoteSaved(val noteId: String) : ReaderNotice
+
+    data object QuoteTooLong : ReaderNotice
+
+    data object NoOtherApp : ReaderNotice
+
+    /** Solo antes de Android 13, que ya avisa por su cuenta al copiar. */
+    data object Copied : ReaderNotice
+}
+
 /** Estado de la lectura en voz alta de este libro. */
 enum class ListenState { INACTIVE, PLAYING, PAUSED }
 
@@ -91,17 +110,20 @@ enum class ListenState { INACTIVE, PLAYING, PAUSED }
 @HiltViewModel(assistedFactory = ReaderViewModel.Factory::class)
 class ReaderViewModel @AssistedInject constructor(
     @Assisted private val bookId: Long,
+    /** Si se abre desde una nota, empieza en su cita en lugar de en la última posición. */
+    @Assisted private val noteId: String?,
     private val repository: BookRepository,
     private val epubOpener: EpubOpener,
     private val session: ReaderSession,
     private val settingsRepository: ReaderSettingsRepository,
     private val ttsController: TtsController,
     private val readingLog: ReadingLog,
+    private val noteRepository: NoteRepository,
 ) : ViewModel() {
 
     @AssistedFactory
     interface Factory {
-        fun create(bookId: Long): ReaderViewModel
+        fun create(bookId: Long, noteId: String?): ReaderViewModel
     }
 
     private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
@@ -125,7 +147,52 @@ class ReaderViewModel @AssistedInject constructor(
 
     private val positions = MutableStateFlow<List<BookPosition>>(emptyList())
 
-    private val openBook get() = session.current?.takeIf { it.bookId == bookId }
+    /** El libro de este lector; no se busca en [ReaderSession], que puede tener ya el de otro lector que se está abriendo. */
+    private var openBook: OpenBook? = null
+
+    private var book: BookEntity? = null
+
+    private val _notice = MutableStateFlow<ReaderNotice?>(null)
+
+    /** Aviso pendiente de la hoja de selección. */
+    val notice: StateFlow<ReaderNotice?> = _notice.asStateFlow()
+
+    fun dismissNotice() {
+        _notice.value = null
+    }
+
+    fun showNotice(notice: ReaderNotice) {
+        _notice.value = notice
+    }
+
+    private suspend fun selectedLocator(): Locator? =
+        openBook?.selectable?.currentSelection()?.locator?.takeIf { !it.text.highlight.isNullOrBlank() }
+
+    /** Texto seleccionado, solo o con autor y título (RF-SEL-002); null si ya no hay selección. */
+    suspend fun selectedText(asQuote: Boolean): String? {
+        val text = selectedLocator()?.text?.highlight?.trim() ?: return null
+        return if (asQuote) quotation(text, book?.authors, book?.title) else text
+    }
+
+    fun clearSelection() {
+        openBook?.selectable?.clearSelection()
+    }
+
+    /** Guarda la selección como nota (docs/10, N-1: sin abrir el editor, para no interrumpir la lectura). */
+    fun createNote() {
+        viewModelScope.launch {
+            val current = book ?: return@launch
+            val locator = selectedLocator() ?: return@launch
+            val quote = locator.text.highlight.orEmpty().trim()
+            // Se conserva la selección para que se pueda acortar (RF-NOT-008).
+            if (quote.length > QUOTE_MAX_CHARS) return@launch showNotice(ReaderNotice.QuoteTooLong)
+            clearSelection()
+            val chapter = locator.title ?: openBook?.progress?.value?.chapterTitle
+            // Salir del lector justo después no debe perder la nota.
+            val id = withContext(NonCancellable) { noteRepository.createFromQuote(current, quote, chapter, locator) }
+            showNotice(ReaderNotice.NoteSaved(id))
+        }
+    }
 
     /** Escuchar / pausar / reanudar. */
     fun onListen() {
@@ -192,16 +259,19 @@ class ReaderViewModel @AssistedInject constructor(
 
     private suspend fun open() {
         val book = repository.getBook(bookId) ?: return fail(ReaderError.BOOK_NOT_FOUND)
+        this.book = book
+        val start = noteId?.let { noteRepository.getNote(it)?.locatorJson } ?: book.locatorJson
         when (val result = epubOpener.open(book.fileUri.toUri())) {
             is EpubOpenResult.Success -> {
                 publication = result.publication
                 val openBook = OpenBook(
                     bookId = bookId,
                     publication = result.publication,
-                    initialLocator = book.locatorJson?.let { repository.parseLocator(bookId, it) },
+                    initialLocator = start?.let { repository.parseLocator(bookId, it) },
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
                     readingMeter = readingLog.meter(book.contentHash, SessionKind.READ),
                 )
+                this.openBook = openBook
                 session.current = openBook
                 _state.value = ReaderUiState.Ready(
                     title = book.title,
@@ -210,6 +280,7 @@ class ReaderViewModel @AssistedInject constructor(
                     progress = openBook.progress,
                     positions = positions,
                     picking = openBook.picking,
+                    selecting = openBook.selecting,
                     toc = result.publication.tableOfContents.toTocEntries(),
                     voice = VoicePanelBook(
                         language = result.publication.speechLocale,
@@ -243,7 +314,7 @@ class ReaderViewModel @AssistedInject constructor(
         // La voz usa la publicación: hay que detenerla antes de cerrarla.
         stopListening()
         dismissTtsProblem()
-        if (session.current?.bookId == bookId) session.current = null
+        if (session.current === openBook) session.current = null
         publication?.close()
     }
 

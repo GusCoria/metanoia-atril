@@ -41,21 +41,14 @@ import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 /** Ajustes generales: ubicación de los libros (RF-IMP-002) y tema. Los de lectura siguen en el panel «Aa». */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
     var showStorageDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-            )
+            TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
         },
     ) { padding ->
         LazyVerticalGrid(

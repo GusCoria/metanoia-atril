@@ -1,7 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.os.Bundle
+import android.view.ActionMode
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
@@ -38,6 +41,8 @@ import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.epub.css.RsProperties
+import org.readium.r2.navigator.epub.css.Color as CssColor
 import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
@@ -129,11 +134,53 @@ class ReaderFragment : Fragment() {
         },
         // ReaderScreen ya aplica las barras del sistema. Si Readium también las aplica, lo hace tras la
         // primera maquetación, el texto se repagina y la posición restaurada retrocede una página.
-        configuration = EpubNavigatorFragment.Configuration().apply { shouldApplyInsetsPadding = false },
+        configuration = EpubNavigatorFragment.Configuration().apply {
+            shouldApplyInsetsPadding = false
+            selectionActionModeCallback = SelectionCallback(book)
+            // Fijos para todos los temas: el azul de selección de Tinta azul (docs/08) con texto oscuro se lee sobre
+            // cualquier fondo. Readium deja el color del texto, que en los temas oscuros es claro y no se leía.
+            readiumCssRsProperties = RsProperties(
+                selectionBackgroundColor = CssColor.Hex("#CFDDEC"),
+                selectionTextColor = CssColor.Hex("#1F2733"),
+            )
+        },
     )
+
+    /**
+     * Sustituye el menú de selección de Android por la hoja propia (RF-SEL-001): el modo de acción queda vacío, así que
+     * Android no muestra su barra, pero mantiene la selección y sus tiradores.
+     */
+    private class SelectionCallback(private val book: OpenBook) : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            book.selecting.value = true
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+
+        override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            book.selecting.value = false
+        }
+    }
+
+    /** Libro conectado a esta vista. No se usa [ReaderSession]: puede tener ya el libro de otro lector que se abre. */
+    private var boundBook: OpenBook? = null
+
+    override fun onDestroyView() {
+        boundBook?.let {
+            it.selectable = null
+            it.selecting.value = false
+        }
+        boundBook = null
+        super.onDestroyView()
+    }
 
     /** Conecta el navegador con la app: toques, posición, ajustes y teclas de volumen. */
     private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
+        boundBook = book
+        book.selectable = navigator
         // Va primero: al elegir una frase, un toque en los bordes tampoco debe pasar página.
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean {

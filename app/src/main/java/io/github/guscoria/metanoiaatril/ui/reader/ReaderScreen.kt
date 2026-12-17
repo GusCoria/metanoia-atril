@@ -78,7 +78,7 @@ import kotlin.math.roundToInt
 import org.readium.r2.shared.publication.Link
 
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
+fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     when (val current = state) {
@@ -109,6 +109,8 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit) {
                 onPosition = viewModel::goToPosition,
                 onBack = onBack,
             )
+            val selecting by current.selecting.collectAsStateWithLifecycle()
+            SelectionLayer(viewModel, selecting, onOpenNote)
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
@@ -378,7 +380,7 @@ private fun ReaderFooter(
     }
 }
 
-private val FOOTER_HEIGHT = 32.dp
+internal val FOOTER_HEIGHT = 32.dp
 private val FOOTER_PADDING = 16.dp
 
 /** Espacio sobre el pie que también responde al mover la barra, que es muy fina. */

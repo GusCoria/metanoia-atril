@@ -16,6 +16,11 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- "Otra app" en la selección de texto (docs/03, §4): para listar las apps que consultan un texto. -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
     </queries>
 
     <!-- Sin copias del sistema: allowBackup=false las desactiva en API 29-30 (por eso no hace falta

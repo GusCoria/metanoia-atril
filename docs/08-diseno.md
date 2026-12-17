@@ -60,7 +60,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
 | Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
-| Barra inferior | Llega con las notas. Hasta entonces, un botón de Ajustes en la biblioteca |
+| Barra inferior | Biblioteca, Notas y Ajustes (docs/10); lateral en pantallas anchas. Marcadores llegará en la Fase 6 |
 
 **Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.
 - Quien ya hubiera cambiado algún ajuste conserva su tema: la app los guarda todos juntos.

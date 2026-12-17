@@ -167,6 +167,32 @@
     <string name="theme_green">Verde descanso</string>
     <string name="theme_amber">Nocturno ámbar</string>
 
+    <!-- Selección de texto (RF-SEL-001) -->
+    <string name="selection_copy">Copiar</string>
+    <string name="selection_copy_quote">Copiar como cita</string>
+    <string name="selection_other_app">Otra app</string>
+    <string name="selection_create_note">Crear nota</string>
+    <string name="selection_copied">Copiado</string>
+    <string name="selection_other_app_title">Consultar en otra app</string>
+    <string name="selection_no_other_app">No hay ninguna app instalada que pueda consultar este texto.</string>
+    <string name="selection_too_long">El fragmento es demasiado largo para una nota: el máximo son 5000 caracteres.</string>
+
+    <!-- Notas -->
+    <string name="notes_title">Mis notas</string>
+    <string name="notes_tab">Notas</string>
+    <string name="notes_saved">Guardada en Mis notas</string>
+    <string name="notes_view">Ver</string>
+    <string name="notes_empty_title">Aún no tienes notas</string>
+    <string name="notes_empty_body">Selecciona texto mientras lees y elige «Crear nota».</string>
+    <string name="notes_page">Página %1$d</string>
+    <string name="notes_today">Hoy</string>
+    <string name="notes_yesterday">Ayer</string>
+    <string name="notes_go_to_page">Ir a la página</string>
+    <string name="notes_book_unavailable">Libro no disponible</string>
+    <string name="notes_share">Compartir</string>
+    <string name="notes_delete">Eliminar</string>
+    <string name="notes_deleted">Nota eliminada</string>
+
     <!-- Comunes -->
     <string name="action_back">Volver</string>
     <string name="action_close">Cerrar</string>
