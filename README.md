@@ -3,11 +3,13 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fases 1 (núcleo de lectura) y 2 (lectura en voz alta) completas en código.** Faltan las pruebas en un
-> teléfono real con el primer APK (0.1.0): `docs/07-propuesta-fase-2.md`, sección 9. Funcionan la importación (selector,
-> Compartir y Abrir con; almacenamiento privado o carpeta externa), la biblioteca mínima, el lector con la posición
-> guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…).
-> Plan, decisiones y limitaciones: `docs/06-plan-fase-1.md`.
+> **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta) y 3 (notas) completas en código.** APK actual: 0.2.0.
+> Faltan pruebas en un teléfono real: `docs/07-propuesta-fase-2.md`, sección 9, y `docs/10-plan-notas.md`, "Prueba en
+> el teléfono". Funcionan la importación (selector, Compartir y Abrir con; almacenamiento privado o carpeta externa), la
+> biblioteca, el lector con la posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura,
+> orientación…), la lectura en voz alta y las notas: citas, editor con formato, etiquetas, búsqueda, papelera,
+> resaltados en cinco colores y exportación a Markdown.
+> Planes, decisiones y limitaciones: `docs/06-plan-fase-1.md`, `docs/07-propuesta-fase-2.md` y `docs/10-plan-notas.md`.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.

@@ -1,6 +1,6 @@
 # Plan de la Fase 3: notas (2026-12-17)
 
-**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Decisiones N-6 a N-10 aprobadas. Etapas 1, 2 y 3 implementadas; etapa 4 en curso (N-11 a N-16 aprobadas). Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Decisiones N-6 a N-10 aprobadas. Etapas 1 a 4 implementadas y verificadas en el emulador (N-11 a N-20 aprobadas): **Fase 3 terminada** (2026-12-17). Pendiente: la prueba en un teléfono real con el APK 0.2.0 (abajo). Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
 
 ## Etapas
 | Etapa | Contenido |
@@ -217,6 +217,15 @@ En el emulador, con El idiota:
 - **Voz en marcha:** "Elegir frase" sobre un resaltado elige la frase y no abre el panel; la frase leída y el resaltado se ven a la vez. Con la voz sonando, tocar un resaltado abre su panel.
 - **Temas:** en Nogal (claro) y Lacre noche (oscuro) se distinguen los cinco colores. En el claro, el azul era el más tenue: se corrigió con N-20.
 - **No probado:** modo continuo en horizontal y un teléfono real.
+
+### Prueba en el teléfono (APK 0.2.0)
+Lo que el emulador no garantiza. Al instalar la 0.2.0 sobre la 0.1.0, la base de datos pasa de la versión 2 a la 10.
+- [ ] Actualizar sobre la 0.1.0: se conservan los libros, la posición de lectura y los ajustes.
+- [ ] Seleccionar texto con el dedo, ampliar la selección con los tiradores y resaltar. El panel no tapa lo seleccionado.
+- [ ] Tocar un resaltado: se abre su panel y no pasa de página.
+- [ ] Los cinco colores se distinguen en el tema que se usa a diario, de día y de noche.
+- [ ] Crear una nota, escribir con formato y volver a la página desde la nota.
+- [ ] Exportar una nota y abrir el .md en otra app (por ejemplo, un editor de Markdown o el gestor de archivos).
 
 ### Prototipo del toque: resultado (2026-12-17)
 Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `addDecorationListener`), en el emulador con El idiota:
