@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.book.CollectionRepository
+import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.LibraryFacets
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
@@ -42,6 +44,7 @@ class LibraryViewModel @Inject constructor(
     private val repository: BookRepository,
     private val importer: BookImporter,
     private val librarySettings: LibrarySettings,
+    private val collectionRepository: CollectionRepository,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -62,9 +65,15 @@ class LibraryViewModel @Inject constructor(
 
     private val collator = spanishCollator()
 
+    /** Colecciones con sus libros (RF-BIB-006); null mientras se cargan. */
+    val collections: StateFlow<List<CollectionWithBooks>?> = collectionRepository.observeCollections()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     /** Libros filtrados y ordenados; null mientras se carga la biblioteca o el orden. */
-    val shelf: StateFlow<List<BookEntity>?> = combine(books, sort, _filters) { all, order, chosen ->
-        if (all == null || order == null) null else all.arranged(order, chosen, collator)
+    val shelf: StateFlow<List<BookEntity>?> = combine(books, sort, _filters, collections) { all, order, chosen, groups ->
+        if (all == null || order == null || groups == null) return@combine null
+        val pool = groups.find { it.id == chosen.collection }?.books ?: all
+        pool.arranged(order, chosen, collator)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Autores, idiomas y editoriales de la biblioteca para la hoja de filtros. */
@@ -81,6 +90,28 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun toggleFavorites() = _filters.update { it.copy(favorites = !it.favorites) }
+
+    /** Abre una colección entera: quita los demás filtros, que después se pueden combinar (C-3). */
+    fun openCollection(id: String) {
+        _filters.value = LibraryFilters(collection = id)
+    }
+
+    fun closeCollection() = _filters.update { it.copy(collection = null) }
+
+    fun setInCollection(book: BookEntity, collectionId: String, inside: Boolean) {
+        viewModelScope.launch {
+            if (inside) {
+                collectionRepository.addBook(collectionId, book.contentHash)
+            } else {
+                collectionRepository.removeBook(collectionId, book.contentHash)
+            }
+        }
+    }
+
+    /** Crea la colección, o usa la que ya tenga ese nombre, y mete el libro en ella. */
+    fun addToNewCollection(book: BookEntity, name: String) {
+        viewModelScope.launch { collectionRepository.obtain(name)?.let { collectionRepository.addBook(it, book.contentHash) } }
+    }
 
     fun setQuery(query: String) {
         _filters.update { it.copy(query = query) }

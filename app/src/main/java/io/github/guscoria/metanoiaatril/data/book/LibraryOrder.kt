@@ -23,13 +23,15 @@ data class LibraryFilters(
     val state: StateFilter? = null,
     /** Solo los favoritos (docs/11, F-3). */
     val favorites: Boolean = false,
+    /** Id de la colección abierta (docs/11, C-3); la aplica LibraryViewModel, que conoce sus libros, y no [arranged]. */
+    val collection: String? = null,
     val query: String = "",
     val authors: Set<String> = emptySet(),
     val languages: Set<String> = emptySet(),
     val publishers: Set<String> = emptySet(),
 ) {
     /** Algo distinto de la búsqueda reduce la lista. */
-    val any get() = state != null || favorites || authors.isNotEmpty() || languages.isNotEmpty() || publishers.isNotEmpty()
+    val any get() = state != null || favorites || collection != null || authors.isNotEmpty() || languages.isNotEmpty() || publishers.isNotEmpty()
 }
 
 /** Un valor de una sección de filtros, con cuántos libros lo tienen. */

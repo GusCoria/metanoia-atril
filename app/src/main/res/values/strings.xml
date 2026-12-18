@@ -20,6 +20,24 @@
     <string name="library_favorite_add">Añadir a favoritos</string>
     <string name="library_favorite_remove">Quitar de favoritos</string>
     <string name="library_filter_favorites">Favoritos</string>
+    <string name="collections_title">Colecciones</string>
+    <string name="collections_choose">Colecciones…</string>
+    <string name="collections_new">Nueva colección</string>
+    <string name="collections_add">Añadir colección</string>
+    <string name="collections_name">Nombre</string>
+    <string name="collections_repeated">Ya existe una colección con ese nombre.</string>
+    <string name="collections_rename">Cambiar nombre</string>
+    <string name="collections_delete">Eliminar</string>
+    <string name="collections_deleted">Colección eliminada</string>
+    <string name="collections_options">Opciones de %1$s</string>
+    <string name="collections_empty_title">Aún no hay colecciones</string>
+    <string name="collections_empty_body">Agrupa tus libros como quieras.</string>
+    <string name="collections_no_books">Esta colección no tiene libros. Para añadir uno, mantenlo pulsado en la biblioteca y toca «Colecciones…».</string>
+    <plurals name="collections_books">
+        <item quantity="one">%1$d libro</item>
+        <item quantity="many">%1$d libros</item>
+        <item quantity="other">%1$d libros</item>
+    </plurals>
     <string name="library_show_grid">Ver en cuadrícula</string>
     <string name="library_show_list">Ver en lista</string>
     <string name="search_clear">Borrar la búsqueda</string>

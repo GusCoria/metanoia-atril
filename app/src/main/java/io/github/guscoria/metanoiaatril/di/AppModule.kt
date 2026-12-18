@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
+import io.github.guscoria.metanoiaatril.data.db.CollectionDao
 import io.github.guscoria.metanoiaatril.data.db.NoteDao
 import io.github.guscoria.metanoiaatril.data.db.TagDao
 import io.github.guscoria.metanoiaatril.data.db.HighlightDao
@@ -51,6 +52,9 @@ object AppModule {
 
     @Provides
     fun provideHighlightDao(database: AtrilDatabase): HighlightDao = database.highlightDao()
+
+    @Provides
+    fun provideCollectionDao(database: AtrilDatabase): CollectionDao = database.collectionDao()
 
     @Provides
     @Singleton

@@ -28,9 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -49,6 +51,8 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.library.CollectionsScreen
+import io.github.guscoria.metanoiaatril.ui.library.CollectionsViewModel
 import io.github.guscoria.metanoiaatril.ui.library.LibraryScreen
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
 import io.github.guscoria.metanoiaatril.ui.notes.NoteScreen
@@ -72,6 +76,8 @@ sealed interface Route {
 
     data object Trash : Route
 
+    data object Collections : Route
+
     /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
     data class Reader(val bookId: Long, val noteId: String? = null) : Route
 
@@ -91,6 +97,7 @@ internal fun Route.key(): String = when (this) {
     Route.Notes -> "notes"
     Route.Settings -> "settings"
     Route.Trash -> "trash"
+    Route.Collections -> "collections"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
     is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
@@ -101,6 +108,7 @@ internal fun routeOf(key: String): Route {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
         "trash" -> Route.Trash
+        "collections" -> Route.Collections
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
         "note" -> Route.Note(parts[1], parts.getOrNull(2) == "new")
         else -> Route.Library
@@ -178,6 +186,8 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
 
 @Composable
 private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
+    // Colección tocada en su pantalla, hasta que la biblioteca la abre al volver.
+    var pendingCollection by rememberSaveable { mutableStateOf<String?>(null) }
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -192,7 +202,20 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                     viewModel = hiltViewModel<LibraryViewModel>(),
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
+                    pendingCollection = pendingCollection,
+                    onPendingCollectionConsumed = { pendingCollection = null },
                     onOpenBook = { bookId -> backStack.add(Route.Reader(bookId)) },
+                    onOpenCollections = dropUnlessResumed { backStack.add(Route.Collections) },
+                )
+            }
+            entry<Route.Collections> {
+                CollectionsScreen(
+                    hiltViewModel<CollectionsViewModel>(),
+                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onOpen = { id ->
+                        pendingCollection = id
+                        backStack.remove(Route.Collections)
+                    },
                 )
             }
             entry<Route.Notes> {

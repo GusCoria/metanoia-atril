@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Biblioteca en cuadrícula o lista (RF-BIB-001), con orden elegible (RF-BIB-003), búsqueda (RF-BIB-004)
- * y filtros combinables (RF-BIB-005). Favoritos y colecciones llegan más adelante en la Fase 4 (docs/11).
+ * y filtros combinables (RF-BIB-005). Una colección abierta (RF-BIB-006) es un filtro más (docs/11, C-3).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,13 +94,20 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
+    pendingCollection: String?,
+    onPendingCollectionConsumed: () -> Unit,
     onOpenBook: (Long) -> Unit,
+    onOpenCollections: () -> Unit,
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val facets by viewModel.facets.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
+    val openCollection = collections?.find { it.id == filters.collection }
+    // Atrás sale de la colección antes que de la app.
+    BackHandler(enabled = openCollection != null) { viewModel.closeCollection() }
     var searching by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
         searching = false
@@ -119,6 +126,17 @@ fun LibraryScreen(
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
     var confirming by remember { mutableStateOf<BookEntity?>(null) }
+
+    /** Libro cuyas colecciones se están eligiendo. */
+    var choosingCollections by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // Colección tocada en la pantalla Colecciones.
+    LaunchedEffect(pendingCollection) {
+        if (pendingCollection != null) {
+            viewModel.openCollection(pendingCollection)
+            onPendingCollectionConsumed()
+        }
+    }
 
     // Archivos recibidos por Compartir o Abrir con.
     LaunchedEffect(pendingImport) {
@@ -146,6 +164,9 @@ fun LibraryScreen(
                             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search))
                         }
                         sort?.let { SortMenu(it, viewModel::setSort) }
+                        IconButton(onClick = onOpenCollections) {
+                            Icon(painterResource(R.drawable.ic_collections), contentDescription = stringResource(R.string.collections_title))
+                        }
                     }
                     grid?.let { isGrid ->
                         IconButton(onClick = { viewModel.setGrid(!isGrid) }) {
@@ -174,11 +195,19 @@ fun LibraryScreen(
                 emptyList<BookEntity>() -> EmptyLibrary(onImport)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
-                    FilterRow(filters, onOpenSheet = { filterSheet = true }, viewModel::toggleFavorites, viewModel::toggleFilter, onToggleFacet)
+                    FilterRow(
+                        filters = filters,
+                        collectionName = openCollection?.name,
+                        onCloseCollection = { viewModel.closeCollection() },
+                        onOpenSheet = { filterSheet = true },
+                        onToggleFavorites = viewModel::toggleFavorites,
+                        onToggleState = viewModel::toggleFilter,
+                        onToggle = onToggleFacet,
+                    )
                     val visible = shelf
                     when {
                         visible == null -> Unit
-                        visible.isEmpty() -> NoMatches(viewModel::clearFilters)
+                        visible.isEmpty() -> NoMatches(emptyCollection = openCollection?.books?.isEmpty() == true, viewModel::clearFilters)
                         else -> grid?.let {
                             BookCollection(
                                 visible,
@@ -186,6 +215,7 @@ fun LibraryScreen(
                                 onOpenBook,
                                 onChangeState = { book -> confirming = book },
                                 onToggleFavorite = { book -> viewModel.setFavorite(book.id, !book.favorite) },
+                                onChooseCollections = { book -> choosingCollections = book.id },
                             )
                         }
                     }
@@ -199,6 +229,15 @@ fun LibraryScreen(
     }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onDismiss = viewModel::dismissImportResults)
+    }
+    books?.find { it.id == choosingCollections }?.let { book ->
+        CollectionPickerDialog(
+            book,
+            collections.orEmpty(),
+            onSet = { id, inside -> viewModel.setInCollection(book, id, inside) },
+            onCreate = { viewModel.addToNewCollection(book, it) },
+            onDismiss = { choosingCollections = null },
+        )
     }
     confirming?.let { book ->
         ReadingStateDialog(
@@ -256,12 +295,12 @@ private val SortField.label
 /** Al elegir un criterio nuevo: A→Z para textos y lo más reciente primero para fechas. */
 private val SortField.ascendingFirst get() = this == SortField.TITLE || this == SortField.AUTHOR
 
-/** Ningún libro pasa la búsqueda y los filtros (B-7). */
+/** Ningún libro pasa la búsqueda y los filtros (B-7), o la colección abierta aún no tiene libros. */
 @Composable
-private fun NoMatches(onClear: () -> Unit) {
+private fun NoMatches(emptyCollection: Boolean, onClear: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            stringResource(R.string.library_filter_empty),
+            stringResource(if (emptyCollection) R.string.collections_no_books else R.string.library_filter_empty),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -316,6 +355,7 @@ private fun BookCollection(
     onOpenBook: (Long) -> Unit,
     onChangeState: (BookEntity) -> Unit,
     onToggleFavorite: (BookEntity) -> Unit,
+    onChooseCollections: (BookEntity) -> Unit,
 ) {
     val side = if (grid) 16.dp else 0.dp
     LazyVerticalGrid(
@@ -328,7 +368,13 @@ private fun BookCollection(
         verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 0.dp),
     ) {
         items(books, key = { it.id }) { book ->
-            BookWithMenu(book, onClick = { onOpenBook(book.id) }, onChangeState = { onChangeState(book) }, onToggleFavorite = { onToggleFavorite(book) }) {
+            BookWithMenu(
+                book,
+                onClick = { onOpenBook(book.id) },
+                onChangeState = { onChangeState(book) },
+                onToggleFavorite = { onToggleFavorite(book) },
+                onChooseCollections = { onChooseCollections(book) },
+            ) {
                 if (grid) {
                     BookCell(book)
                 } else {
@@ -347,6 +393,7 @@ private fun BookWithMenu(
     onClick: () -> Unit,
     onChangeState: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onChooseCollections: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -371,6 +418,13 @@ private fun BookWithMenu(
                 onClick = {
                     open = false
                     onToggleFavorite()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.collections_choose)) },
+                onClick = {
+                    open = false
+                    onChooseCollections()
                 },
             )
         }

@@ -8,7 +8,7 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | 1 | **Ordenar la biblioteca** (y filtro por estado) | RF-BIB-003, parte de RF-BIB-005 | Hecha (2026-12-18) |
 | 2 | Búsqueda y filtros combinables | RF-BIB-004, RF-BIB-005 | Hecha (2026-12-18) |
 | 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Hecha (2026-12-18) |
-| 4 | Colecciones | RF-BIB-006 | Propuesta |
+| 4 | Colecciones | RF-BIB-006 | Hecha (2026-12-18) |
 | 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Propuesta |
 | 6 | Duplicados: «Sustituir» y recuperar anotaciones | RF-IMP-005 | Propuesta. Es la etapa más arriesgada |
 
@@ -112,3 +112,32 @@ Aprobadas F-1..F-5 e implementadas como están descritas.
 
 **Verificación:** prueba unitaria nueva en `LibraryOrderTest` (favoritos solos y combinados con «En progreso»); las demás pasan y lint no da errores. En el emulador, con tus libros: la migración desde tu base de datos v10 no cambió nada; marcar y quitar desde el menú; el corazón en la cuadrícula y en la lista; «Favoritos» + «En progreso»; la marca sigue después de cerrar la app.
 **Sin probar:** TalkBack (el corazón se anuncia como «Favorito») y un teléfono real.
+
+## Etapa 4: colecciones (2026-12-18)
+
+**Confirmado (RF-BIB-006):** crear colecciones, cambiar sus nombres y eliminarlas; un libro puede estar en varias; eliminar una colección no elimina sus libros. Al eliminar un libro, sus asociaciones se conservan internamente.
+**Pendiente en la especificación:** cómo se recuperan las asociaciones al reimportar un libro. Se decide en la etapa 5.
+
+### Decisiones aprobadas
+| # | Tema | Decisión |
+|---|---|---|
+| C-1 | **Asignar** | Mantener pulsado el libro → «Colecciones…»: lista con casillas y campo «Nueva colección». Cada cambio se guarda al momento. |
+| C-2 | **Administrar** | Pantalla «Colecciones», abierta desde la barra de la biblioteca, con el número de libros de cada una. El menú ⋮ permite cambiar el nombre o eliminar. |
+| C-3 | **Ver una colección** | Al tocarla se abre la biblioteca filtrada por ella, y se combina con los demás filtros. |
+| C-4 | **Nombres** | No se repiten, sin distinguir mayúsculas. En orden alfabético. |
+| C-5 | **Eliminar** | Sin confirmación y con «Deshacer». |
+| C-6 | **Datos** | Tablas nuevas `collections` y `collection_books` (base de datos v12, migración automática); las existentes no cambian. Cada colección tiene un UUID y su fecha de modificación (`03 §3`). |
+
+### Resultado (2026-12-18)
+Implementadas como están descritas, con estos detalles (**revisables**):
+- **Asociación por huella:** `collection_books` guarda la huella del EPUB y no el id del libro, sin clave foránea. Así la asociación no se borra con el libro, como pide RF-BIB-006.
+- **Abrir una colección quita los filtros y la búsqueda anteriores**, para que se vea entera; después se pueden combinar. Se ve como chip con ✕, y Atrás sale de la colección antes que de la app.
+- **Nombres de hasta 40 caracteres** (las etiquetas, 20).
+- **Colección vacía:** explica cómo añadir un libro, en lugar de «Ningún libro coincide».
+- La portada de cada colección en la lista es la de su último libro leído.
+- No hay sección «Colección» en la hoja de filtros: se abre de una en una.
+
+**Código:** `CollectionEntity`, `CollectionDao`, `CollectionRepository`, `CollectionsScreen` y `CollectionsViewModel`; cambios en `LibraryViewModel`, `LibraryScreen`, `LibraryFilterViews` y `AtrilNavigation`. La fila con casilla y el campo de nombre salieron de `Tags.kt` a `ui/NameChecklist.kt`, y los usan etiquetas y colecciones.
+
+**Verificación:** 4 pruebas nuevas con base de datos en memoria (`CollectionDaoTest`); las 24 instrumentadas y todas las unitarias pasan; lint sin errores. En el emulador, con tus libros: la migración v11 → v12 no cambió ninguna tabla existente; crear, nombre repetido, cambiar nombre, eliminar con y sin «Deshacer», poner y quitar un libro, abrir una colección vacía y otra con libros, combinarla con «Sin empezar», Atrás, cerrar la app y horizontal. Las etiquetas de las notas siguen funcionando.
+**Sin probar:** TalkBack, un teléfono real y una biblioteca grande.

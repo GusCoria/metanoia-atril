@@ -47,6 +47,8 @@ enum class FacetKind { AUTHOR, LANGUAGE, PUBLISHER }
 @Composable
 internal fun FilterRow(
     filters: LibraryFilters,
+    collectionName: String?,
+    onCloseCollection: () -> Unit,
     onOpenSheet: () -> Unit,
     onToggleFavorites: () -> Unit,
     onToggleState: (StateFilter) -> Unit,
@@ -64,6 +66,7 @@ internal fun FilterRow(
             leadingIcon = { Icon(painterResource(R.drawable.ic_filter), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
         // Los elegidos, junto a "Filtros": así se ven sin desplazar la fila.
+        collectionName?.let { ActiveChip(it, onCloseCollection) }
         filters.authors.forEach { ActiveChip(it) { onToggle(FacetKind.AUTHOR, it) } }
         filters.languages.forEach { ActiveChip(languageName(it)) { onToggle(FacetKind.LANGUAGE, it) } }
         filters.publishers.forEach { ActiveChip(it) { onToggle(FacetKind.PUBLISHER, it) } }
