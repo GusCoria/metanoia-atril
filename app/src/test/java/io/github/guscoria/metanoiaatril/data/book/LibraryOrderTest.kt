@@ -14,12 +14,14 @@ class LibraryOrderTest {
         lastRead: Long? = null,
         started: Boolean = lastRead != null,
         finished: Long? = null,
+        language: String? = null,
+        publisher: String? = null,
     ) = BookEntity(
         contentHash = title,
         title = title,
         authors = authors,
-        language = null,
-        publisher = null,
+        language = language,
+        publisher = publisher,
         coverPath = null,
         storageLocation = StorageLocation.entries.first(),
         fileUri = "file:///$title",
@@ -29,8 +31,10 @@ class LibraryOrderTest {
         finishedAt = finished,
     )
 
-    private fun List<BookEntity>.titles(sort: LibrarySort, filter: StateFilter? = null) =
-        arranged(sort, filter, collator).map { it.title }
+    private val byTitle = LibrarySort(SortField.TITLE, ascending = true)
+
+    private fun List<BookEntity>.titles(sort: LibrarySort, filters: LibraryFilters = LibraryFilters()) =
+        arranged(sort, filters, collator).map { it.title }
 
     @Test
     fun titleUsesSpanishRules() {
@@ -99,9 +103,54 @@ class LibraryOrderTest {
             book("reiniciado", lastRead = 7, started = false),
         )
         val sort = LibrarySort(SortField.TITLE, ascending = true)
-        assertEquals(listOf("reiniciado", "sin empezar"), books.titles(sort, StateFilter.NOT_STARTED))
-        assertEquals(listOf("en progreso"), books.titles(sort, StateFilter.IN_PROGRESS))
-        assertEquals(listOf("terminado"), books.titles(sort, StateFilter.FINISHED))
+        assertEquals(listOf("reiniciado", "sin empezar"), books.titles(sort, LibraryFilters(state = StateFilter.NOT_STARTED)))
+        assertEquals(listOf("en progreso"), books.titles(sort, LibraryFilters(state = StateFilter.IN_PROGRESS)))
+        assertEquals(listOf("terminado"), books.titles(sort, LibraryFilters(state = StateFilter.FINISHED)))
         assertEquals(4, books.titles(sort).size)
+    }
+
+    private val shelf = listOf(
+        book("El extranjero", authors = "Albert Camus", language = "es", publisher = "Alianza"),
+        book("La peste", authors = "Albert Camus", language = "es-MX", publisher = "Edhasa, Alianza"),
+        book("Les misérables", authors = "Victor Hugo", language = "fr"),
+        book("Obras juntas", authors = "Victor Hugo, Albert Camus", language = "en", publisher = "Penguin"),
+        book("Anónimo"),
+    )
+
+    @Test
+    fun searchIgnoresCaseAndAccentsAndNeedsEveryWord() {
+        assertEquals(listOf("Les misérables"), shelf.titles(byTitle, LibraryFilters(query = "MISERABLES")))
+        assertEquals(listOf("El extranjero", "La peste", "Obras juntas"), shelf.titles(byTitle, LibraryFilters(query = "camus")))
+        assertEquals(listOf("La peste"), shelf.titles(byTitle, LibraryFilters(query = "camus edhasa")))
+        assertEquals(emptyList<String>(), shelf.titles(byTitle, LibraryFilters(query = "camus tolstói")))
+        assertEquals(5, shelf.titles(byTitle, LibraryFilters(query = "   ")).size)
+    }
+
+    @Test
+    fun valuesInsideASectionAddUpAndSectionsNarrowDown() {
+        val hugoOrCamus = LibraryFilters(authors = setOf("Victor Hugo", "Albert Camus"))
+        assertEquals(listOf("El extranjero", "La peste", "Les misérables", "Obras juntas"), shelf.titles(byTitle, hugoOrCamus))
+        assertEquals(listOf("El extranjero", "La peste"), shelf.titles(byTitle, hugoOrCamus.copy(languages = setOf("es"))))
+        assertEquals(listOf("La peste"), shelf.titles(byTitle, hugoOrCamus.copy(languages = setOf("es"), query = "peste")))
+        assertEquals(listOf("El extranjero", "La peste"), shelf.titles(byTitle, LibraryFilters(publishers = setOf("Alianza"))))
+    }
+
+    @Test
+    fun facetsSplitNamesGroupRegionsAndSkipMissingValues() {
+        val facets = shelf.facets(collator)
+        assertEquals(listOf(FilterOption("Albert Camus", 3), FilterOption("Victor Hugo", 2)), facets.authors)
+        assertEquals(listOf(FilterOption("en", 1), FilterOption("es", 2), FilterOption("fr", 1)), facets.languages)
+        assertEquals(listOf(FilterOption("Alianza", 2), FilterOption("Edhasa", 1), FilterOption("Penguin", 1)), facets.publishers)
+    }
+
+    @Test
+    fun spellingsOfTheSameValueCountAsOne() {
+        val books = listOf(
+            book("a", publisher = "ePubLibre"),
+            book("b", publisher = "ePubLibre"),
+            book("c", publisher = "Epublibre"),
+        )
+        assertEquals(listOf(FilterOption("ePubLibre", 3)), books.facets(collator).publishers)
+        assertEquals(listOf("a", "b", "c"), books.titles(byTitle, LibraryFilters(publishers = setOf("ePubLibre"))))
     }
 }

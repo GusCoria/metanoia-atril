@@ -18,6 +18,7 @@
     <string name="library_restart_confirm">Empezar de nuevo</string>
     <string name="library_show_grid">Ver en cuadrícula</string>
     <string name="library_show_list">Ver en lista</string>
+    <string name="search_clear">Borrar la búsqueda</string>
     <string name="library_sort">Ordenar</string>
     <string name="library_sort_added">Fecha de incorporación</string>
     <string name="library_sort_title">Título</string>
@@ -28,7 +29,17 @@
     <string name="library_filter_not_started">Sin empezar</string>
     <string name="library_filter_in_progress">En progreso</string>
     <string name="library_filter_finished">Terminados</string>
-    <string name="library_filter_empty">No hay libros en este estado.</string>
+    <string name="library_filter_empty">Ningún libro coincide.</string>
+    <string name="library_filter_clear_all">Quitar filtros</string>
+    <string name="library_filters">Filtros</string>
+    <string name="library_filters_count">Filtros (%1$d)</string>
+    <string name="library_filter_remove">Quitar el filtro %1$s</string>
+    <string name="library_filter_authors">Autor</string>
+    <string name="library_filter_languages">Idioma</string>
+    <string name="library_filter_publishers">Editorial</string>
+    <string name="library_filter_option">%1$s (%2$d)</string>
+    <string name="library_search">Buscar</string>
+    <string name="library_search_hint">Buscar en la biblioteca</string>
     <string name="library_progress">%1$d %%</string>
     <string name="library_cover_description">Portada de %1$s</string>
 
@@ -274,7 +285,6 @@
     <string name="notes_no_match">Ninguna nota coincide.</string>
     <string name="notes_search">Buscar</string>
     <string name="notes_search_hint">Buscar en mis notas</string>
-    <string name="notes_search_clear">Borrar la búsqueda</string>
     <string name="notes_view_options">Opciones de vista</string>
     <string name="notes_view_recent">Recientes</string>
     <string name="notes_view_by_book">Por libro</string>

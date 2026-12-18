@@ -1,18 +1,9 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.foldText
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import java.text.Collator
-import java.text.Normalizer
-
-/** Texto comparable: sin mayúsculas ni acentos (docs/10, N-6). */
-internal fun foldText(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase()
-
-private val DIACRITICS = Regex("\\p{Mn}+")
-
-/** Palabras de la búsqueda; vacía si no se busca nada. */
-internal fun searchWords(query: String): List<String> = foldText(query).split(' ', '\t', '\n').filter(String::isNotEmpty)
 
 /**
  * La nota contiene todas las palabras, cada una en cualquiera de sus campos: título, texto, cita, libro, autor,

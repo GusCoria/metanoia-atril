@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import io.github.guscoria.metanoiaatril.data.searchWords
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity

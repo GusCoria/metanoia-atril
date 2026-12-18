@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import io.github.guscoria.metanoiaatril.data.searchWords
 import kotlinx.coroutines.flow.first
 import io.github.guscoria.metanoiaatril.data.note.ExportedNote
 import androidx.lifecycle.ViewModel

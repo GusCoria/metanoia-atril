@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.ui.library
 
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -34,7 +34,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,9 +74,9 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.LibrarySort
 import io.github.guscoria.metanoiaatril.data.book.SortField
-import io.github.guscoria.metanoiaatril.data.book.StateFilter
 import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
@@ -83,8 +84,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Biblioteca en cuadrícula o lista (RF-BIB-001), con orden elegible (RF-BIB-003) y filtro por estado (RF-BIB-005).
- * Búsqueda, otros filtros y colecciones llegan más adelante en la Fase 4 (docs/11).
+ * Biblioteca en cuadrícula o lista (RF-BIB-001), con orden elegible (RF-BIB-003), búsqueda (RF-BIB-004)
+ * y filtros combinables (RF-BIB-005). Favoritos y colecciones llegan más adelante en la Fase 4 (docs/11).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +98,22 @@ fun LibraryScreen(
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
-    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.collectAsStateWithLifecycle()
+    val facets by viewModel.facets.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        viewModel.setQuery("")
+    }
+    BackHandler(enabled = searching, onBack = closeSearch)
+    var filterSheet by rememberSaveable { mutableStateOf(false) }
+    val onToggleFacet = { kind: FacetKind, value: String ->
+        when (kind) {
+            FacetKind.AUTHOR -> viewModel.toggleAuthor(value)
+            FacetKind.LANGUAGE -> viewModel.toggleLanguage(value)
+            FacetKind.PUBLISHER -> viewModel.togglePublisher(value)
+        }
+    }
     val shelf by viewModel.shelf.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
@@ -119,10 +135,17 @@ fun LibraryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (searching) {
+                SearchBar(filters.query, stringResource(R.string.library_search_hint), viewModel::setQuery, onClose = closeSearch)
+            } else TopAppBar(
                 title = { Text(stringResource(R.string.library_title)) },
                 actions = {
-                    if (!books.isNullOrEmpty()) sort?.let { SortMenu(it, viewModel::setSort) }
+                    if (!books.isNullOrEmpty()) {
+                        IconButton(onClick = { searching = true }) {
+                            Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search))
+                        }
+                        sort?.let { SortMenu(it, viewModel::setSort) }
+                    }
                     grid?.let { isGrid ->
                         IconButton(onClick = { viewModel.setGrid(!isGrid) }) {
                             Icon(
@@ -150,17 +173,11 @@ fun LibraryScreen(
                 emptyList<BookEntity>() -> EmptyLibrary(onImport)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
-                    StateFilters(filter, viewModel::toggleFilter)
+                    FilterRow(filters, onOpenSheet = { filterSheet = true }, viewModel::toggleFilter, onToggleFacet)
                     val visible = shelf
                     when {
                         visible == null -> Unit
-                        visible.isEmpty() -> Text(
-                            stringResource(R.string.library_filter_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        )
+                        visible.isEmpty() -> NoMatches(viewModel::clearFilters)
                         else -> grid?.let { BookCollection(visible, it, onOpenBook, onChangeState = { book -> confirming = book }) }
                     }
                 }
@@ -168,6 +185,9 @@ fun LibraryScreen(
         }
     }
 
+    if (filterSheet) {
+        facets?.let { FilterSheet(it, filters, onToggleFacet, onDismiss = { filterSheet = false }) }
+    }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onDismiss = viewModel::dismissImportResults)
     }
@@ -227,29 +247,20 @@ private val SortField.label
 /** Al elegir un criterio nuevo: A→Z para textos y lo más reciente primero para fechas. */
 private val SortField.ascendingFirst get() = this == SortField.TITLE || this == SortField.AUTHOR
 
-/** Un estado a la vez; tocar el activo lo quita. */
+/** Ningún libro pasa la búsqueda y los filtros (B-7). */
 @Composable
-private fun StateFilters(filter: StateFilter?, onToggle: (StateFilter) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        StateFilter.entries.forEach { state ->
-            FilterChip(
-                selected = filter == state,
-                onClick = { onToggle(state) },
-                label = { Text(stringResource(state.label)) },
-            )
-        }
+private fun NoMatches(onClear: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            stringResource(R.string.library_filter_empty),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onClear) { Text(stringResource(R.string.library_filter_clear_all)) }
     }
 }
-
-private val StateFilter.label
-    get() = when (this) {
-        StateFilter.NOT_STARTED -> R.string.library_filter_not_started
-        StateFilter.IN_PROGRESS -> R.string.library_filter_in_progress
-        StateFilter.FINISHED -> R.string.library_filter_finished
-    }
 
 @Composable
 private fun ImportProgress(state: ImportState.InProgress) {

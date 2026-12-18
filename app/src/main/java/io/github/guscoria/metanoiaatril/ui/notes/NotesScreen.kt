@@ -31,15 +31,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.CardDefaults
@@ -94,6 +88,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
@@ -187,7 +182,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     }
                 }
             } else if (searching) {
-                SearchBar(query, viewModel::onQueryChange, onClose = closeSearch)
+                SearchBar(query, stringResource(R.string.notes_search_hint), viewModel::onQueryChange, onClose = closeSearch)
             } else TopAppBar(
                 title = { Text(stringResource(R.string.notes_title)) },
                 actions = {
@@ -236,47 +231,6 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
             NoteGrid(cards, filtered = filterName != null || query.isNotBlank(), byBook, selection, viewModel::toggleSelection, onOpenNote)
         }
     }
-}
-
-/** Campo de búsqueda en lugar de la barra superior; la flecha lo cierra y quita la búsqueda. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchBar(query: String, onChange: (String) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    TopAppBar(
-        navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_close))
-            }
-        },
-        title = {
-            val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
-            BasicTextField(
-                value = query,
-                onValueChange = onChange,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                textStyle = style,
-                singleLine = true,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                // La lista ya se filtra al escribir: la tecla solo deja ver los resultados.
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                decorationBox = { field ->
-                    if (query.isEmpty()) Text(stringResource(R.string.notes_search_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    field()
-                },
-            )
-        },
-        actions = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }) {
-                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.notes_search_clear))
-                }
-            }
-        },
-    )
 }
 
 /** "Recientes" o "Por libro" (N-9) y exportar lo que se ve (N-16). */

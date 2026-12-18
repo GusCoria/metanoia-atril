@@ -7,9 +7,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
+import io.github.guscoria.metanoiaatril.data.book.LibraryFacets
+import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.LibrarySort
 import io.github.guscoria.metanoiaatril.data.book.StateFilter
 import io.github.guscoria.metanoiaatril.data.book.arranged
+import io.github.guscoria.metanoiaatril.data.book.facets
 import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
@@ -19,6 +22,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -51,16 +56,20 @@ class LibraryViewModel @Inject constructor(
     val sort: StateFlow<LibrarySort?> = librarySettings.sort
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    // Sin guardar: un filtro olvidado al reabrir la app haría creer que faltan libros.
-    private val _filter = MutableStateFlow<StateFilter?>(null)
-    val filter: StateFlow<StateFilter?> = _filter.asStateFlow()
+    // Sin guardar: un filtro olvidado al reabrir la app haría creer que faltan libros (B-8).
+    private val _filters = MutableStateFlow(LibraryFilters())
+    val filters: StateFlow<LibraryFilters> = _filters.asStateFlow()
 
     private val collator = spanishCollator()
 
     /** Libros filtrados y ordenados; null mientras se carga la biblioteca o el orden. */
-    val shelf: StateFlow<List<BookEntity>?> = combine(books, sort, _filter) { all, order, state ->
-        if (all == null || order == null) null else all.arranged(order, state, collator)
+    val shelf: StateFlow<List<BookEntity>?> = combine(books, sort, _filters) { all, order, chosen ->
+        if (all == null || order == null) null else all.arranged(order, chosen, collator)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Autores, idiomas y editoriales de la biblioteca para la hoja de filtros. */
+    val facets: StateFlow<LibraryFacets?> = books.map { it?.facets(collator) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun setSort(sort: LibrarySort) {
         viewModelScope.launch { librarySettings.setSort(sort) }
@@ -68,7 +77,22 @@ class LibraryViewModel @Inject constructor(
 
     /** Tocar el filtro activo lo quita. */
     fun toggleFilter(state: StateFilter) {
-        _filter.value = if (_filter.value == state) null else state
+        _filters.update { it.copy(state = if (it.state == state) null else state) }
+    }
+
+    fun setQuery(query: String) {
+        _filters.update { it.copy(query = query) }
+    }
+
+    fun toggleAuthor(author: String) = _filters.update { it.copy(authors = it.authors.toggled(author)) }
+
+    fun toggleLanguage(language: String) = _filters.update { it.copy(languages = it.languages.toggled(language)) }
+
+    fun togglePublisher(publisher: String) = _filters.update { it.copy(publishers = it.publishers.toggled(publisher)) }
+
+    /** "Quitar filtros" (B-7): todo, también el estado y el texto buscado, para que vuelvan a verse los libros. */
+    fun clearFilters() {
+        _filters.value = LibraryFilters()
     }
 
     fun setGrid(grid: Boolean) {
@@ -109,6 +133,8 @@ class LibraryViewModel @Inject constructor(
     fun dismissImportResults() {
         _importState.value = ImportState.Idle
     }
+
+    private fun Set<String>.toggled(value: String) = if (value in this) this - value else this + value
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

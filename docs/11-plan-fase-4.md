@@ -6,7 +6,7 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | # | Etapa | Requisitos | Estado |
 |---|---|---|---|
 | 1 | **Ordenar la biblioteca** (y filtro por estado) | RF-BIB-003, parte de RF-BIB-005 | Hecha (2026-12-18) |
-| 2 | Búsqueda y filtros combinables | RF-BIB-004, RF-BIB-005 | Propuesta |
+| 2 | Búsqueda y filtros combinables | RF-BIB-004, RF-BIB-005 | Hecha (2026-12-18) |
 | 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Propuesta |
 | 4 | Colecciones | RF-BIB-006 | Propuesta |
 | 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Propuesta |
@@ -47,3 +47,41 @@ Aprobadas O-1..O-6, con la opción A en O-3 (terminados al final solo con «Últ
 
 **Verificación:** 6 pruebas unitarias nuevas (`LibraryOrderTest`: los cuatro criterios en los dos sentidos, acentos y «ñ», sin autor, sin abrir, terminados y filtros); todas las demás siguen pasando; lint sin errores. En el emulador, con tus libros: menú y flecha, orden por título recordado tras cerrar la app, filtro «En progreso», «Última lectura» con el terminado al final, en cuadrícula y en lista.
 **Sin probar:** TalkBack (el menú anuncia el sentido del criterio elegido) y un teléfono real.
+
+## Etapa 2: búsqueda y filtros (2026-12-18)
+
+**Confirmado:** la búsqueda usa los metadatos del libro, no el texto completo del EPUB (RF-BIB-004). Los filtros por estado, autor, idioma y editorial se pueden combinar (RF-BIB-005). El filtro por estado ya existe (etapa 1).
+
+**Hoy se guardan:** título; autores y editoriales separados por «, »; el idioma como código del EPUB («es», «en»).
+
+### Decisiones por aprobar
+| # | Tema | Propuesta |
+|---|---|---|
+| B-1 | **Dónde se busca** | Una lupa en la barra. Al tocarla, la barra se convierte en un campo de texto y la lista se filtra mientras escribes. La X borra el texto; Atrás cierra la búsqueda. Es el mismo patrón que la búsqueda de Mis notas. |
+| B-2 | **En qué campos** | Título, autores y editorial. Sin distinguir mayúsculas ni acentos: «dostoievski» encuentra «Dostoievski» y «camus», «Camus». |
+| B-3 | **Botón de filtros** | Junto a los chips de estado, un chip «Filtros» abre una hoja inferior con tres secciones: Autor, Idioma y Editorial. Cada sección lista solo los valores que existen en tu biblioteca, con el número de libros. |
+| B-4 | **Cómo se combinan** | Dentro de una sección se puede marcar más de uno: «Camus o Hugo». Entre secciones se suman: «de Camus **y** en español». Todo se combina con el estado y con la búsqueda. |
+| B-5 | **Varios autores** | Un libro con dos autores aparece bajo cada uno. Igual con las editoriales. |
+| B-6 | **Idioma** | Se muestra el nombre en español («Español», «Inglés»), no el código. |
+| B-7 | **Ver qué está activo** | Cada filtro elegido aparece como chip con ✕ bajo la barra, para quitarlo con un toque. Si no queda ningún libro: «Ningún libro coincide» y el botón «Quitar filtros». |
+| B-8 | **Al cerrar la app** | Ni la búsqueda ni los filtros se guardan, igual que el filtro por estado. |
+| B-9 | **Sin dato** | Los libros sin autor, idioma o editorial no salen en esa sección. No se añade la opción «Sin autor»: la especificación no la pide. |
+
+### Cómo se hará
+- Una sola función pura (`LibraryOrder.kt`) para buscar, filtrar y ordenar, con pruebas unitarias: acentos, varios autores, combinaciones y casos vacíos.
+- Sin dependencias nuevas ni cambios en la base de datos. Los valores de cada sección se calculan a partir de los libros ya cargados.
+- Verificación en el emulador con tus libros, en cuadrícula, lista y horizontal.
+
+**Fuera de esta etapa:** favoritos (etapa 3) y colecciones (etapa 4), que se añadirán después como filtros.
+
+### Resultado (2026-12-18)
+Aprobadas B-1..B-9 e implementadas como están descritas, con estos detalles:
+- **Grafías distintas del mismo valor:** en tus libros, la editorial aparecía como «ePubLibre» en dos y «Epublibre» en uno. Ahora los valores que solo cambian en mayúsculas o acentos cuentan como uno, con la grafía más usada: «ePubLibre (3)». Filtrar por él encuentra las tres grafías.
+- **Orden de la fila:** «Filtros», después los filtros elegidos con ✕ y al final los estados. Al principio los elegidos iban al final y quedaban fuera de la pantalla.
+- **«Quitar filtros»** quita todo: estado, autor, idioma, editorial y el texto buscado.
+- **Código compartido con Mis notas:** la función que quita acentos (`data/TextSearch.kt`) y la barra de búsqueda (`ui/SearchBar.kt`) salieron de Mis notas y ahora las usan las dos pantallas. Mis notas no cambia.
+
+**Código:** `LibraryOrder.kt` (buscar, filtrar, valores de cada sección), `LibraryFilterViews.kt` (fila de chips y hoja de filtros), `LibraryViewModel` y `LibraryScreen`.
+
+**Verificación:** 5 pruebas unitarias nuevas en `LibraryOrderTest` (búsqueda sin acentos y con varias palabras, combinaciones dentro de una sección y entre secciones, varios autores, regiones del idioma, grafías). Todas las demás pasan, también las de Mis notas; lint sin errores. En el emulador, con tus libros: hoja de filtros (Autor, Idioma «Español», Editorial), filtrar por Camus, chip con ✕, «fiodor» encuentra «Fiódor Dostoyevski», «epublibre» encuentra los tres, Camus + «fiodor» muestra «Ningún libro coincide» con «Quitar filtros», Atrás cierra la búsqueda, horizontal.
+**Sin probar:** TalkBack, un teléfono real y una biblioteca grande (cientos de libros). El filtrado se hace en memoria; con una biblioteca personal debería ir rápido, pero no está medido.

@@ -23,17 +23,26 @@ Este documento junta lo que ya se comprobó sin tu teléfono y lo que solo puede
 
 Marca cada prueba y dime solo las que fallen.
 
-1. [ ] **Actualizar sin perder nada.** Instala la 0.2.0 encima de la que ya tienes, sin desinstalarla. Deben seguir ahí tus libros, la página donde ibas y tus ajustes. *(Es la más importante: si falla, se pueden perder datos.)*
+1. [x] **Actualizar sin perder nada.** Instala la 0.2.0 encima de la que ya tienes, sin desinstalarla. Deben seguir ahí tus libros, la página donde ibas y tus ajustes. *(Es la más importante: si falla, se pueden perder datos.)*
 2. [ ] **Seleccionar con el dedo.** Mantén pulsada una palabra, amplía la selección con los tiradores y toca un color. El panel no debe tapar el texto seleccionado.
-3. [ ] **Tocar un resaltado.** Se abre su panel y no pasa de página.
-4. [ ] **Colores a la luz real.** Con tu tema de siempre, los cinco colores se distinguen de día y de noche.
-5. [ ] **Exportar.** En una nota: ⋮ → Exportar → elige una app (Archivos, Drive, un editor). El archivo .md se abre y se lee bien.
-6. [ ] **Notificación de la voz.** Con la voz leyendo, baja la barra y bloquea el teléfono: deben verse los botones anterior, pausa y siguiente, y deben funcionar.
-7. [ ] **Llamada.** Pídele a alguien que te llame mientras lee la voz: debe pausarse y no reanudarse sola al colgar. Un mensaje con sonido no la pausa.
-8. [ ] **Auriculares Bluetooth.** Si tienes: apágalos mientras lee la voz. Debe pausarse y no seguir por el altavoz.
+3. [x] **Tocar un resaltado.** Se abre su panel y no pasa de página.
+4. [x] **Colores a la luz real.** Con tu tema de siempre, los cinco colores se distinguen de día y de noche.
+5. [x] **Exportar.** En una nota: ⋮ → Exportar → elige una app (Archivos, Drive, un editor). El archivo .md se abre y se lee bien.
+6. [x] **Notificación de la voz.** Con la voz leyendo, baja la barra y bloquea el teléfono: deben verse los botones anterior, pausa y siguiente, y deben funcionar.
+7. [x] **Llamada.** Pídele a alguien que te llame mientras lee la voz: debe pausarse y no reanudarse sola al colgar. Un mensaje con sonido no la pausa.
+8. [x] **Auriculares Bluetooth.** Si tienes: apágalos mientras lee la voz. Debe pausarse y no seguir por el altavoz.
 
 ## Opcional
 
 - Si tu teléfono es Samsung: en Ajustes → Voz, elegir el motor de Samsung y que lea.
 - Modo continuo en horizontal, con selección de texto.
 - Con TalkBack activado: moverse por la biblioteca y las notas.
+
+## Resultado (usuario, 2026-12-18)
+Todo pasó salvo lo siguiente. Las soluciones se proponen en el chat del 2026-12-18 y, una vez aprobadas, se anotarán en el documento de cada módulo.
+- **2, seleccionar:** a veces la pantalla parpadea al arrastrar los tiradores hacia abajo, y continuar la selección en la página siguiente falla.
+- **3, colores:** la hoja de selección marca con un aro un color aunque el texto no esté resaltado.
+- **5, exportar:** funciona, pero el archivo se llama con las primeras palabras de la cita. El usuario quiere poder poner un título al crear la nota.
+- **Voz:** la predeterminada del sistema funciona. El usuario quiere voces de español de México o de Estados Unidos, no de España.
+- **Horizontal:** el panel de ajustes es muy pequeño.
+- **Continuo:** un toque accidental en un borde pasa de página. El usuario propone que en ese modo solo se cambie deslizando.
