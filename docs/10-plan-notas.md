@@ -202,6 +202,13 @@ El riesgo es el toque sobre un resaltado: el lector ya usa los toques para pasar
 4. Exportar: generar el Markdown (con pruebas) y compartir el archivo.
 5. Verificación: girar, voz en marcha encima de un resaltado, temas claro y oscuro, migración con datos reales.
 
+### Decisiones del paso 3 (2026-12-17)
+| # | Tema | Decisión |
+|---|---|---|
+| N-17 | **Seleccionar texto ya resaltado** | Si la selección cae entera dentro de un resaltado, tocar un color o "Resaltar" cambia el color de ese resaltado en lugar de crear otro. **Cambia lo que fijó `03`** ("superposición permitida"): solo se crea un resaltado encima si la selección se sale del existente. Si varios la contienen, se cambia el de más arriba (el más reciente) |
+| N-19 | **Resaltar un pasaje que sigue en la página siguiente** | Readium solo deja seleccionar lo que se ve en pantalla, en paginado y en continuo (no es de Atril: pasaba antes de la etapa 4). Solución: si se resalta en el **mismo color** un fragmento que va justo antes o justo después de un resaltado (solo espacios o puntuación en medio), se une con él en un solo resaltado, que conserva su id y su nota. Comprobado en el emulador: Readium lo dibuja en las dos páginas y tras un cambio de párrafo |
+| N-18 | **Mover un resaltado** (ampliarlo o acortarlo) | No hay acción propia: se elimina (con Deshacer) y se vuelve a resaltar. "Ajustar" con tiradores queda como **propuesta** para la Fase 6, con Mis marcadores: Readium no permite poner una selección desde la app |
+
 ### Prototipo del toque: resultado (2026-12-17)
 Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `addDecorationListener`), en el emulador con El idiota:
 - **Paginado:** tocar el resaltado, en el centro o en los bordes, solo lo avisa. No pasa página ni muestra u oculta los controles. Un toque fuera del resaltado sigue funcionando igual.

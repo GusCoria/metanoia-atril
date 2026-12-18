@@ -111,7 +111,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
-            SelectionLayer(viewModel, selecting, onOpenNote)
+            SelectionLayer(viewModel, current, selecting, onOpenNote)
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
@@ -155,6 +155,9 @@ private fun ReaderContent(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showToc by rememberSaveable { mutableStateOf(false) }
     val picking by state.picking.collectAsStateWithLifecycle()
+    // Con la hoja de selección o la de un resaltado abierta, la barra podría tapar el texto (la hoja ya se aparta).
+    val selecting by state.selecting.collectAsStateWithLifecycle()
+    val tappedHighlight by state.tappedHighlight.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
     LaunchedEffect(state.settingsGestures) {
@@ -216,7 +219,7 @@ private fun ReaderContent(
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
         AnimatedVisibility(
-            controlsVisible && picking == null && !showSettings && !showToc,
+            controlsVisible && picking == null && !showSettings && !showToc && !selecting && tappedHighlight == null,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = bottomOverlay.padding(bottom = FOOTER_HEIGHT + 12.dp),

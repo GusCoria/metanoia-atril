@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import android.graphics.RectF
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -13,6 +14,9 @@ import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
 import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
+import io.github.guscoria.metanoiaatril.data.highlight.encloses
+import io.github.guscoria.metanoiaatril.data.highlight.joinedWith
+import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.quotation
@@ -56,6 +60,9 @@ sealed interface ReaderUiState {
         val positions: StateFlow<List<BookPosition>>,
         val picking: StateFlow<SentencePick?>,
         val selecting: StateFlow<Boolean>,
+        val highlights: StateFlow<List<HighlightEntity>>,
+        val tappedHighlight: StateFlow<TappedHighlight?>,
+        val selectionArea: StateFlow<RectF?>,
         val toc: List<TocEntry>,
         val voice: VoicePanelBook,
     ) : ReaderUiState
@@ -112,6 +119,9 @@ sealed interface ReaderNotice {
 
     /** Solo antes de Android 13, que ya avisa por su cuenta al copiar. */
     data object Copied : ReaderNotice
+
+    /** Con Deshacer (RF-MAR-008). */
+    data class HighlightDeleted(val highlight: HighlightEntity) : ReaderNotice
 }
 
 /** Estado de la lectura en voz alta de este libro. */
@@ -210,14 +220,69 @@ class ReaderViewModel @AssistedInject constructor(
     val lastHighlightColor: StateFlow<Int> = highlightRepository.lastColor
         .stateIn(viewModelScope, SharingStarted.Eagerly, HIGHLIGHT_COLORS.first())
 
-    /** Resalta la selección (RF-MAR-003) en [color], o en el último elegido, y la quita (N-12). */
+    /**
+     * Resalta la selección (RF-MAR-003) en [color], o en el último elegido, y la quita (N-12). Si cae dentro de un
+     * resaltado, cambia el color de ese en lugar de crear otro (N-17); si es el caso de varios, el de más arriba.
+     */
     fun highlight(color: Int = lastHighlightColor.value) {
         viewModelScope.launch {
             val current = book ?: return@launch
             val locator = selectedLocator() ?: return@launch
             clearSelection()
+            val saved = openBook?.highlights?.value.orEmpty().mapNotNull { highlight ->
+                repository.parseLocator(bookId, highlight.locatorJson)?.let { highlight to it }
+            }
+            val enclosing = saved.lastOrNull { (_, range) -> range.href == locator.href && range.text.encloses(locator.text) }
+            // Del mismo color y justo antes o después: se une con él (N-19).
+            val joined = saved.firstNotNullOfOrNull { (highlight, range) ->
+                if (highlight.color != color || range.href != locator.href) return@firstNotNullOfOrNull null
+                range.text.joinedWith(locator.text)?.let { highlight to range.copy(text = it) }
+                    ?: locator.text.joinedWith(range.text)?.let { highlight to locator.copy(text = it) }
+            }
             val chapter = locator.title ?: openBook?.progress?.value?.chapterTitle
-            withContext(NonCancellable) { highlightRepository.create(current, locator, color, chapter) }
+            withContext(NonCancellable) {
+                when {
+                    enclosing != null -> highlightRepository.setColor(enclosing.first.id, color)
+                    joined != null -> highlightRepository.extend(joined.first.id, joined.second)
+                    else -> highlightRepository.create(current, locator, color, chapter)
+                }
+            }
+        }
+    }
+
+    fun closeHighlight() {
+        openBook?.tappedHighlight?.value = null
+    }
+
+    fun setHighlightColor(id: String, color: Int) {
+        viewModelScope.launch { withContext(NonCancellable) { highlightRepository.setColor(id, color) } }
+    }
+
+    fun deleteHighlight(id: String) {
+        closeHighlight()
+        viewModelScope.launch {
+            withContext(NonCancellable) { highlightRepository.delete(id) }?.let { showNotice(ReaderNotice.HighlightDeleted(it)) }
+        }
+    }
+
+    fun undoDeleteHighlight(highlight: HighlightEntity) {
+        viewModelScope.launch { withContext(NonCancellable) { highlightRepository.restore(highlight) } }
+    }
+
+    /** Nota del resaltado, si ya se convirtió (N-13). */
+    fun noteForHighlight(id: String): Flow<String?> = noteRepository.observeForHighlight(id)
+
+    /** Convierte el resaltado en nota (RF-MAR-010): la nota es independiente y el resaltado sigue en el libro. */
+    fun convertHighlight(highlight: HighlightEntity) {
+        closeHighlight()
+        viewModelScope.launch {
+            val current = book ?: return@launch
+            val locator = repository.parseLocator(bookId, highlight.locatorJson) ?: return@launch
+            if (highlight.text.length > QUOTE_MAX_CHARS) return@launch showNotice(ReaderNotice.QuoteTooLong)
+            val id = withContext(NonCancellable) {
+                noteRepository.createFromQuote(current, highlight.text, highlight.chapter, locator, highlight)
+            }
+            showNotice(ReaderNotice.NoteSaved(id))
         }
     }
 
@@ -325,6 +390,9 @@ class ReaderViewModel @AssistedInject constructor(
                     positions = positions,
                     picking = openBook.picking,
                     selecting = openBook.selecting,
+                    highlights = openBook.highlights,
+                    tappedHighlight = openBook.tappedHighlight,
+                    selectionArea = openBook.selectionArea,
                     toc = result.publication.tableOfContents.toTocEntries(),
                     voice = VoicePanelBook(
                         language = result.publication.speechLocale,

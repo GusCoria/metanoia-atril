@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.note
 
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteDao
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import java.util.UUID
@@ -34,7 +35,13 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
     suspend fun getNote(id: String): NoteEntity? = dao.get(id)
 
     /** Guarda una cita del libro y devuelve el id de la nota. El fragmento ya viene validado ([QUOTE_MAX_CHARS]). */
-    suspend fun createFromQuote(book: BookEntity, quote: String, chapter: String?, locator: Locator): String {
+    suspend fun createFromQuote(
+        book: BookEntity,
+        quote: String,
+        chapter: String?,
+        locator: Locator,
+        highlight: HighlightEntity? = null,
+    ): String {
         val now = System.currentTimeMillis()
         val note = NoteEntity(
             id = UUID.randomUUID().toString(),
@@ -52,10 +59,14 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
             linkedBookTitle = book.title,
             linkedBookAuthors = book.authors,
             linkedChapter = chapter,
+            highlightId = highlight?.id,
+            highlightColor = highlight?.color,
         )
         dao.insert(note)
         return note.id
     }
+
+    fun observeForHighlight(highlightId: String): Flow<String?> = dao.observeForHighlight(highlightId)
 
     /** Nota sin libro (RF-NOT-002, nota independiente), vacía hasta que se escriba. */
     suspend fun createFree(): String = insert(NoteEntity(newId(), null, null, null, null, null, null, null, title = "", createdAt = 0, modifiedAt = 0))

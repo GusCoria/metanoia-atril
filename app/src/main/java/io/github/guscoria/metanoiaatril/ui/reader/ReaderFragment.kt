@@ -1,5 +1,8 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.collectLatest
+import android.graphics.RectF
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.LayoutInflater
@@ -37,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import org.json.JSONTokener
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -152,6 +156,7 @@ class ReaderFragment : Fragment() {
      */
     private class SelectionCallback(private val book: OpenBook) : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+            book.tappedHighlight.value = null
             book.selecting.value = true
             return true
         }
@@ -181,6 +186,10 @@ class ReaderFragment : Fragment() {
     private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
         boundBook = book
         book.selectable = navigator
+        // Con la hoja de un resaltado abierta, tocar la página solo la cierra.
+        navigator.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean = book.tappedHighlight.getAndUpdate { null } != null
+        })
         // Va primero: al elegir una frase, un toque en los bordes tampoco debe pasar página.
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean {
@@ -223,10 +232,32 @@ class ReaderFragment : Fragment() {
                 return opens && book.settingsGestures.tryEmit(Unit)
             }
         })
+        navigator.addDecorationListener(
+            HIGHLIGHT_DECORATION_GROUP,
+            object : DecorableNavigator.Listener {
+                // Mientras se elige una frase, el toque es para elegirla.
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    if (book.picking.value != null) return false
+                    book.tappedHighlight.value = TappedHighlight(event.decoration.id, event.rect?.inWindow(navigator))
+                    return true
+                }
+            },
+        )
         boundNavigatorJob?.cancel()
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { followSpeech(navigator, book) }
+                launch {
+                    book.selecting.collectLatest { selecting ->
+                        book.selectionArea.value = null
+                        // shortcut: Readium no avisa cuando se arrastran los tiradores, así que se pregunta cada
+                        // 300 ms mientras hay selección; si algún día lo avisa, usar ese aviso.
+                        while (selecting) {
+                            book.selectionArea.value = navigator.currentSelection()?.rect?.inWindow(navigator)
+                            delay(SELECTION_POLL_MS)
+                        }
+                    }
+                }
                 launch {
                     book.highlights.collect { list ->
                         val decorations = list.mapNotNull { highlight ->
@@ -456,6 +487,7 @@ class ReaderFragment : Fragment() {
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
         const val HIGHLIGHT_DECORATION_GROUP = "highlights"
+        const val SELECTION_POLL_MS = 300L
         const val FOLLOW_INTERVAL_MS = 1_000L
         const val HIGHLIGHT_ALPHA = 0.3f
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
@@ -499,4 +531,10 @@ class ReaderFragment : Fragment() {
             return r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
         })"""
     }
+}
+
+/** De las coordenadas del navegador a las de la ventana, que son las que usa Compose. */
+private fun RectF.inWindow(navigator: Fragment): RectF {
+    val origin = IntArray(2).also { navigator.requireView().getLocationInWindow(it) }
+    return RectF(this).apply { offset(origin[0].toFloat(), origin[1].toFloat()) }
 }

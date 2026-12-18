@@ -39,7 +39,10 @@ data class NoteEntity(
     @ColumnInfo(name = "linked_chapter") val linkedChapter: String? = null,
     /** Capítulo elegido por el usuario (href del índice del EPUB): se vuelve a él en lugar de a la página original. */
     @ColumnInfo(name = "linked_chapter_href") val linkedChapterHref: String? = null,
-    /** Resaltado del que se creó (RF-NOT-005); null si no viene de uno o si el resaltado ya no existe. */
+    /**
+     * Resaltado del que se creó (RF-NOT-005), para "Ver nota" (N-13); null si no viene de uno. Si el resaltado se
+     * elimina, el id se queda: así "Deshacer" recupera también el vínculo.
+     */
     @ColumnInfo(name = "highlight_id") val highlightId: String? = null,
     /** Color del resaltado al convertirlo: la nota lo mantiene aunque el resaltado cambie (docs/10, N-14). */
     @ColumnInfo(name = "highlight_color") val highlightColor: Int? = null,

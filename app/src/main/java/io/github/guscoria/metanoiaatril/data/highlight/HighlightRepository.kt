@@ -47,7 +47,83 @@ class HighlightRepository @Inject constructor(
         return highlight.id
     }
 
+    /** Cambia el color (RF-MAR-004); también pasa a ser el de "Resaltar". */
+    suspend fun setColor(id: String, @ColorInt color: Int) {
+        dao.setColor(id, color, System.currentTimeMillis())
+        dataStore.edit { it[LAST_COLOR] = color }
+    }
+
+    /** Amplía el resaltado a [locator], que lo contiene (docs/10, N-19). */
+    suspend fun extend(id: String, locator: Locator) {
+        // El hueco entre los dos viene del EPUB, con la sangría del párrafo: en el texto basta un salto de línea.
+        val text = locator.text.highlight.orEmpty().trim().replace(LINE_BREAK, "\n")
+        dao.setRange(id, locator.toJSON().toString(), text, locator.locations.position, System.currentTimeMillis())
+    }
+
+    /** Elimina sin papelera (RF-MAR-008); devuelve lo eliminado para poder deshacerlo. */
+    suspend fun delete(id: String): HighlightEntity? = dao.get(id)?.also { dao.delete(id) }
+
+    suspend fun restore(highlight: HighlightEntity) = dao.insert(highlight)
+
     private companion object {
         val LAST_COLOR = intPreferencesKey("highlight_last_color")
     }
 }
+
+/**
+ * La selección [inner] cae dentro de este resaltado (docs/10, N-17). Readium guarda unos caracteres de contexto antes
+ * y después: se comparan para no confundir dos apariciones del mismo texto. Hay que comprobar aparte que el capítulo
+ * (href) sea el mismo. Los espacios se igualan: entre párrafos, el texto resaltado y el contexto no los escriben igual.
+ */
+internal fun Locator.Text.encloses(inner: Locator.Text): Boolean {
+    val text = inner.highlight.spaced().trim().ifEmpty { return false }
+    val outer = highlight.spaced()
+    // El contexto de la selección incluye los espacios de sus bordes, que no forman parte de [text].
+    val innerBefore = (inner.before.orEmpty() + inner.highlight.orEmpty().takeWhile(Char::isWhitespace)).spaced()
+    val innerAfter = (inner.highlight.orEmpty().takeLastWhile(Char::isWhitespace) + inner.after.orEmpty()).spaced()
+    var start = outer.indexOf(text)
+    while (start >= 0) {
+        val left = (before.orEmpty() + outer.substring(0, start)).spaced()
+        val right = (outer.substring(start + text.length) + after.orEmpty()).spaced()
+        val n = minOf(left.length, innerBefore.length)
+        val m = minOf(right.length, innerAfter.length)
+        if (left.takeLast(n) == innerBefore.takeLast(n) && right.take(m) == innerAfter.take(m)) return true
+        start = outer.indexOf(text, start + 1)
+    }
+    return false
+}
+
+/**
+ * Este fragmento seguido de [next], si entre los dos solo hay espacios o puntuación: un resaltado que sigue en la
+ * página siguiente (docs/10, N-19). Readium busca el texto con su contexto, así que basta con unir los textos; las
+ * selecciones no traen selector CSS que lo limite a un elemento. null si no van seguidos. Hay que comprobar aparte que
+ * el capítulo (href) sea el mismo.
+ */
+internal fun Locator.Text.joinedWith(next: Locator.Text): Locator.Text? {
+    val after = this.after.orEmpty()
+    val nextText = next.highlight.spaced().trim().ifEmpty { return null }
+    val ownText = highlight.spaced().trim().ifEmpty { return null }
+    // Lo de antes del otro acaba en este, salvo la puntuación del medio.
+    val nextBefore = next.before.spaced().dropLastWhile { !it.isLetterOrDigit() }
+    val ownEnd = ownText.dropLastWhile { !it.isLetterOrDigit() }
+    val m = minOf(nextBefore.length, ownEnd.length)
+    if (m == 0 || nextBefore.takeLast(m) != ownEnd.takeLast(m)) return null
+    // Lo de después de este empieza por el otro tras un hueco corto sin letras ni números.
+    val maxGap = after.indexOfFirst(Char::isLetterOrDigit).let { if (it < 0) after.length else it }
+    val gap = (0..minOf(maxGap, MAX_GAP)).firstOrNull { k ->
+        val following = after.drop(k).spaced()
+        val n = minOf(following.length, nextText.length)
+        n > 0 && following.take(n) == nextText.take(n)
+    } ?: return null
+    val joined = highlight.orEmpty().trimEnd() + after.take(gap) + next.highlight.orEmpty().trimStart()
+    return Locator.Text(before = before, highlight = joined, after = next.after)
+}
+
+private val LINE_BREAK = Regex("[ \\t]*\\n\\s*")
+
+/** Caracteres entre dos fragmentos seguidos: espacios y puntuación, como "…\n\n  —". */
+private const val MAX_GAP = 12
+
+private fun String?.spaced() = orEmpty().replace(WHITESPACE, " ")
+
+private val WHITESPACE = Regex("\\s+")

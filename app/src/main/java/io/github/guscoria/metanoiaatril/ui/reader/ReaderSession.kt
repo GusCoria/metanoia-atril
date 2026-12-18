@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import android.graphics.RectF
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import javax.inject.Inject
@@ -61,6 +62,12 @@ class OpenBook(
     /** Resaltados del libro (RF-MAR-003), que el fragmento dibuja. */
     val highlights = MutableStateFlow<List<HighlightEntity>>(emptyList())
 
+    /** Resaltado tocado: se muestra su hoja (docs/10, etapa 4). Readium lo avisa desde otro hilo. */
+    val tappedHighlight = MutableStateFlow<TappedHighlight?>(null)
+
+    /** Zona del texto seleccionado, en píxeles de la ventana: la hoja se coloca donde no la tape. */
+    val selectionArea = MutableStateFlow<RectF?>(null)
+
     /** Progreso que muestra el pie del lector. */
     val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
 }
@@ -94,3 +101,6 @@ interface VolumeKeyHost {
     /** Recibe true para avanzar (volumen abajo) y false para retroceder; null desactiva la función. */
     var volumeKeyHandler: ((forward: Boolean) -> Unit)?
 }
+
+/** Resaltado tocado y su zona en la ventana (null si Readium no la da). */
+data class TappedHighlight(val id: String, val area: RectF?)

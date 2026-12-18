@@ -238,12 +238,17 @@
     <string name="notes_text_hint">Añade un texto</string>
     <string name="selection_highlight">Resaltar</string>
     <string-array name="highlight_color_names">
-        <item>Resaltar en amarillo</item>
-        <item>Resaltar en verde</item>
-        <item>Resaltar en azul</item>
-        <item>Resaltar en rosa</item>
-        <item>Resaltar en naranja</item>
+        <item>amarillo</item>
+        <item>verde</item>
+        <item>azul</item>
+        <item>rosa</item>
+        <item>naranja</item>
     </string-array>
+    <string name="highlight_in">Resaltar en %1$s</string>
+    <string name="highlight_change_to">Cambiar a %1$s</string>
+    <string name="highlight_view_note">Ver nota</string>
+    <string name="highlight_delete">Eliminar resaltado</string>
+    <string name="highlight_deleted">Resaltado eliminado</string>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_new_hint">Nueva etiqueta</string>
     <string name="tags_add">Añadir etiqueta</string>

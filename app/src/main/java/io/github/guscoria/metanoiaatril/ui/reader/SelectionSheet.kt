@@ -1,5 +1,13 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.animation.core.MutableTransitionState
+import android.graphics.RectF
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -14,7 +22,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
+import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
+import androidx.compose.foundation.layout.height
 import androidx.annotation.ColorInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,7 +87,7 @@ import kotlinx.coroutines.launch
 
 /** Hoja de acciones sobre el texto seleccionado (RF-SEL-001) y sus avisos. */
 @Composable
-internal fun SelectionLayer(viewModel: ReaderViewModel, selecting: Boolean, onOpenNote: (String) -> Unit) {
+internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Ready, selecting: Boolean, onOpenNote: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -102,26 +111,44 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, selecting: Boolean, onOp
         if (apps.isEmpty()) viewModel.showNotice(ReaderNotice.NoOtherApp) else choosing = text to apps
     }
 
+    val selectionArea by state.selectionArea.collectAsStateWithLifecycle()
+    val tapped by state.tappedHighlight.collectAsStateWithLifecycle()
+    val highlights by state.highlights.collectAsStateWithLifecycle()
+    val highlight = highlights.firstOrNull { it.id == tapped?.id }
+    BackHandler(enabled = highlight != null, onBack = viewModel::closeHighlight)
     Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            selecting,
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            SelectionSheet(
-                listOf(
-                    SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
-                    SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
-                    // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
-                    SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
-                    SheetAction(R.drawable.ic_highlight, R.string.selection_highlight) { viewModel.highlight() },
-                    SheetAction(R.drawable.ic_note, R.string.selection_create_note, viewModel::createNote),
-                ),
-                colors = { HighlightColors(lastColor, onPick = viewModel::highlight) },
-            )
+        if (selecting) {
+            AnchoredPanel(selectionArea) { onTop ->
+                SelectionSheet(
+                    listOf(
+                        SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
+                        SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
+                        // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
+                        SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
+                        SheetAction(R.drawable.ic_highlight, R.string.selection_highlight) { viewModel.highlight() },
+                        SheetAction(R.drawable.ic_note, R.string.selection_create_note, viewModel::createNote),
+                    ),
+                    onTop = onTop,
+                    colors = { HighlightColors(lastColor, onPick = viewModel::highlight) },
+                )
+            }
         }
-        notice?.let { ReaderNoticeBar(it, onOpenNote, viewModel::dismissNotice) }
+        // Hoja del resaltado tocado: color (RF-MAR-004), nota (RF-MAR-010, N-13) y eliminar (RF-MAR-008).
+        highlight?.let {
+            val noteId by remember(it.id) { viewModel.noteForHighlight(it.id) }.collectAsStateWithLifecycle(null)
+            AnchoredPanel(tapped?.area) { onTop ->
+                SelectionSheet(
+                    listOf(
+                        noteId?.let { id -> SheetAction(R.drawable.ic_note, R.string.highlight_view_note) { viewModel.closeHighlight(); onOpenNote(id) } }
+                            ?: SheetAction(R.drawable.ic_note, R.string.selection_create_note) { viewModel.convertHighlight(it) },
+                        SheetAction(R.drawable.ic_delete, R.string.highlight_delete) { viewModel.deleteHighlight(it.id) },
+                    ),
+                    onTop = onTop,
+                    colors = { HighlightColors(it.color, action = R.string.highlight_change_to) { color -> viewModel.setHighlightColor(it.id, color) } },
+                )
+            }
+        }
+        notice?.let { ReaderNoticeBar(it, onOpenNote, viewModel::undoDeleteHighlight, viewModel::dismissNotice) }
     }
     choosing?.let { (text, apps) ->
         AppChooser(apps, onChosen = { app -> choosing = null; context.sendToApp(app, text) }, onDismiss = { choosing = null })
@@ -158,14 +185,15 @@ private class SheetAction(@param:DrawableRes val icon: Int, @param:StringRes val
 /** No es modal: los tiradores de la selección siguen funcionando por encima. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectionSheet(actions: List<SheetAction>, colors: @Composable () -> Unit) {
+private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = if (onTop) RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         tonalElevation = 3.dp,
         shadowElevation = 12.dp,
     ) {
-        Column(Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(8.dp)) {
+        val bars = if (onTop) WindowInsets.statusBarsIgnoringVisibility else WindowInsets.navigationBarsIgnoringVisibility
+        Column(Modifier.windowInsetsPadding(bars).padding(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 actions.forEach { action ->
                     Column(
@@ -195,8 +223,8 @@ private fun SelectionSheet(actions: List<SheetAction>, colors: @Composable () ->
  * aro.
  */
 @Composable
-internal fun HighlightColors(@ColorInt selected: Int?, onPick: (Int) -> Unit) {
-    val names = stringArrayResource(R.array.highlight_color_names)
+internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = R.string.highlight_in, onPick: (Int) -> Unit) {
+    val names = stringArrayResource(R.array.highlight_color_names).map { stringResource(action, it) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         HIGHLIGHT_COLORS.forEachIndexed { index, color ->
             val ring = if (color == selected) MaterialTheme.colorScheme.primary else Color.Transparent
@@ -218,7 +246,12 @@ internal fun HighlightColors(@ColorInt selected: Int?, onPick: (Int) -> Unit) {
 /** El halcón se lleva la nota (docs/diseno/DISENO.md). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReaderNoticeBar(notice: ReaderNotice, onOpenNote: (String) -> Unit, onDismiss: () -> Unit) {
+private fun ReaderNoticeBar(
+    notice: ReaderNotice,
+    onOpenNote: (String) -> Unit,
+    onUndoHighlight: (HighlightEntity) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val host = remember { SnackbarHostState() }
     val message = stringResource(
         when (notice) {
@@ -226,15 +259,27 @@ private fun ReaderNoticeBar(notice: ReaderNotice, onOpenNote: (String) -> Unit, 
             ReaderNotice.QuoteTooLong -> R.string.selection_too_long
             ReaderNotice.NoOtherApp -> R.string.selection_no_other_app
             ReaderNotice.Copied -> R.string.selection_copied
+            is ReaderNotice.HighlightDeleted -> R.string.highlight_deleted
         },
     )
-    val view = stringResource(R.string.notes_view)
+    val action = when (notice) {
+        is ReaderNotice.NoteSaved -> stringResource(R.string.notes_view)
+        is ReaderNotice.HighlightDeleted -> stringResource(R.string.action_undo)
+        else -> null
+    }
     LaunchedEffect(notice) {
-        val action = (notice as? ReaderNotice.NoteSaved)?.let { view }
-        val duration = if (notice == ReaderNotice.QuoteTooLong) SnackbarDuration.Long else SnackbarDuration.Short
+        val duration = when (notice) {
+            ReaderNotice.QuoteTooLong, is ReaderNotice.HighlightDeleted -> SnackbarDuration.Long
+            else -> SnackbarDuration.Short
+        }
         val result = host.showSnackbar(message, action, duration = duration)
         onDismiss()
-        if (result == SnackbarResult.ActionPerformed && notice is ReaderNotice.NoteSaved) onOpenNote(notice.noteId)
+        if (result != SnackbarResult.ActionPerformed) return@LaunchedEffect
+        when (notice) {
+            is ReaderNotice.NoteSaved -> onOpenNote(notice.noteId)
+            is ReaderNotice.HighlightDeleted -> onUndoHighlight(notice.highlight)
+            else -> Unit
+        }
     }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = FOOTER_HEIGHT)) {
         SnackbarHost(host, Modifier.align(Alignment.BottomCenter)) { data ->
@@ -289,4 +334,33 @@ private fun Context.sendToApp(app: ResolveInfo, text: String) {
         // La app se desinstaló mientras la lista estaba abierta.
         Log.w("SelectionSheet", "No se pudo abrir ${app.activityInfo.packageName}", e)
     }
+}
+
+/**
+ * Hoja anclada abajo o, si allí tapa más el texto de [area] (en píxeles de la ventana), arriba: como el menú flotante
+ * de Android.
+ */
+@Composable
+private fun AnchoredPanel(area: RectF?, content: @Composable (onTop: Boolean) -> Unit) {
+    var layer by remember { mutableStateOf(Rect.Zero) }
+    // La mayor medida: arriba y abajo la hoja no mide igual, y así no salta de un lado al otro.
+    var panelHeight by remember { mutableIntStateOf(0) }
+    val onTop = area != null && panelOnTop(area.top - layer.top, area.bottom - layer.top, layer.height, panelHeight.toFloat())
+    val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { layer = it.boundsInWindow() }) {
+        AnimatedVisibility(
+            shown,
+            enter = slideInVertically { if (onTop) -it else it },
+            modifier = Modifier
+                .align(if (onTop) Alignment.TopCenter else Alignment.BottomCenter)
+                .onSizeChanged { panelHeight = maxOf(panelHeight, it.height) },
+        ) { content(onTop) }
+    }
+}
+
+/** true: la hoja va arriba porque abajo taparía más el texto entre [top] y [bottom] de una capa de [height]. */
+internal fun panelOnTop(top: Float, bottom: Float, height: Float, panel: Float): Boolean {
+    val coveredBelow = (bottom - (height - panel)).coerceAtLeast(0f)
+    val coveredAbove = (panel - top).coerceAtLeast(0f)
+    return coveredBelow > coveredAbove
 }

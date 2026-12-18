@@ -20,6 +20,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun get(id: String): NoteEntity?
 
+    /** Nota creada desde el resaltado, fuera de la papelera (N-13). */
+    @Query("SELECT id FROM notes WHERE highlight_id = :highlightId AND deleted_at IS NULL ORDER BY created_at LIMIT 1")
+    fun observeForHighlight(highlightId: String): Flow<String?>
+
     /** Solo si cambia: la fecha de modificación indica ediciones reales (RF-NOT-010). */
     @Query("UPDATE notes SET content = :content, modified_at = :modifiedAt WHERE id = :id AND content != :content")
     suspend fun updateContent(id: String, content: String, modifiedAt: Long)

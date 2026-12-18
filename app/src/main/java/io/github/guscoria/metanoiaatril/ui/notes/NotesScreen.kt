@@ -76,6 +76,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -391,7 +395,7 @@ internal fun NoteCardView(
         card.note.quote?.let {
             Text(
                 "«${it.trim()}»",
-                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp).highlightBar(card.note.highlightColor),
                 fontFamily = Newsreader,
                 fontSize = 16.sp,
                 lineHeight = 24.sp,
@@ -511,7 +515,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
             current.note.quote?.let {
                 Text(
                     "«${it.trim()}»",
-                    Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp),
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp).highlightBar(current.note.highlightColor),
                     fontFamily = Newsreader,
                     fontSize = 21.sp,
                     lineHeight = 33.sp,
@@ -677,3 +681,9 @@ private const val COVER_RATIO = 2f / 3f
 
 /** Por debajo, la edición es parte de la creación y no se menciona. */
 private const val EDITED_AFTER_MS = 60_000L
+
+/** Barra con el color del resaltado del que viene la cita (docs/10, N-14). */
+private fun Modifier.highlightBar(color: Int?): Modifier =
+    if (color == null) this else drawBehind {
+        drawRoundRect(Color(color), size = Size(4.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx()))
+    }.padding(start = 12.dp)
