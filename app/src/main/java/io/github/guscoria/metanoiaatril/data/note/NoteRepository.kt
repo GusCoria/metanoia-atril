@@ -41,6 +41,8 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         chapter: String?,
         locator: Locator,
         highlight: HighlightEntity? = null,
+        /** El que escribió el usuario al crearla (S-4); vacío o null: el automático (RF-NOT-007). */
+        title: String? = null,
     ): String {
         val now = System.currentTimeMillis()
         val note = NoteEntity(
@@ -52,7 +54,7 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
             quote = quote,
             locatorJson = locator.toJSON().toString(),
             page = locator.locations.position,
-            title = autoTitle(quote),
+            title = title?.replace('\n', ' ')?.trim()?.take(TITLE_MAX_CHARS)?.trimEnd()?.ifEmpty { null } ?: autoTitle(quote),
             createdAt = now,
             modifiedAt = now,
             linkedBookHash = book.contentHash,

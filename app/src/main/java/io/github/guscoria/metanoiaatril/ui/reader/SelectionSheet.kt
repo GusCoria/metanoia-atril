@@ -1,5 +1,14 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -26,6 +35,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -49,6 +59,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +94,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Hoja de acciones sobre el texto seleccionado (RF-SEL-001) y sus avisos. */
@@ -112,24 +124,28 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Rea
     }
 
     val selectionArea by state.selectionArea.collectAsStateWithLifecycle()
+    // El aro solo marca el color de un resaltado que ya contiene la selección (S-3).
+    val enclosingColor by produceState<Int?>(null, selecting, selectionArea) {
+        value = if (selecting) viewModel.selectionHighlightColor() else null
+    }
     val tapped by state.tappedHighlight.collectAsStateWithLifecycle()
     val highlights by state.highlights.collectAsStateWithLifecycle()
     val highlight = highlights.firstOrNull { it.id == tapped?.id }
     BackHandler(enabled = highlight != null, onBack = viewModel::closeHighlight)
     Box(Modifier.fillMaxSize()) {
         if (selecting) {
-            AnchoredPanel(selectionArea) { onTop ->
+            AnchoredPanel(selectionArea, hideWhileMoving = true) { onTop ->
                 SelectionSheet(
                     listOf(
                         SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
                         SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
                         // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
                         SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
-                        SheetAction(R.drawable.ic_highlight, R.string.selection_highlight) { viewModel.highlight() },
-                        SheetAction(R.drawable.ic_note, R.string.selection_create_note, viewModel::createNote),
+                        SheetAction(R.drawable.ic_highlight, R.string.selection_highlight, tint = lastColor) { viewModel.highlight() },
+                        SheetAction(R.drawable.ic_note, R.string.selection_create_note, onClick = viewModel::createNote),
                     ),
                     onTop = onTop,
-                    colors = { HighlightColors(lastColor, onPick = viewModel::highlight) },
+                    colors = { HighlightColors(enclosingColor, onPick = viewModel::highlight) },
                 )
             }
         }
@@ -150,9 +166,37 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Rea
         }
         notice?.let { ReaderNoticeBar(it, onOpenNote, viewModel::undoDeleteHighlight, viewModel::dismissNotice) }
     }
+    val pendingNote by viewModel.pendingNote.collectAsStateWithLifecycle()
+    pendingNote?.let { NoteTitleDialog(it.suggestedTitle, onSave = viewModel::saveNote, onDismiss = viewModel::cancelNote) }
     choosing?.let { (text, apps) ->
         AppChooser(apps, onChosen = { app -> choosing = null; context.sendToApp(app, text) }, onDismiss = { choosing = null })
     }
+}
+
+/** Título de la nota al crearla (S-4). Vacío u "Omitir": el automático, que se muestra como sugerencia. */
+@Composable
+private fun NoteTitleDialog(suggestion: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var title by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.note_title_dialog)) },
+        text = {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it.replace('\n', ' ').take(TITLE_MAX_CHARS) },
+                label = { Text(stringResource(R.string.note_title_optional)) },
+                placeholder = { Text(suggestion, maxLines = 2) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onSave(title) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(title) }) { Text(stringResource(R.string.action_save)) } },
+        dismissButton = { TextButton(onClick = { onSave("") }) { Text(stringResource(R.string.note_title_skip)) } },
+    )
 }
 
 @Composable
@@ -180,7 +224,13 @@ private fun AppChooser(apps: List<ResolveInfo>, onChosen: (ResolveInfo) -> Unit,
     )
 }
 
-private class SheetAction(@param:DrawableRes val icon: Int, @param:StringRes val label: Int, val onClick: () -> Unit)
+/** [tint]: color de un punto junto al icono; en "Resaltar", el color que usará (S-3). */
+private class SheetAction(
+    @param:DrawableRes val icon: Int,
+    @param:StringRes val label: Int,
+    @param:ColorInt val tint: Int? = null,
+    val onClick: () -> Unit,
+)
 
 /** No es modal: los tiradores de la selección siguen funcionando por encima. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -203,7 +253,19 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
                             .padding(vertical = 12.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(painterResource(action.icon), contentDescription = null)
+                        Box {
+                            Icon(painterResource(action.icon), contentDescription = null)
+                            action.tint?.let { color ->
+                                Box(
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .offset(x = 4.dp, y = 2.dp)
+                                        .size(10.dp)
+                                        .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                                        .background(Color(color), CircleShape),
+                                )
+                            }
+                        }
                         Text(
                             stringResource(action.label),
                             Modifier.padding(top = 6.dp),
@@ -219,8 +281,8 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
 }
 
 /**
- * Colores de resaltado (N-11): tocar uno resalta en ese color (N-12). El último elegido, el de "Resaltar", lleva un
- * aro.
+ * Colores de resaltado (N-11): tocar uno resalta en ese color (N-12). Lleva un aro el color del resaltado que ya
+ * contiene la selección o que se tocó (S-3).
  */
 @Composable
 internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = R.string.highlight_in, onPick: (Int) -> Unit) {
@@ -338,15 +400,24 @@ private fun Context.sendToApp(app: ResolveInfo, text: String) {
 
 /**
  * Hoja anclada abajo o, si allí tapa más el texto de [area] (en píxeles de la ventana), arriba: como el menú flotante
- * de Android.
+ * de Android. Con [hideWhileMoving], la hoja se esconde mientras [area] cambia (se arrastran los tiradores) y vuelve
+ * cuando lleva [SETTLE_MS] quieta: así no salta de arriba abajo durante el arrastre (S-1).
  */
 @Composable
-private fun AnchoredPanel(area: RectF?, content: @Composable (onTop: Boolean) -> Unit) {
+private fun AnchoredPanel(area: RectF?, hideWhileMoving: Boolean = false, content: @Composable (onTop: Boolean) -> Unit) {
     var layer by remember { mutableStateOf(Rect.Zero) }
     // La mayor medida: arriba y abajo la hoja no mide igual, y así no salta de un lado al otro.
     var panelHeight by remember { mutableIntStateOf(0) }
-    val onTop = area != null && panelOnTop(area.top - layer.top, area.bottom - layer.top, layer.height, panelHeight.toFloat())
-    val shown = remember { MutableTransitionState(false) }.apply { targetState = true }
+    // La primera posición se acepta en el acto: la hoja aparece sin esperar al seleccionar.
+    var settled by remember { mutableStateOf(area) }
+    if (settled == null && area != null) settled = area
+    LaunchedEffect(area) {
+        delay(SETTLE_MS)
+        settled = area
+    }
+    val placed = if (hideWhileMoving) settled else area
+    val onTop = placed != null && panelOnTop(placed.top - layer.top, placed.bottom - layer.top, layer.height, panelHeight.toFloat())
+    val shown = remember { MutableTransitionState(false) }.apply { targetState = !hideWhileMoving || area == settled }
     Box(Modifier.fillMaxSize().onGloballyPositioned { layer = it.boundsInWindow() }) {
         AnimatedVisibility(
             shown,
@@ -357,6 +428,8 @@ private fun AnchoredPanel(area: RectF?, content: @Composable (onTop: Boolean) ->
         ) { content(onTop) }
     }
 }
+
+private const val SETTLE_MS = 500L
 
 /** true: la hoja va arriba porque abajo taparía más el texto entre [top] y [bottom] de una capa de [height]. */
 internal fun panelOnTop(top: Float, bottom: Float, height: Float, panel: Float): Boolean {

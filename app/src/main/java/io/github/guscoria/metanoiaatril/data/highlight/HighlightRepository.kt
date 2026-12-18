@@ -121,7 +121,9 @@ internal fun Locator.Text.joinedWith(next: Locator.Text): Locator.Text? {
         val n = minOf(following.length, nextText.length)
         n > 0 && following.take(n) == nextText.take(n)
     } ?: return null
-    val joined = highlight.orEmpty().trimEnd() + after.take(gap) + next.highlight.orEmpty().trimStart()
+    // Sin recortar el final propio: [after] empieza justo después, y un espacio final quitado pegaría las palabras
+    // ("casay el"), un texto que Readium no encuentra en la página.
+    val joined = highlight.orEmpty() + after.take(gap) + next.highlight.orEmpty().trimStart()
     return Locator.Text(before = before, highlight = joined, after = next.after)
 }
 

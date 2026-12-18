@@ -14,8 +14,22 @@ class VoiceOptionsTest {
     )
 
     @Test
-    fun `ofrece solo las voces del idioma, primero las de la region del libro`() {
-        assertEquals(listOf("es-ES", "es-MX"), options.voices.map { it.id })
+    fun `en espanol ofrece solo Mexico y Estados Unidos, aunque el libro sea de Espana`() {
+        val spanish = options.copy(installed = listOf("es-US", "es-ES", "fr-FR", "es-MX").map { InstalledVoice(it, Locale.forLanguageTag(it)) })
+        assertEquals(listOf("es-MX", "es-US"), spanish.voices.map { it.id })
+        assertEquals(listOf("es-MX"), options.voices.map { it.id })
+    }
+
+    @Test
+    fun `sin voces de Mexico ni Estados Unidos ofrece las demas en espanol`() {
+        val onlySpain = options.copy(installed = listOf("es-ES", "fr-FR").map { InstalledVoice(it, Locale.forLanguageTag(it)) })
+        assertEquals(listOf("es-ES"), onlySpain.voices.map { it.id })
+    }
+
+    @Test
+    fun `en otros idiomas primero la region del libro`() {
+        val french = options.copy(language = Locale.forLanguageTag("fr-FR"))
+        assertEquals(listOf("fr-FR", "fr-CA"), french.voices.map { it.id })
     }
 
     @Test

@@ -46,3 +46,13 @@ Todo pasó salvo lo siguiente. Las soluciones se proponen en el chat del 2026-12
 - **Voz:** la predeterminada del sistema funciona. El usuario quiere voces de español de México o de Estados Unidos, no de España.
 - **Horizontal:** el panel de ajustes es muy pequeño.
 - **Continuo:** un toque accidental en un borde pasa de página. El usuario propone que en ese modo solo se cambie deslizando.
+
+## Después de las correcciones S-1 a S-6 (pendiente, 2026-12-18)
+1. Seleccionar arrastrando hacia abajo un buen trecho: la hoja no debe parpadear.
+2. Resaltar hasta la última palabra de la página, deslizar a la siguiente: su primera palabra queda seleccionada; arrastrar y resaltar en el mismo color. Volver atrás: un solo resaltado continuo.
+3. Seleccionar texto sin resaltar: ningún color con aro.
+4. Crear nota con título y otra con «Omitir»; exportar y revisar el nombre del archivo.
+5. Ajustes → Voz en un libro en español: solo México y Estados Unidos (si están instaladas).
+6. En horizontal, el panel de ajustes a la derecha, de toda la altura.
+7. Modo continuo: tocar los bordes no cambia de página; el toque central muestra los controles.
+8. Borrar y rehacer los resaltados unidos antes de esta versión.

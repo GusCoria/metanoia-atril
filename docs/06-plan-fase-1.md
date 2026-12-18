@@ -65,6 +65,8 @@ Mover un libro entre ubicaciones y eliminar libros (RF-IMP-006): Fase 4. Reparac
 ## Limitaciones conocidas
 - **Dos columnas:** ReadiumCSS solo las permite con 60em de ancho o más (unos 960 px CSS). En un móvil normal se queda en una columna aunque se elija "Dos"; el panel lo explica.
 - **Teclas de volumen en modo continuo:** saltan al capítulo siguiente o anterior en lugar de desplazar una pantalla, porque así interpreta Readium "avanzar" en ese modo.
+- **Bordes en modo continuo** (decisión del usuario, 2026-12-18): tocar los bordes no pasa de página; se cambia deslizando. En paginado siguen funcionando.
+- **Panel de ajustes en horizontal** (2026-12-18): aparece a la derecha, con toda la altura y la mitad del ancho (máximo 560 dp).
 - **Barra de controles:** cuando está visible, tapa la primera línea del texto, porque es una superposición. Desaparece con un toque central.
 
 ## Más lecciones sobre Readium

@@ -30,4 +30,12 @@ class JoinedWithTest {
         assertNull(first.joinedWith(at("Texto. Fin de una página.\n  Principio ", "de la otra.", " Más")))
         assertNull(second.joinedWith(first))
     }
+
+    @Test
+    fun conservaElEspacioQueLaPrimeraSeleccionTraeAlFinal() {
+        // Al arrastrar el tirador hasta el final de la página, la selección suele llevarse el espacio de después.
+        val end = at("la ", "casa ", "y el perro")
+        val start = at("la casa ", "y el", " perro")
+        assertEquals("casa y el", end.joinedWith(start)!!.highlight)
+    }
 }

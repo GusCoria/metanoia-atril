@@ -238,3 +238,17 @@ Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `
 El código del prototipo se quitó; la implementación sigue el orden previsto.
 
 **Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.
+
+## Correcciones tras la prueba en el teléfono (2026-12-18)
+
+Aprobadas por el usuario el 2026-12-18 (S-1 a S-6; en S-4, la opción A).
+
+| # | Cambio | Verificación |
+|---|---|---|
+| S-1 | La hoja de selección ya no salta de arriba abajo mientras se arrastra: espera 0,5 s quieta antes de cambiar de lado y se oculta mientras tanto | Emulador: sin parpadeo al seleccionar. Arrastre largo: falta en el teléfono |
+| S-2 | Si un resaltado llega al final de la página (solo paginado), al pasar a la siguiente se selecciona sola su primera palabra, con tiradores, para seguir arrastrando. Se cancela al retroceder, saltar, cambiar de capítulo o tras 30 s. Al resaltar en el mismo color se une (N-19) | Emulador: «ataque» + «de apoplejí» quedó en un solo resaltado y se dibuja bien en las dos páginas |
+| S-2b | Error en la unión (N-19): se quitaba el espacio final de la primera parte, y Readium resaltaba otro texto. Corregido, con su prueba unitaria | Pruebas unitarias y emulador |
+| S-3 | El aro de color solo aparece si la selección está dentro de un resaltado (su color). «Resaltar» lleva un punto con el último color (cambia N-12 solo en lo visual) | Emulador |
+| S-4 | «Crear nota» (desde la selección o desde un resaltado) pide un título opcional, con el automático como sugerencia. Vacío u «Omitir»: el automático (RF-NOT-007). Cerrar el cuadro sin elegir no crea la nota | Emulador: se guardó «Mi titulo» |
+
+Si en el teléfono se unieron resaltados antes de esta corrección, pueden haber quedado mal: hay que borrarlos y rehacerlos.

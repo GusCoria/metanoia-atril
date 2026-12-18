@@ -192,6 +192,8 @@ class ReaderFragment : Fragment() {
     private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
         boundBook = book
         book.selectable = navigator
+        // Solo en paginado: en continuo, lo que sigue está debajo y se selecciona desplazando.
+        book.selectionContinues = { book.preferences.scroll != true && navigator.selectionContinuesOnNextPage() }
         // Con la hoja de un resaltado abierta, tocar la página solo la cierra.
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.tappedHighlight.getAndUpdate { null } != null
@@ -214,15 +216,19 @@ class ReaderFragment : Fragment() {
         })
         // Toques en los bordes y teclas de dirección cambian de página; un toque en el centro muestra u oculta
         // los controles (RF-LECT-004). El orden importa: el adaptador consume los toques de los bordes.
+        // En continuo los bordes no cuentan (S-6): un toque sin querer saltaba de capítulo. Allí se desliza.
+        val directional = DirectionalNavigationAdapter(
+            object : OverflowableNavigator by navigator {
+                override fun goForward(animated: Boolean): Boolean {
+                    goForwardOrFinish(navigator, book)
+                    return true
+                }
+            },
+        )
         navigator.addInputListener(
-            DirectionalNavigationAdapter(
-                object : OverflowableNavigator by navigator {
-                    override fun goForward(animated: Boolean): Boolean {
-                        goForwardOrFinish(navigator, book)
-                        return true
-                    }
-                },
-            ),
+            object : InputListener by directional {
+                override fun onTap(event: TapEvent): Boolean = book.preferences.scroll != true && directional.onTap(event)
+            },
         )
         navigator.addInputListener(FinishSwipeListener(navigator, book))
         navigator.addInputListener(object : InputListener {
@@ -274,6 +280,7 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
+                launch { book.continueSelection.collectLatest { if (it) continueOnNextPage(navigator, book) } }
                 launch {
                     book.listenRequests.collect {
                         if (ttsController.session.value?.bookId == book.bookId) {
@@ -478,6 +485,26 @@ class ReaderFragment : Fragment() {
         }
     }
 
+    /**
+     * Tras resaltar hasta el final de la página (S-2): si el usuario pasa a la siguiente, se selecciona su primera
+     * palabra para que siga arrastrando. Cualquier otra cosa (volver, saltar, esperar demasiado) lo cancela.
+     */
+    private suspend fun continueOnNextPage(navigator: EpubNavigatorFragment, book: OpenBook) {
+        try {
+            val start = navigator.currentLocator.value
+            val next = withTimeoutOrNull(CONTINUE_WINDOW_MS) { navigator.currentLocator.first { it != start } } ?: return
+            val before = start.locations.progression ?: return
+            val after = next.locations.progression ?: return
+            if (next.href != start.href || after <= before || book.selecting.value) return
+            // La página nueva tiene que estar quieta antes de buscar su primera palabra.
+            delay(REFLOW_SETTLE_MS)
+            navigator.longPressFirstWord()
+        } finally {
+            // Al final y no antes: el cambio lo recibe collectLatest, que cancelaría esta espera.
+            book.continueSelection.value = false
+        }
+    }
+
     private companion object {
         const val NAVIGATOR_TAG = "EpubNavigatorFragment"
         const val SETTINGS_GESTURE_DP = 80
@@ -488,6 +515,7 @@ class ReaderFragment : Fragment() {
         const val PAGE_AT_END_JS = "Math.abs(scrollX) + innerWidth * 1.5 > document.documentElement.scrollWidth"
         const val SCROLL_AT_END_JS = "scrollY + innerHeight + 8 > document.documentElement.scrollHeight"
         const val REFLOW_SETTLE_MS = 400L
+        const val CONTINUE_WINDOW_MS = 30_000L
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
         const val HIGHLIGHT_DECORATION_GROUP = "highlights"

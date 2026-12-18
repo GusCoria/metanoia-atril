@@ -32,9 +32,19 @@ data class VoiceOptions(
     val canSpeak: Boolean,
     val pitchSupported: Boolean,
 ) {
+    /**
+     * Las del idioma del libro. En español, solo las de México y Estados Unidos, en ese orden (S-5, decisión del
+     * usuario 2026-12-18); las demás regiones, solo si no hay ninguna de esas. En otros idiomas, primero la región
+     * del libro.
+     */
     val voices: List<InstalledVoice> = installed
         .filter { isSameLanguage(it.locale, language) }
-        .sortedWith(compareBy({ it.locale.country != language.country }, { it.locale.country }, { it.id }))
+        .let { same ->
+            val regions = PREFERRED_REGIONS[language.language].orEmpty()
+            same.filter { it.locale.country in regions }
+                .sortedWith(compareBy({ regions.indexOf(it.locale.country) }, { it.id }))
+                .ifEmpty { same.sortedWith(compareBy({ it.locale.country != language.country }, { it.locale.country }, { it.id })) }
+        }
 
     /**
      * Voz para un fragmento en [fragment] cuando el usuario no eligió ninguna para ese idioma. Sin voz instalada, lo
@@ -102,6 +112,8 @@ internal fun ReaderSettings.toTtsPreferences() = AndroidTtsPreferences(
     pitch = ttsPitch,
     voices = ttsVoices.entries.associate { (language, id) -> Language(language) to AndroidTtsEngine.Voice.Id(id) },
 )
+
+private val PREFERRED_REGIONS = mapOf("es" to listOf("MX", "US"))
 
 /** Compara sin región. Algunos motores usan códigos de tres letras ("spa") y los libros, de dos ("es"). */
 internal fun isSameLanguage(a: Locale, b: Locale): Boolean =

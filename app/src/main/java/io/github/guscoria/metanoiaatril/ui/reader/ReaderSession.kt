@@ -65,6 +65,13 @@ class OpenBook(
     /** Resaltado tocado: se muestra su hoja (docs/10, etapa 4). Readium lo avisa desde otro hilo. */
     val tappedHighlight = MutableStateFlow<TappedHighlight?>(null)
 
+    /** Pregunta al navegador si la selección sigue en la página siguiente (S-2); null sin vista. */
+    @Volatile
+    var selectionContinues: (suspend () -> Boolean)? = null
+
+    /** Se resaltó hasta el final de la página: al pasar a la siguiente se selecciona su primera palabra (S-2). */
+    val continueSelection = MutableStateFlow(false)
+
     /** Zona del texto seleccionado, en píxeles de la ventana: la hoja se coloca donde no la tape. */
     val selectionArea = MutableStateFlow<RectF?>(null)
 

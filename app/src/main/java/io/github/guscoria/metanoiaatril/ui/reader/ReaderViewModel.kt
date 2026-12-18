@@ -19,6 +19,7 @@ import io.github.guscoria.metanoiaatril.data.highlight.joinedWith
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
+import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,20 +202,42 @@ class ReaderViewModel @AssistedInject constructor(
         openBook?.selectable?.clearSelection()
     }
 
-    /** Guarda la selección como nota (docs/10, N-1: sin abrir el editor, para no interrumpir la lectura). */
+    private val _pendingNote = MutableStateFlow<PendingNote?>(null)
+
+    /** Nota que espera su título (S-4); null si no se está creando ninguna. */
+    val pendingNote: StateFlow<PendingNote?> = _pendingNote.asStateFlow()
+
+    /**
+     * Prepara la selección como nota y pide el título (S-4). Se guarda sin abrir el editor (docs/10, N-1), para no
+     * interrumpir la lectura.
+     */
     fun createNote() {
         viewModelScope.launch {
-            val current = book ?: return@launch
             val locator = selectedLocator() ?: return@launch
             val quote = locator.text.highlight.orEmpty().trim()
             // Se conserva la selección para que se pueda acortar (RF-NOT-008).
             if (quote.length > QUOTE_MAX_CHARS) return@launch showNotice(ReaderNotice.QuoteTooLong)
             clearSelection()
-            val chapter = locator.title ?: openBook?.progress?.value?.chapterTitle
+            _pendingNote.value = PendingNote(quote, locator.title ?: openBook?.progress?.value?.chapterTitle, locator)
+        }
+    }
+
+    /** Guarda la nota pendiente con [title]; vacío: el título automático (RF-NOT-007). */
+    fun saveNote(title: String) {
+        val pending = _pendingNote.getAndUpdate { null } ?: return
+        viewModelScope.launch {
+            val current = book ?: return@launch
             // Salir del lector justo después no debe perder la nota.
-            val id = withContext(NonCancellable) { noteRepository.createFromQuote(current, quote, chapter, locator) }
+            val id = withContext(NonCancellable) {
+                noteRepository.createFromQuote(current, pending.quote, pending.chapter, pending.locator, pending.highlight, title)
+            }
             showNotice(ReaderNotice.NoteSaved(id))
         }
+    }
+
+    /** Cerrar el cuadro del título sin elegir: no se crea la nota. */
+    fun cancelNote() {
+        _pendingNote.value = null
     }
 
     /** Color de "Resaltar" (N-12). */
@@ -228,11 +252,10 @@ class ReaderViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val current = book ?: return@launch
             val locator = selectedLocator() ?: return@launch
+            val continues = openBook?.selectionContinues?.invoke() == true
             clearSelection()
-            val saved = openBook?.highlights?.value.orEmpty().mapNotNull { highlight ->
-                repository.parseLocator(bookId, highlight.locatorJson)?.let { highlight to it }
-            }
-            val enclosing = saved.lastOrNull { (_, range) -> range.href == locator.href && range.text.encloses(locator.text) }
+            val saved = savedHighlights()
+            val enclosing = saved.enclosing(locator)
             // Del mismo color y justo antes o después: se une con él (N-19).
             val joined = saved.firstNotNullOfOrNull { (highlight, range) ->
                 if (highlight.color != color || range.href != locator.href) return@firstNotNullOfOrNull null
@@ -247,7 +270,23 @@ class ReaderViewModel @AssistedInject constructor(
                     else -> highlightRepository.create(current, locator, color, chapter)
                 }
             }
+            openBook?.continueSelection?.value = continues
         }
+    }
+
+    private suspend fun savedHighlights(): List<Pair<HighlightEntity, Locator>> =
+        openBook?.highlights?.value.orEmpty().mapNotNull { highlight ->
+            repository.parseLocator(bookId, highlight.locatorJson)?.let { highlight to it }
+        }
+
+    /** El de más arriba (el más reciente) que contiene [locator] (N-17). */
+    private fun List<Pair<HighlightEntity, Locator>>.enclosing(locator: Locator) =
+        lastOrNull { (_, range) -> range.href == locator.href && range.text.encloses(locator.text) }
+
+    /** Color del resaltado que ya contiene la selección; null si no está resaltada (S-3). */
+    suspend fun selectionHighlightColor(): Int? {
+        val locator = selectedLocator() ?: return null
+        return savedHighlights().enclosing(locator)?.first?.color
     }
 
     fun closeHighlight() {
@@ -276,13 +315,9 @@ class ReaderViewModel @AssistedInject constructor(
     fun convertHighlight(highlight: HighlightEntity) {
         closeHighlight()
         viewModelScope.launch {
-            val current = book ?: return@launch
             val locator = repository.parseLocator(bookId, highlight.locatorJson) ?: return@launch
             if (highlight.text.length > QUOTE_MAX_CHARS) return@launch showNotice(ReaderNotice.QuoteTooLong)
-            val id = withContext(NonCancellable) {
-                noteRepository.createFromQuote(current, highlight.text, highlight.chapter, locator, highlight)
-            }
-            showNotice(ReaderNotice.NoteSaved(id))
+            _pendingNote.value = PendingNote(highlight.text, highlight.chapter, locator, highlight)
         }
     }
 
@@ -434,4 +469,10 @@ class ReaderViewModel @AssistedInject constructor(
         const val TAG = "ReaderViewModel"
         const val SAMPLE_MAX_CHARS = 200
     }
+}
+
+/** Cita que se convertirá en nota cuando el usuario elija el título (S-4). */
+data class PendingNote(val quote: String, val chapter: String?, val locator: Locator, val highlight: HighlightEntity? = null) {
+    /** El título automático, como sugerencia (RF-NOT-007). */
+    val suggestedTitle: String = autoTitle(quote)
 }

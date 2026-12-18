@@ -1,0 +1,120 @@
+package io.github.guscoria.metanoiaatril.ui.reader
+
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.webkit.WebView
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONException
+import org.readium.r2.navigator.epub.EpubNavigatorFragment
+
+/*
+ * Seguir un resaltado en la página siguiente (S-2). Readium solo deja seleccionar lo que se ve y la app no puede poner
+ * una selección con tiradores. Así que, si lo resaltado llega al final de la página, al pasar a la siguiente se
+ * simula una pulsación larga sobre su primera palabra: Android la selecciona como si la hubiera tocado el usuario, que
+ * arrastra el tirador hasta donde quiera. Al resaltarlo en el mismo color se une con lo anterior (N-19).
+ */
+
+/** true si el texto que sigue a la selección ya no está en la página visible (sigue en la siguiente). */
+internal suspend fun EpubNavigatorFragment.selectionContinuesOnNextPage(): Boolean =
+    evaluateJavascript(SELECTION_CONTINUES_JS) == "true"
+
+/** Pulsación larga sobre la primera palabra visible; false si no la encontró. */
+internal suspend fun EpubNavigatorFragment.longPressFirstWord(): Boolean {
+    val point = try {
+        evaluateJavascript(FIRST_WORD_JS)?.takeIf { it.startsWith("[") }?.let(::JSONArray) ?: return false
+    } catch (_: JSONException) {
+        return false
+    }
+    val webView = visibleWebView(view ?: return false) ?: return false
+    // Coordenadas CSS de la página → píxeles de la vista.
+    val ratio = point.getDouble(2).toFloat()
+    val x = point.getDouble(0).toFloat() * ratio
+    val y = point.getDouble(1).toFloat() * ratio
+    val downTime = SystemClock.uptimeMillis()
+    webView.dispatchTouchEvent(touch(downTime, downTime, MotionEvent.ACTION_DOWN, x, y))
+    delay(ViewConfiguration.getLongPressTimeout() + LONG_PRESS_MARGIN_MS)
+    webView.dispatchTouchEvent(touch(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y))
+    return true
+}
+
+/** La página que se ve: el navegador guarda varias a los lados. */
+private fun visibleWebView(root: View): WebView? {
+    val rootRect = Rect().also { root.getGlobalVisibleRect(it) }
+    fun search(view: View): WebView? {
+        if (view is WebView) {
+            val rect = Rect()
+            return view.takeIf { it.isShown && it.getGlobalVisibleRect(rect) && rect.contains(rootRect.centerX(), rootRect.centerY()) }
+        }
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) search(view.getChildAt(i))?.let { return it }
+        return null
+    }
+    return search(root)
+}
+
+private fun touch(downTime: Long, time: Long, action: Int, x: Float, y: Float): MotionEvent {
+    val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
+    val coords = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f }
+    return MotionEvent.obtain(downTime, time, action, 1, arrayOf(properties), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+}
+
+private const val LONG_PRESS_MARGIN_MS = 150L
+
+/** Primer carácter visible tras el final de la selección: si cae fuera de la pantalla, sigue en la página siguiente. */
+private const val SELECTION_CONTINUES_JS = """
+(function () {
+  var s = window.getSelection();
+  if (!s || !s.rangeCount) return false;
+  var r = s.getRangeAt(0);
+  var w = window.innerWidth, h = window.innerHeight;
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var n = r.endContainer, i = r.endOffset;
+  if (n.nodeType !== 3) { walker.currentNode = n.childNodes[i] || n; n = walker.nextNode(); i = 0; } else { walker.currentNode = n; }
+  while (n) {
+    var t = n.textContent;
+    for (; i < t.length; i++) {
+      if (/\S/.test(t[i])) {
+        var c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1);
+        var b = c.getBoundingClientRect();
+        return b.left >= w - 1 || b.top >= h - 1;
+      }
+    }
+    n = walker.nextNode(); i = 0;
+  }
+  return false;
+})()
+"""
+
+/** Centro de la primera palabra visible, en coordenadas CSS, y la escala de la pantalla: [x, y, devicePixelRatio]. */
+private const val FIRST_WORD_JS = """
+(function () {
+  var w = window.innerWidth, h = window.innerHeight;
+  var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  var n;
+  while ((n = walker.nextNode())) {
+    var all = document.createRange(); all.selectNodeContents(n);
+    var rects = all.getClientRects(), visible = false;
+    for (var k = 0; k < rects.length; k++) {
+      var q = rects[k];
+      if (q.width > 0 && q.right > 0 && q.left < w && q.bottom > 0 && q.top < h) { visible = true; break; }
+    }
+    if (!visible) continue;
+    var t = n.textContent;
+    for (var i = 0; i < t.length; i++) {
+      if (!/\S/.test(t[i])) continue;
+      var c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1);
+      var b = c.getBoundingClientRect();
+      if (b.width > 0 && b.left >= 0 && b.right <= w && b.top >= 0 && b.bottom <= h) {
+        return [b.left + b.width / 2, b.top + b.height / 2, window.devicePixelRatio];
+      }
+    }
+  }
+  return null;
+})()
+"""

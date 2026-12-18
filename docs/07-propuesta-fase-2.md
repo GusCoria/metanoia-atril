@@ -28,6 +28,7 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 
 ## 4. Pendientes y puntos a confirmar
 - **Fragmentos en otro idioma** (RF-TTS-011): depende de que Readium exponga el idioma de cada fragmento. Se verificará en el prototipo.
+- **Voces en español** (decisión del usuario, 2026-12-18): solo se ofrecen las de México y Estados Unidos, en ese orden; las de otras regiones, solo si no hay ninguna de esas. "Predeterminada" sigue disponible.
 - **Voces masculinas y femeninas** (RF-TTS-002): Android no lo expone de forma estándar en todos los motores. Si el motor no lo informa, se usará su voz predeterminada, como prevé el requisito.
 - **Auriculares:** hay que validarlo con auriculares reales, de cable y Bluetooth (D-TTS-7). El emulador no lo permite.
 

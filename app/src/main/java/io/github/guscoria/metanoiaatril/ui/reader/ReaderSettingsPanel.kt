@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
@@ -82,13 +83,19 @@ fun ReaderSettingsPanel(
     voice: VoicePanelBook,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    /** En horizontal: panel lateral de toda la altura (S-6). */
+    side: Boolean = false,
 ) {
     // Estado local (no saveable): el panel siempre vuelve a abrir en Texto.
     var tab by remember { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
     // Altura de la ventana real (no de la pantalla): correcto también en ventana múltiple.
     val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * PANEL_MAX_HEIGHT_FRACTION).toDp() }
     Surface(
-        modifier = modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight),
+        modifier = if (side) {
+            modifier.fillMaxHeight().fillMaxWidth(SIDE_PANEL_WIDTH_FRACTION).widthIn(max = 560.dp)
+        } else {
+            modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight)
+        },
         shape = RoundedCornerShape(24.dp),
         tonalElevation = 3.dp,
         shadowElevation = 12.dp,
@@ -146,6 +153,7 @@ private fun DragHandle(onDismiss: () -> Unit) {
 }
 
 private const val PANEL_MAX_HEIGHT_FRACTION = 0.45f
+private const val SIDE_PANEL_WIDTH_FRACTION = 0.5f
 private val DISMISS_DRAG = 48.dp
 
 @OptIn(ExperimentalLayoutApi::class)
