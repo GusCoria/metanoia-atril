@@ -47,6 +47,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.epub.css.Color as CssColor
+import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
@@ -140,6 +141,9 @@ class ReaderFragment : Fragment() {
         // primera maquetación, el texto se repagina y la posición restaurada retrocede una página.
         configuration = EpubNavigatorFragment.Configuration().apply {
             shouldApplyInsetsPadding = false
+            // Al 30 % de Readium los resaltados apenas se veían en los temas claros (docs/10, N-20). Afecta también a
+            // la frase que lee la voz, que usa el mismo estilo.
+            decorationTemplates = HtmlDecorationTemplates.defaultTemplates(alpha = HIGHLIGHT_ALPHA)
             selectionActionModeCallback = SelectionCallback(book)
             // Fijos para todos los temas: el azul de selección de Tinta azul (docs/08) con texto oscuro se lee sobre
             // cualquier fondo. Readium deja el color del texto, que en los temas oscuros es claro y no se leía.
@@ -177,6 +181,8 @@ class ReaderFragment : Fragment() {
         boundBook?.let {
             it.selectable = null
             it.selecting.value = false
+            // Al girar, el texto se reacomoda y el lugar del resaltado tocado ya no vale.
+            it.tappedHighlight.value = null
         }
         boundBook = null
         super.onDestroyView()
@@ -294,8 +300,7 @@ class ReaderFragment : Fragment() {
                 val host = activity as? VolumeKeyHost
                 try {
                     settingsRepository.settings.collect { settings ->
-                        markTint = settings.theme.accent.toArgb()
-                        highlightTint = settings.theme.accent.copy(alpha = HIGHLIGHT_ALPHA).toArgb()
+                        accentTint = settings.theme.accent.toArgb()
                         val preferences = settings.toEpubPreferences()
                         val changed = preferences != book.preferences
                         // RF-LECT-009: el panel no hace perder la posición. Tras repaginar, Readium conserva la fracción
@@ -371,9 +376,8 @@ class ReaderFragment : Fragment() {
 
     private var boundNavigatorJob: Job? = null
 
-    private var highlightTint = 0
-
-    private var markTint = 0
+    /** Color del tema para la frase que lee la voz y la marca de dónde se quedó. */
+    private var accentTint = 0
 
     /** Si la marca está a la vista, se sigue desde su frase; si no, desde el primer párrafo visible. */
     private suspend fun listeningStart(navigator: EpubNavigatorFragment, book: OpenBook): Locator? {
@@ -423,10 +427,10 @@ class ReaderFragment : Fragment() {
         val utterances = ttsController.session
             .flatMapLatest { session ->
                 if (session?.bookId == book.bookId) {
-                    session.navigator.location.map { it.utteranceLocator to Decoration.Style.Highlight(tint = highlightTint) }
+                    session.navigator.location.map { it.utteranceLocator to Decoration.Style.Highlight(tint = accentTint) }
                 } else {
                     repository.observeTtsPosition(book.bookId)
-                        .map { last -> last?.let { it to Decoration.Style.Underline(tint = markTint) } }
+                        .map { last -> last?.let { it to Decoration.Style.Underline(tint = accentTint) } }
                 }
             }
             .distinctUntilChanged()
@@ -489,7 +493,7 @@ class ReaderFragment : Fragment() {
         const val HIGHLIGHT_DECORATION_GROUP = "highlights"
         const val SELECTION_POLL_MS = 300L
         const val FOLLOW_INTERVAL_MS = 1_000L
-        const val HIGHLIGHT_ALPHA = 0.3f
+        const val HIGHLIGHT_ALPHA = 0.45
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
 
         /**

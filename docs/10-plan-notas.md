@@ -207,7 +207,16 @@ El riesgo es el toque sobre un resaltado: el lector ya usa los toques para pasar
 |---|---|---|
 | N-17 | **Seleccionar texto ya resaltado** | Si la selección cae entera dentro de un resaltado, tocar un color o "Resaltar" cambia el color de ese resaltado en lugar de crear otro. **Cambia lo que fijó `03`** ("superposición permitida"): solo se crea un resaltado encima si la selección se sale del existente. Si varios la contienen, se cambia el de más arriba (el más reciente) |
 | N-19 | **Resaltar un pasaje que sigue en la página siguiente** | Readium solo deja seleccionar lo que se ve en pantalla, en paginado y en continuo (no es de Atril: pasaba antes de la etapa 4). Solución: si se resalta en el **mismo color** un fragmento que va justo antes o justo después de un resaltado (solo espacios o puntuación en medio), se une con él en un solo resaltado, que conserva su id y su nota. Comprobado en el emulador: Readium lo dibuja en las dos páginas y tras un cambio de párrafo |
+| N-20 | **Resaltados más visibles** (2026-12-17, tras la verificación) | Al 30 % de opacidad de Readium el azul apenas se veía en Tinta azul (claro y noche). El usuario eligió, tras ver la comparación en el emulador: opacidad al **45 %** para todos los resaltados (también la frase que lee la voz, que usa el mismo estilo) y el azul pasa a **"azul vivo" `#5E9EE6`**. La base de datos v10 cambia al nuevo azul los resaltados y las notas que tenían el anterior (`#9CC7EC`), y el último color usado se traduce al leerlo |
 | N-18 | **Mover un resaltado** (ampliarlo o acortarlo) | No hay acción propia: se elimina (con Deshacer) y se vuelve a resaltar. "Ajustar" con tiradores queda como **propuesta** para la Fase 6, con Mis marcadores: Readium no permite poner una selección desde la app |
+
+### Verificación de la etapa 4 (2026-12-17)
+En el emulador, con El idiota:
+- **Migración con datos reales:** copias del mismo día en v8 y en v4 pasan a v9 sin perder filas y la app abre sin errores.
+- **Girar:** con el panel de un resaltado abierto, el panel seguía abierto en el lugar de antes, aunque el texto se había reacomodado. Corregido: se cierra al girar, igual que la selección. En horizontal, la hoja de selección no tapa lo seleccionado.
+- **Voz en marcha:** "Elegir frase" sobre un resaltado elige la frase y no abre el panel; la frase leída y el resaltado se ven a la vez. Con la voz sonando, tocar un resaltado abre su panel.
+- **Temas:** en Nogal (claro) y Lacre noche (oscuro) se distinguen los cinco colores. En el claro, el azul era el más tenue: se corrigió con N-20.
+- **No probado:** modo continuo en horizontal y un teléfono real.
 
 ### Prototipo del toque: resultado (2026-12-17)
 Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `addDecorationListener`), en el emulador con El idiota:

@@ -8,7 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -27,6 +27,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 7, to = 8),
         // 8 → 9: añade los resaltados (highlights) y, en las notas, el resaltado del que vienen (RF-NOT-005).
         AutoMigration(from = 8, to = 9),
+        // 9 → 10: cambia el azul de los resaltados por el "azul vivo" (docs/10, N-20). El esquema no cambia.
+        AutoMigration(from = 9, to = 10, spec = BrighterBlue::class),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -56,5 +58,17 @@ internal class CopyNoteLinks : AutoMigrationSpec {
             "UPDATE notes SET linked_book_hash = book_hash, linked_book_title = book_title, " +
                 "linked_book_authors = book_authors, linked_chapter = chapter",
         )
+    }
+}
+
+/** Azul de resaltado hasta la versión 9 de la base de datos (0xFF9CC7EC). */
+const val OLD_BLUE: Int = 0xFF9CC7EC.toInt()
+
+/** Los resaltados azules, y las notas que vienen de ellos, pasan al azul nuevo. */
+internal class BrighterBlue : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        val blue = 0xFF5E9EE6.toInt()
+        db.execSQL("UPDATE highlights SET color = ? WHERE color = ?", arrayOf(blue, OLD_BLUE))
+        db.execSQL("UPDATE notes SET highlight_color = ? WHERE highlight_color = ?", arrayOf(blue, OLD_BLUE))
     }
 }
