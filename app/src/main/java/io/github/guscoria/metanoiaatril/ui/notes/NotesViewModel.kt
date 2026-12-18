@@ -1,5 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import kotlinx.coroutines.flow.first
+import io.github.guscoria.metanoiaatril.data.note.ExportedNote
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.assisted.Assisted
@@ -269,6 +271,13 @@ class NoteViewModel @AssistedInject constructor(
     fun onContentChange(markdown: String) = edits.update { it.copy(content = markdown) }
 
     fun onTitleChange(title: String) = edits.update { it.copy(title = title) }
+
+    /** La nota con lo último que se escribió, para exportarla (RF-NOT-021). */
+    suspend fun exported(): ExportedNote? {
+        save()
+        val note = notes.observeNote(noteId).first() ?: return null
+        return ExportedNote(note, card.value?.tags.orEmpty().map { it.name })
+    }
 
     /** Al salir de la pantalla o de la app: lo escrito no se pierde (RF-NOT-010). */
     fun flush() {

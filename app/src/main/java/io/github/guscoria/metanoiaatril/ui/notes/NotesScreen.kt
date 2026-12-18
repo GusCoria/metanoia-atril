@@ -1,5 +1,8 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.HorizontalDivider
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
@@ -144,6 +147,15 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
             onDismiss = { showTags = false },
         )
     }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Lo que se ve y en su orden: la exportación respeta la vista, la búsqueda y el filtro (RF-NOT-021).
+    val visible = remember(cards, byBook) {
+        cards.orEmpty().let { list -> if (byBook) groupByBook(list).flatMap { s -> s.chapters.flatMap(ChapterNotes::cards) } else list }
+    }
+    fun export(notes: List<NoteCard>) {
+        scope.launch { context.shareMarkdown(notes.exported()) }
+    }
     val snackbar = remember { SnackbarHostState() }
     val deletedTag by viewModel.deletedTag.collectAsStateWithLifecycle()
     val tagDeleted = stringResource(R.string.tags_deleted)
@@ -164,6 +176,12 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     IconButton(onClick = { batchUntagging = true }) {
                         Icon(painterResource(R.drawable.ic_label_off), contentDescription = stringResource(R.string.notes_untag_selected))
                     }
+                    IconButton(onClick = {
+                        export(visible.filter { it.note.id in selection })
+                        viewModel.clearSelection()
+                    }) {
+                        Icon(painterResource(R.drawable.ic_export), contentDescription = stringResource(R.string.notes_export))
+                    }
                     IconButton(onClick = viewModel::deleteSelected) {
                         Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.notes_delete))
                     }
@@ -182,7 +200,11 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     IconButton(onClick = onOpenTrash) {
                         Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.trash_title))
                     }
-                    ViewMenu(byBook, viewModel::showByBook)
+                    ViewMenu(
+                        byBook,
+                        viewModel::showByBook,
+                        onExport = { export(visible) }.takeIf { visible.isNotEmpty() },
+                    )
                 },
             )
         },
@@ -257,9 +279,9 @@ private fun SearchBar(query: String, onChange: (String) -> Unit, onClose: () -> 
     )
 }
 
-/** "Recientes" o "Por libro" (N-9). */
+/** "Recientes" o "Por libro" (N-9) y exportar lo que se ve (N-16). */
 @Composable
-private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit) {
+private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit, onExport: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -276,6 +298,16 @@ private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit) {
                     },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.notes_export_visible)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
+                enabled = onExport != null,
+                onClick = {
+                    open = false
+                    onExport?.invoke()
+                },
+            )
         }
     }
 }
@@ -453,6 +485,7 @@ private fun EmptyNotes(modifier: Modifier) {
 fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val editor = remember { NoteEditorState() }
     // Una sola vez: al girar o volver a la nota no se abre otra vez el teclado.
     var focusEditor by rememberSaveable { mutableStateOf(isNew) }
@@ -493,6 +526,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                         IconButton(onClick = { viewModel.delete(onBack) }) {
                             Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.notes_delete))
                         }
+                        ExportMenu(onExport = { scope.launch { viewModel.exported()?.let { context.shareMarkdown(listOf(it)) } } })
                     }
                 },
             )
@@ -687,3 +721,24 @@ private fun Modifier.highlightBar(color: Int?): Modifier =
     if (color == null) this else drawBehind {
         drawRoundRect(Color(color), size = Size(4.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx()))
     }.padding(start = 12.dp)
+
+/** Menú del detalle: "Exportar" la nota como archivo .md (N-16); "Compartir" sigue enviando texto. */
+@Composable
+private fun ExportMenu(onExport: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.notes_export)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
+                onClick = {
+                    open = false
+                    onExport()
+                },
+            )
+        }
+    }
+}

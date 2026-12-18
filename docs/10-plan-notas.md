@@ -181,18 +181,18 @@ Base de datos v9, solo añade: tabla `highlights` (UUID, huella del libro, ubica
 
 Mi texto, con **negrita** y *cursiva*.
 
-- Libro: Cien años de soledad
-- Autor: Gabriel García Márquez
-- Capítulo: I
-- Página: 12
-- Etiquetas: soledad, vejez
-- Creada: 2026-12-17 10:30
-- Modificada: 2026-12-18 09:12
+* Libro: Cien años de soledad
+* Autor: Gabriel García Márquez
+* Capítulo: I
+* Página: 12
+* Etiquetas: soledad, vejez
+* Creada: 2026-12-17 10:30
+* Modificada: 2026-12-18 09:12
 
 ## Ideas sobre la soledad
 …
 ```
-Una sola nota empieza en `# Título` y no lleva índice. Los campos vacíos se omiten. Si la nota se asoció después a otro libro, se añade "Original: libro · capítulo". El archivo se llama como la nota, o `notas.md` si son varias.
+Los datos van con `*` y no con `-` (cambio del 2026-12-17, al implementarlo): si el texto termina en una lista, Markdown uniría las dos listas si llevaran el mismo signo. Una sola nota empieza en `# Título` y no lleva índice. Los campos vacíos se omiten. Si la nota se asoció después a otro libro, se añade "Original: libro · capítulo". El archivo se llama como la nota, o `notas.md` si son varias.
 
 ### Riesgo principal y orden
 El riesgo es el toque sobre un resaltado: el lector ya usa los toques para pasar página y mostrar los controles, y hay que comprobar que tocar un resaltado no haga también eso. Se prueba primero.

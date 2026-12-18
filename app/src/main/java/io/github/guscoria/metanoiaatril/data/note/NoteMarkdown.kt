@@ -55,18 +55,33 @@ object NoteMarkdown {
     /** Texto sin marcas, para las fichas y la búsqueda. */
     fun plainText(markdown: String): String = read(markdown).joinToString("\n") { it.text }
 
-    // shortcut: las marcas se abren y cierran donde cambia el formato, aunque toquen un espacio; otros lectores de
-    // Markdown pueden no reconocerlas ahí. Revisar al exportar (etapa 4).
     private fun writeInline(runs: List<TextRun>): String {
         val out = StringBuilder()
         var open = emptySet<InlineStyle>()
-        for (run in runs.filter { it.text.isNotEmpty() }) {
+        for (run in runs.filter { it.text.isNotEmpty() }.spacesOutside()) {
             out.append(markers(open, run.styles))
             open = run.styles
             run.text.forEach { c -> if (c in ESCAPED) out.append('\\').append(c) else out.append(c) }
         }
         out.append(markers(open, emptySet()))
         return escapeLineStart(out.toString())
+    }
+
+    /**
+     * Los espacios del borde de un tramo con formato pasan fuera de sus marcas: "**hola **mundo" no es negrita para
+     * otros lectores de Markdown, "**hola** mundo" sí. Solo conservan el formato que comparten con el tramo vecino.
+     */
+    private fun List<TextRun>.spacesOutside(): List<TextRun> = flatMapIndexed { i, run ->
+        val previous = getOrNull(i - 1)?.styles.orEmpty()
+        val next = getOrNull(i + 1)?.styles.orEmpty()
+        val leading = run.text.takeWhile(Char::isWhitespace)
+        if (leading.length == run.text.length) return@flatMapIndexed listOf(TextRun(run.text, run.styles intersect previous intersect next))
+        val trailing = run.text.takeLastWhile(Char::isWhitespace)
+        listOf(
+            TextRun(leading, run.styles intersect previous),
+            TextRun(run.text.substring(leading.length, run.text.length - trailing.length), run.styles),
+            TextRun(trailing, run.styles intersect next),
+        ).filter { it.text.isNotEmpty() }
     }
 
     private fun markers(from: Set<InlineStyle>, to: Set<InlineStyle>): String =

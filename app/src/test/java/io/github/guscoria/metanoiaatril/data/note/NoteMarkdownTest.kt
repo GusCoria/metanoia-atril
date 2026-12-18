@@ -14,7 +14,7 @@ class NoteMarkdownTest {
     private val note = listOf(
         TextBlock(PARAGRAPH, listOf(TextRun("Releer "), TextRun("despacio", setOf(BOLD)), TextRun(" y "), TextRun("con calma", setOf(BOLD, ITALIC)))),
         TextBlock(BULLET, listOf(TextRun("Niebla"))),
-        TextBlock(BULLET, listOf(TextRun("San Manuel", setOf(UNDERLINE)), TextRun(" Bueno", setOf(ITALIC, UNDERLINE)))),
+        TextBlock(BULLET, listOf(TextRun("San Manuel ", setOf(UNDERLINE)), TextRun("Bueno", setOf(ITALIC, UNDERLINE)))),
         TextBlock(NUMBERED, listOf(TextRun("Primero"))),
         TextBlock(NUMBERED, listOf(TextRun("Segundo"))),
         TextBlock(QUOTE, listOf(TextRun("Lo que no se dice, se pierde."))),
@@ -28,7 +28,7 @@ class NoteMarkdownTest {
             Releer **despacio** y ***con calma***
 
             - Niebla
-            - <u>San Manuel* Bueno*</u>
+            - <u>San Manuel *Bueno*</u>
 
             1. Primero
             2. Segundo
@@ -39,6 +39,12 @@ class NoteMarkdownTest {
             """.trimIndent(),
             NoteMarkdown.write(note),
         )
+    }
+
+    @Test
+    fun `los espacios del borde quedan fuera de las marcas`() {
+        val runs = listOf(TextRun("hola ", setOf(BOLD)), TextRun("mundo"), TextRun(" y ", setOf(ITALIC)), TextRun("fin", setOf(ITALIC)))
+        assertEquals("**hola** mundo *y fin*", NoteMarkdown.write(listOf(TextBlock(PARAGRAPH, runs))))
     }
 
     @Test
