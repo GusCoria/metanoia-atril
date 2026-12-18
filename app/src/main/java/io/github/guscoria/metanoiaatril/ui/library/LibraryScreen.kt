@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -33,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +60,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +71,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.LibrarySort
+import io.github.guscoria.metanoiaatril.data.book.SortField
+import io.github.guscoria.metanoiaatril.data.book.StateFilter
+import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
@@ -74,8 +83,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Biblioteca en cuadrícula o lista (RF-BIB-001), con lo último leído primero.
- * Orden, filtros y colecciones llegan en la Fase 4 (RF-BIB-003..006).
+ * Biblioteca en cuadrícula o lista (RF-BIB-001), con orden elegible (RF-BIB-003) y filtro por estado (RF-BIB-005).
+ * Búsqueda, otros filtros y colecciones llegan más adelante en la Fase 4 (docs/11).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,6 +96,9 @@ fun LibraryScreen(
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val shelf by viewModel.shelf.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
     var confirming by remember { mutableStateOf<BookEntity?>(null) }
@@ -110,6 +122,7 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.library_title)) },
                 actions = {
+                    if (!books.isNullOrEmpty()) sort?.let { SortMenu(it, viewModel::setSort) }
                     grid?.let { isGrid ->
                         IconButton(onClick = { viewModel.setGrid(!isGrid) }) {
                             Icon(
@@ -136,7 +149,21 @@ fun LibraryScreen(
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 emptyList<BookEntity>() -> EmptyLibrary(onImport)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
-                else -> grid?.let { BookCollection(current, it, onOpenBook, onChangeState = { book -> confirming = book }) }
+                else -> {
+                    StateFilters(filter, viewModel::toggleFilter)
+                    val visible = shelf
+                    when {
+                        visible == null -> Unit
+                        visible.isEmpty() -> Text(
+                            stringResource(R.string.library_filter_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                        )
+                        else -> grid?.let { BookCollection(visible, it, onOpenBook, onChangeState = { book -> confirming = book }) }
+                    }
+                }
             }
         }
     }
@@ -155,6 +182,74 @@ fun LibraryScreen(
         )
     }
 }
+
+/** Botón "Ordenar": tocar el criterio elegido invierte el sentido (O-1). */
+@Composable
+private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.library_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            SortField.entries.forEach { field ->
+                val chosen = field == sort.field
+                val direction = stringResource(if (sort.ascending) R.string.library_sort_ascending else R.string.library_sort_descending)
+                DropdownMenuItem(
+                    text = { Text(stringResource(field.label)) },
+                    trailingIcon = if (chosen) {
+                        { Icon(painterResource(if (sort.ascending) R.drawable.ic_arrow_upward else R.drawable.ic_arrow_downward), contentDescription = null) }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        open = false
+                        onSort(if (chosen) sort.copy(ascending = !sort.ascending) else LibrarySort(field, ascending = field.ascendingFirst))
+                    },
+                    modifier = Modifier.semantics {
+                        selected = chosen
+                        if (chosen) stateDescription = direction
+                    },
+                )
+            }
+        }
+    }
+}
+
+private val SortField.label
+    get() = when (this) {
+        SortField.ADDED -> R.string.library_sort_added
+        SortField.TITLE -> R.string.library_sort_title
+        SortField.AUTHOR -> R.string.library_sort_author
+        SortField.LAST_READ -> R.string.library_sort_last_read
+    }
+
+/** Al elegir un criterio nuevo: A→Z para textos y lo más reciente primero para fechas. */
+private val SortField.ascendingFirst get() = this == SortField.TITLE || this == SortField.AUTHOR
+
+/** Un estado a la vez; tocar el activo lo quita. */
+@Composable
+private fun StateFilters(filter: StateFilter?, onToggle: (StateFilter) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StateFilter.entries.forEach { state ->
+            FilterChip(
+                selected = filter == state,
+                onClick = { onToggle(state) },
+                label = { Text(stringResource(state.label)) },
+            )
+        }
+    }
+}
+
+private val StateFilter.label
+    get() = when (this) {
+        StateFilter.NOT_STARTED -> R.string.library_filter_not_started
+        StateFilter.IN_PROGRESS -> R.string.library_filter_in_progress
+        StateFilter.FINISHED -> R.string.library_filter_finished
+    }
 
 @Composable
 private fun ImportProgress(state: ImportState.InProgress) {
@@ -343,7 +438,5 @@ internal fun Cover(book: BookEntity, modifier: Modifier) {
 }
 
 private val COVER_SHAPE = RoundedCornerShape(4.dp)
-
-private val BookEntity.isStarted get() = locatorJson != null
 
 private val BookEntity.percent get() = (progression * 100).roundToInt()

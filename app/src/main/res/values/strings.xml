@@ -11,13 +11,24 @@
     <string name="library_finished">Terminado</string>
     <string name="library_book_options">Opciones del libro</string>
     <string name="library_mark_finished">Marcar como terminado</string>
-    <string name="library_mark_finished_detail">«%1$s» aparecerá como terminado, al final de la biblioteca.</string>
+    <string name="library_mark_finished_detail">«%1$s» aparecerá como terminado.</string>
     <string name="library_mark_finished_confirm">Marcar</string>
     <string name="library_restart">Empezar a leer de nuevo</string>
     <string name="library_restart_detail">«%1$s» dejará de estar terminado y se abrirá desde el principio. Se borrarán el progreso y la marca de lectura.</string>
     <string name="library_restart_confirm">Empezar de nuevo</string>
     <string name="library_show_grid">Ver en cuadrícula</string>
     <string name="library_show_list">Ver en lista</string>
+    <string name="library_sort">Ordenar</string>
+    <string name="library_sort_added">Fecha de incorporación</string>
+    <string name="library_sort_title">Título</string>
+    <string name="library_sort_author">Autor</string>
+    <string name="library_sort_last_read">Última lectura</string>
+    <string name="library_sort_ascending">Ascendente</string>
+    <string name="library_sort_descending">Descendente</string>
+    <string name="library_filter_not_started">Sin empezar</string>
+    <string name="library_filter_in_progress">En progreso</string>
+    <string name="library_filter_finished">Terminados</string>
+    <string name="library_filter_empty">No hay libros en este estado.</string>
     <string name="library_progress">%1$d %%</string>
     <string name="library_cover_description">Portada de %1$s</string>
 

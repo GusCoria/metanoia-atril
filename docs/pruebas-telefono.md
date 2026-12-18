@@ -1,0 +1,39 @@
+# Pruebas en el teléfono (APK 0.2.0, 2026-12-18)
+
+Este documento junta lo que ya se comprobó sin tu teléfono y lo que solo puedes comprobar tú. Sustituye las listas de `07 §9` y `10, «Prueba en el teléfono»`, que se quedan como historial.
+
+## Ya comprobado (no hace falta repetirlo)
+
+**Pruebas automáticas (2026-12-18):**
+- 52 pruebas unitarias, 0 fallos: títulos y formato de las notas, exportar a Markdown, unir resaltados, temporizador de sueño, frases de la voz, minutos de lectura, ajustes del lector.
+- 20 pruebas en el emulador (API 37), 0 fallos, con una base de datos en memoria: libros, notas, resaltados, sesiones de lectura y ajustes del lector.
+- Lint: 0 errores (7 avisos menores).
+
+**En el emulador, con tus libros (17/12):**
+- Migración de la base de datos de las versiones 4 y 8 a la actual, sin perder datos.
+- Crear, editar, eliminar y deshacer notas; papelera, etiquetas, búsqueda, vista por libro y selección múltiple.
+- Resaltar, cambiar el color, unir resaltados seguidos y crear una nota desde un resaltado.
+- Los cinco colores en un tema claro (Nogal) y en uno oscuro (Lacre noche).
+- Girar la pantalla con paneles abiertos; restaurar después de que Android cierre la app.
+- Voz: elegir frase, leer con resaltados, temporizador de sueño y lectura en segundo plano.
+
+**Por ti (17/12):** botones de los auriculares; al desconectar los auriculares, la voz se pausa.
+
+## Solo puedes comprobarlo tú (necesario)
+
+Marca cada prueba y dime solo las que fallen.
+
+1. [ ] **Actualizar sin perder nada.** Instala la 0.2.0 encima de la que ya tienes, sin desinstalarla. Deben seguir ahí tus libros, la página donde ibas y tus ajustes. *(Es la más importante: si falla, se pueden perder datos.)*
+2. [ ] **Seleccionar con el dedo.** Mantén pulsada una palabra, amplía la selección con los tiradores y toca un color. El panel no debe tapar el texto seleccionado.
+3. [ ] **Tocar un resaltado.** Se abre su panel y no pasa de página.
+4. [ ] **Colores a la luz real.** Con tu tema de siempre, los cinco colores se distinguen de día y de noche.
+5. [ ] **Exportar.** En una nota: ⋮ → Exportar → elige una app (Archivos, Drive, un editor). El archivo .md se abre y se lee bien.
+6. [ ] **Notificación de la voz.** Con la voz leyendo, baja la barra y bloquea el teléfono: deben verse los botones anterior, pausa y siguiente, y deben funcionar.
+7. [ ] **Llamada.** Pídele a alguien que te llame mientras lee la voz: debe pausarse y no reanudarse sola al colgar. Un mensaje con sonido no la pausa.
+8. [ ] **Auriculares Bluetooth.** Si tienes: apágalos mientras lee la voz. Debe pausarse y no seguir por el altavoz.
+
+## Opcional
+
+- Si tu teléfono es Samsung: en Ajustes → Voz, elegir el motor de Samsung y que lea.
+- Modo continuo en horizontal, con selección de texto.
+- Con TalkBack activado: moverse por la biblioteca y las notas.

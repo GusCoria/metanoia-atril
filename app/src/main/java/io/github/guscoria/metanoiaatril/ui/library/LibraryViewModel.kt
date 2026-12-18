@@ -7,6 +7,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
+import io.github.guscoria.metanoiaatril.data.book.LibrarySort
+import io.github.guscoria.metanoiaatril.data.book.StateFilter
+import io.github.guscoria.metanoiaatril.data.book.arranged
+import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import javax.inject.Inject
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -41,6 +46,30 @@ class LibraryViewModel @Inject constructor(
     /** Cuadrícula o lista; null hasta leer la última elección. */
     val grid: StateFlow<Boolean?> = librarySettings.grid
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Orden elegido; null hasta leerlo. */
+    val sort: StateFlow<LibrarySort?> = librarySettings.sort
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    // Sin guardar: un filtro olvidado al reabrir la app haría creer que faltan libros.
+    private val _filter = MutableStateFlow<StateFilter?>(null)
+    val filter: StateFlow<StateFilter?> = _filter.asStateFlow()
+
+    private val collator = spanishCollator()
+
+    /** Libros filtrados y ordenados; null mientras se carga la biblioteca o el orden. */
+    val shelf: StateFlow<List<BookEntity>?> = combine(books, sort, _filter) { all, order, state ->
+        if (all == null || order == null) null else all.arranged(order, state, collator)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun setSort(sort: LibrarySort) {
+        viewModelScope.launch { librarySettings.setSort(sort) }
+    }
+
+    /** Tocar el filtro activo lo quita. */
+    fun toggleFilter(state: StateFilter) {
+        _filter.value = if (_filter.value == state) null else state
+    }
 
     fun setGrid(grid: Boolean) {
         viewModelScope.launch { librarySettings.setGrid(grid) }

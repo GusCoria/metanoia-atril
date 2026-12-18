@@ -14,6 +14,8 @@ Contexto reunido para continuar el desarrollo (también para Claude Code). Orden
 | `08-diseno.md` | Dirección de diseño aprobada y estado de cada etapa. Maqueta en `diseno/atril-aves.html` | Diseño (sobre la maqueta) |
 | `09-sesiones-de-lectura.md` | Registro del tiempo leído y escuchado: reglas, datos y pendientes | Máxima para las sesiones |
 | `10-plan-notas.md` | Fase 3 (notas) por etapas: decisiones aprobadas y estado de cada etapa | Máxima para las notas |
+| `11-plan-fase-4.md` | Fase 4 (biblioteca completa) por etapas; empieza con ordenar | Máxima para la Fase 4 |
+| `pruebas-telefono.md` | Qué ya se comprobó y qué falta probar en el teléfono real (APK 0.2.0) | Pruebas pendientes |
 | `00-descripcion-proyecto.md` | Descripción y alcance de la primera etapa | Contexto |
 
 Las reglas de trabajo están en `../CLAUDE.md`.
