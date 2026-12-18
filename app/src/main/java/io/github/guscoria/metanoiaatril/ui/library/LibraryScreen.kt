@@ -41,6 +41,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +51,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -130,6 +134,20 @@ fun LibraryScreen(
     /** Libro cuyas colecciones se están eligiendo. */
     var choosingCollections by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    /** Libro cuya eliminación espera confirmación. */
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val suspendedNotes by viewModel.suspendedNotes.collectAsStateWithLifecycle()
+    val recovering by viewModel.recovering.collectAsStateWithLifecycle()
+
+    val snackbar = remember { SnackbarHostState() }
+    val fileNotDeleted by viewModel.fileNotDeleted.collectAsStateWithLifecycle()
+    val fileNotDeletedMessage = stringResource(R.string.library_delete_file_failed)
+    LaunchedEffect(fileNotDeleted) {
+        if (!fileNotDeleted) return@LaunchedEffect
+        snackbar.showSnackbar(fileNotDeletedMessage, duration = SnackbarDuration.Long)
+        viewModel.onFileNotDeletedShown()
+    }
+
     // Colección tocada en la pantalla Colecciones.
     LaunchedEffect(pendingCollection) {
         if (pendingCollection != null) {
@@ -153,6 +171,7 @@ fun LibraryScreen(
     val onImport = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (searching) {
                 SearchBar(filters.query, stringResource(R.string.library_search_hint), viewModel::setQuery, onClose = closeSearch)
@@ -216,6 +235,9 @@ fun LibraryScreen(
                                 onChangeState = { book -> confirming = book },
                                 onToggleFavorite = { book -> viewModel.setFavorite(book.id, !book.favorite) },
                                 onChooseCollections = { book -> choosingCollections = book.id },
+                                suspendedCount = { book -> suspendedNotes[book.contentHash]?.size ?: 0 },
+                                onRecoverNotes = { book -> viewModel.askToRecoverNotes(book.id) },
+                                onDelete = { book -> deletingId = book.id },
                             )
                         }
                     }
@@ -238,6 +260,27 @@ fun LibraryScreen(
             onCreate = { viewModel.addToNewCollection(book, it) },
             onDismiss = { choosingCollections = null },
         )
+    }
+    books?.find { it.id == deletingId }?.let { book ->
+        DeleteBookDialog(
+            book,
+            onConfirm = { alsoExternal ->
+                deletingId = null
+                viewModel.deleteBook(book, alsoExternal)
+            },
+            onDismiss = { deletingId = null },
+        )
+    }
+    // Uno a uno: el primero que siga teniendo notas pendientes.
+    books?.firstOrNull { it.id in recovering && it.contentHash in suspendedNotes }?.let { book ->
+        key(book.id) {
+            RecoverNotesDialog(
+                book,
+                suspendedNotes.getValue(book.contentHash),
+                onConfirm = { recovered, rejected -> viewModel.recoverNotes(book.id, recovered, rejected) },
+                onPostpone = { viewModel.postponeRecovery(book.id) },
+            )
+        }
     }
     confirming?.let { book ->
         ReadingStateDialog(
@@ -356,6 +399,9 @@ private fun BookCollection(
     onChangeState: (BookEntity) -> Unit,
     onToggleFavorite: (BookEntity) -> Unit,
     onChooseCollections: (BookEntity) -> Unit,
+    suspendedCount: (BookEntity) -> Int,
+    onRecoverNotes: (BookEntity) -> Unit,
+    onDelete: (BookEntity) -> Unit,
 ) {
     val side = if (grid) 16.dp else 0.dp
     LazyVerticalGrid(
@@ -374,6 +420,9 @@ private fun BookCollection(
                 onChangeState = { onChangeState(book) },
                 onToggleFavorite = { onToggleFavorite(book) },
                 onChooseCollections = { onChooseCollections(book) },
+                suspendedCount = suspendedCount(book),
+                onRecoverNotes = { onRecoverNotes(book) },
+                onDelete = { onDelete(book) },
             ) {
                 if (grid) {
                     BookCell(book)
@@ -394,6 +443,9 @@ private fun BookWithMenu(
     onChangeState: () -> Unit,
     onToggleFavorite: () -> Unit,
     onChooseCollections: () -> Unit,
+    suspendedCount: Int,
+    onRecoverNotes: () -> Unit,
+    onDelete: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -425,6 +477,22 @@ private fun BookWithMenu(
                 onClick = {
                     open = false
                     onChooseCollections()
+                },
+            )
+            if (suspendedCount > 0) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.recover_menu, suspendedCount)) },
+                    onClick = {
+                        open = false
+                        onRecoverNotes()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_delete)) },
+                onClick = {
+                    open = false
+                    onDelete()
                 },
             )
         }

@@ -34,4 +34,9 @@ data class BookEntity(
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     /** Libro favorito (RF-BIB-002, docs/11 F-5). */
     @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    /**
+     * Cuándo se eliminó de la biblioteca; null si está en ella. La ficha se conserva, sin archivo, para recuperar el
+     * progreso, los resaltados y las colecciones al reimportar el mismo EPUB (RF-IMP-006, docs/11 E-3).
+     */
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
 )

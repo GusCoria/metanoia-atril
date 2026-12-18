@@ -9,7 +9,8 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | 2 | Búsqueda y filtros combinables | RF-BIB-004, RF-BIB-005 | Hecha (2026-12-18) |
 | 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Hecha (2026-12-18) |
 | 4 | Colecciones | RF-BIB-006 | Hecha (2026-12-18) |
-| 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Propuesta |
+| 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Hecha (2026-12-18) |
+| 5b | Cambiar la ubicación del archivo de un libro | RF-IMP-002 | Aprobada como siguiente; falta su plan |
 | 6 | Duplicados: «Sustituir» y recuperar anotaciones | RF-IMP-005 | Propuesta. Es la etapa más arriesgada |
 
 **Propuesta de orden:** de menor a mayor riesgo. Las etapas 1 a 4 no cambian datos existentes. La 5 y la 6 tocan notas y resaltados, y cada una tendrá su propio plan antes de empezar.
@@ -141,3 +142,44 @@ Implementadas como están descritas, con estos detalles (**revisables**):
 
 **Verificación:** 4 pruebas nuevas con base de datos en memoria (`CollectionDaoTest`); las 24 instrumentadas y todas las unitarias pasan; lint sin errores. En el emulador, con tus libros: la migración v11 → v12 no cambió ninguna tabla existente; crear, nombre repetido, cambiar nombre, eliminar con y sin «Deshacer», poner y quitar un libro, abrir una colección vacía y otra con libros, combinarla con «Sin empezar», Atrás, cerrar la app y horizontal. Las etiquetas de las notas siguen funcionando.
 **Sin probar:** TalkBack, un teléfono real y una biblioteca grande.
+
+## Etapa 5: eliminar un libro y reimportarlo (2026-12-18)
+
+**Confirmado:**
+- Al eliminar un libro sale de la biblioteca y de las colecciones; las notas siguen en Mis notas, sin asociación activa y como «Libro no disponible»; los resaltados dejan de mostrarse y se conservan por dentro (RF-IMP-006, RF-NOT-017, RF-MAR-007).
+- Al reimportarlo, la app ofrece recuperar las notas, deja revisarlas una por una y no asocia ninguna sin permiso (RF-NOT-018).
+
+**Pendiente en la especificación:** qué pasa con las colecciones al reimportar (`01 §15.3`, punto 4), con el archivo EPUB y con el progreso de lectura.
+
+### Decisiones por aprobar
+| # | Tema | Propuesta |
+|---|---|---|
+| E-1 | **Dónde** | En el menú del libro, «Eliminar de la biblioteca». Pide confirmación y explica que las notas se conservan. Sin «Deshacer», porque el archivo se borra. |
+| E-2 | **El archivo** | La copia privada de la app se borra. Si el libro está en una carpeta externa, la confirmación lleva una casilla «Borrar también el archivo de la carpeta», **sin marcar**: es una carpeta del usuario. El archivo desde el que se importó nunca se toca. |
+| E-3 | **Qué se guarda por dentro** | La ficha del libro, marcada como eliminada: posición, progreso, terminado, favorito y colecciones. También los resaltados, las sesiones de lectura y el historial. |
+| E-4 | **Qué vuelve solo al reimportar** | Si es exactamente el mismo archivo (misma huella): posición, terminado, favorito, colecciones y resaltados. No hay riesgo de ubicaciones incorrectas. |
+| E-5 | **Las notas** | Se pregunta, como exige RF-NOT-018: «Este libro tenía 5 notas», con una lista de casillas, todas marcadas, y «Recuperar». Las desmarcadas quedan sin libro. Con «Ahora no» siguen pendientes, y el menú del libro ofrece «Recuperar notas». |
+| E-6 | **Grado de confianza** | En esta etapa solo se reconoce el mismo archivo, así que la confianza es total y no hay candidatos dudosos. Otra edición del mismo libro se trata en la etapa 6. |
+| E-7 | **Si la voz lo está leyendo** | Se detiene antes de eliminar. |
+
+### Cómo se hará
+- Base de datos v13, solo añade dos columnas: fecha de eliminación en `books` y, en `notes`, una marca de asociación suspendida. La marca distingue una nota cuyo libro se eliminó de una que el usuario desvinculó (aviso de `10`, final).
+- Los libros eliminados quedan fuera de la biblioteca, las colecciones, los filtros y la lista para asociar notas.
+- Pruebas con base de datos en memoria: eliminar, reimportar, recuperar todas, algunas o ninguna, y una nota desvinculada a mano que no debe volver.
+- En el emulador, con un EPUB de prueba y no con los libros del usuario.
+
+**Etapa 5b:** cambiar la ubicación del archivo de un libro (RF-IMP-002). `06` la dejó para la Fase 4, pero faltaba en la tabla. El usuario aprobó hacerla después de esta.
+
+### Resultado (2026-12-18)
+Aprobadas E-1..E-7 e implementadas como están descritas, con estos detalles:
+- **E-7 no necesitó código:** la voz ya se detiene siempre al salir del lector, y un libro solo se elimina desde la biblioteca.
+- **Fecha de incorporación:** al reimportar pasa a ser la del día, porque el libro se acaba de añadir.
+- **Notas en la papelera:** también se suspenden, pero solo se ofrecen si se restauran.
+- **Asociar a mano** una nota pendiente, a ese libro o a otro, también la resuelve.
+- **Si el archivo externo no se puede borrar** (o ya no existe), el libro se elimina igual y se avisa.
+- **Límite conocido:** si el archivo se dejó en la carpeta externa y se reimporta con esa misma carpeta como destino, queda una segunda copia («libro (1).epub»). No se borra nada de la carpeta sin permiso.
+
+**Código:** `books.deleted_at` y `notes.link_suspended` (migración automática 12 → 13); `BookDao.markDeleted`, `BookRepository.delete`, `BookFiles.delete`; `BookImporter` (`ImportResult.Restored`); `NoteDao.observeSuspended` y `resolveSuspended`; `DeleteBookDialog` y `RecoverNotesDialog`.
+
+**Verificación:** 1 prueba nueva en `BookDaoTest` con los casos previstos; las 25 instrumentadas y todas las unitarias pasan; lint sin errores. La migración v12 → v13 no cambió los datos del usuario. En el emulador, con un EPUB de prueba: eliminar, notas como «Libro no disponible», reimportar, «Ahora no», recuperar dos de tres notas, girar con el cuadro abierto; progreso, favorito, colección y resaltado recuperados; carpeta externa con la casilla sin marcar, marcada y con el archivo ya borrado.
+**Sin probar:** TalkBack, un teléfono real, varias reimportaciones a la vez y carpetas de otros proveedores (Drive, tarjeta SD).

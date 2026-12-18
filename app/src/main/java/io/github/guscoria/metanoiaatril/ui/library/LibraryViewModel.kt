@@ -17,6 +17,8 @@ import io.github.guscoria.metanoiaatril.data.book.arranged
 import io.github.guscoria.metanoiaatril.data.book.facets
 import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,6 +47,7 @@ class LibraryViewModel @Inject constructor(
     private val importer: BookImporter,
     private val librarySettings: LibrarySettings,
     private val collectionRepository: CollectionRepository,
+    private val noteRepository: NoteRepository,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -168,7 +171,49 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Saca el libro de la biblioteca (RF-IMP-006). Espera a una importación en curso, que podría ser del mismo libro. */
+    fun deleteBook(book: BookEntity, alsoExternal: Boolean) {
+        viewModelScope.launch {
+            importMutex.withLock {
+                if (!repository.delete(book, alsoExternal)) _fileNotDeleted.value = true
+            }
+        }
+    }
+
+    private val _fileNotDeleted = MutableStateFlow(false)
+
+    /** El libro se eliminó, pero su archivo no se pudo borrar. */
+    val fileNotDeleted: StateFlow<Boolean> = _fileNotDeleted.asStateFlow()
+
+    fun onFileNotDeletedShown() {
+        _fileNotDeleted.value = false
+    }
+
+    /** Notas sin recuperar de libros que se eliminaron, por la huella del libro (RF-NOT-018). */
+    val suspendedNotes: StateFlow<Map<String, List<NoteEntity>>> = noteRepository.observeSuspended()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
+
+    private val _recovering = MutableStateFlow<List<Long>>(emptyList())
+
+    /** Libros por los que hay que preguntar si se recuperan sus notas; se pregunta de uno en uno. */
+    val recovering: StateFlow<List<Long>> = _recovering.asStateFlow()
+
+    fun askToRecoverNotes(bookId: Long) {
+        _recovering.value = listOf(bookId)
+    }
+
+    /** "Ahora no": las notas siguen pendientes y el menú del libro las ofrece (docs/11, E-5). */
+    fun postponeRecovery(bookId: Long) = _recovering.update { it - bookId }
+
+    fun recoverNotes(bookId: Long, recovered: List<String>, rejected: List<String>) {
+        postponeRecovery(bookId)
+        viewModelScope.launch { noteRepository.resolveSuspended(recovered, rejected) }
+    }
+
     fun dismissImportResults() {
+        (_importState.value as? ImportState.Finished)?.let { finished ->
+            _recovering.value = finished.results.filterIsInstance<ImportResult.Restored>().map { it.bookId }
+        }
         _importState.value = ImportState.Idle
     }
 

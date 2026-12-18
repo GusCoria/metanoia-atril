@@ -41,14 +41,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Una nota, el libro al que está asociada y sus etiquetas, en orden alfabético. [book] es null si no tiene o ya no
- * está en la biblioteca (RF-NOT-017).
+ * está en la biblioteca (RF-NOT-017), o si volvió y la nota aún no se ha recuperado (RF-NOT-018).
  */
 data class NoteCard(val note: NoteEntity, val book: BookEntity?, val tags: List<NoteTag> = emptyList())
 
 private fun cards(notes: Flow<List<NoteEntity>>, books: BookRepository, tags: TagRepository): Flow<List<NoteCard>> =
     combine(notes, books.observeBooks(), tags.observeNoteTags()) { list, library, noteTags ->
         val byHash = library.associateBy { it.contentHash }
-        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get), noteTags[it.id].orEmpty()) }
+        list.map { NoteCard(it, it.linkedBookHash?.takeUnless { _ -> it.linkSuspended }?.let(byHash::get), noteTags[it.id].orEmpty()) }
     }
 
 @HiltViewModel

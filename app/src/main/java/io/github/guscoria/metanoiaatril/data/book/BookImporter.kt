@@ -26,6 +26,9 @@ sealed interface ImportResult {
 
     data class Imported(override val fileName: String, val title: String) : ImportResult
 
+    /** Mismo archivo que un libro eliminado: vuelve con su progreso, resaltados y colecciones (docs/11, E-4). */
+    data class Restored(override val fileName: String, val title: String, val bookId: Long) : ImportResult
+
     /** Mismo contenido que un libro existente; se conserva el existente (RF-IMP-005, decisión de la Fase 1). */
     data class Duplicate(override val fileName: String, val existingTitle: String) : ImportResult
 
@@ -79,7 +82,8 @@ class BookImporter @Inject constructor(
 
     private suspend fun importVia(temp: File, uri: Uri, fileName: String): ImportResult {
         val contentHash = copyToTemp(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
-        bookDao.findByHash(contentHash)?.let { return ImportResult.Duplicate(fileName, it.title) }
+        val known = bookDao.findByHash(contentHash)
+        if (known != null && known.deletedAt == null) return ImportResult.Duplicate(fileName, known.title)
 
         val publication = when (val opened = epubOpener.open(Uri.fromFile(temp))) {
             is EpubOpenResult.Success -> opened.publication
@@ -101,6 +105,20 @@ class BookImporter @Inject constructor(
                 ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
             val coverPath = publication.cover()?.let { bookFiles.saveCover(contentHash, it) }
+            val now = System.currentTimeMillis()
+            if (known != null) {
+                // Los metadatos son los mismos: el archivo es idéntico.
+                bookDao.update(
+                    known.copy(
+                        coverPath = coverPath,
+                        storageLocation = stored.location,
+                        fileUri = stored.uri.toString(),
+                        addedAt = now,
+                        deletedAt = null,
+                    ),
+                )
+                return ImportResult.Restored(fileName, known.title, known.id)
+            }
             bookDao.insert(
                 BookEntity(
                     contentHash = contentHash,
@@ -111,7 +129,7 @@ class BookImporter @Inject constructor(
                     coverPath = coverPath,
                     storageLocation = stored.location,
                     fileUri = stored.uri.toString(),
-                    addedAt = System.currentTimeMillis(),
+                    addedAt = now,
                 ),
             )
             return ImportResult.Imported(fileName, title)

@@ -237,7 +237,7 @@ Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `
 
 El código del prototipo se quitó; la implementación sigue el orden previsto.
 
-**Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.
+**Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros. **Resuelto el 2026-12-18:** `11`, etapa 5.
 
 ## Correcciones tras la prueba en el teléfono (2026-12-18)
 

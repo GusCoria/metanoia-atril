@@ -7,10 +7,12 @@ import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONException
 import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
@@ -18,6 +20,7 @@ import org.readium.r2.shared.publication.Locator
 @Singleton
 class BookRepository @Inject constructor(
     private val bookDao: BookDao,
+    private val bookFiles: BookFiles,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
 ) {
     fun observeBooks(): Flow<List<BookEntity>> = bookDao.observeAll()
@@ -45,6 +48,16 @@ class BookRepository @Inject constructor(
     suspend fun restart(bookId: Long) = bookDao.restart(bookId)
 
     suspend fun setFavorite(bookId: Long, favorite: Boolean) = bookDao.setFavorite(bookId, favorite)
+
+    /**
+     * Saca el libro de la biblioteca y borra su archivo (RF-IMP-006). Primero la base de datos: si algo se interrumpe,
+     * sobra un archivo, pero nunca queda en la biblioteca un libro que no se puede abrir.
+     * Devuelve false si el libro se eliminó pero su archivo no se pudo borrar.
+     */
+    suspend fun delete(book: BookEntity, alsoExternal: Boolean): Boolean {
+        bookDao.markDeleted(book.id, System.currentTimeMillis())
+        return withContext(Dispatchers.IO) { bookFiles.delete(book, alsoExternal) }
+    }
 
     /** Mueve la marca "dónde me quedé" (la voz en cada frase, o el usuario), sin tocar el progreso de lectura (D-TTS-4). */
     fun saveTtsPosition(bookId: Long, locator: Locator) {

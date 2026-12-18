@@ -46,6 +46,11 @@ data class NoteEntity(
     @ColumnInfo(name = "highlight_id") val highlightId: String? = null,
     /** Color del resaltado al convertirlo: la nota lo mantiene aunque el resaltado cambie (docs/10, N-14). */
     @ColumnInfo(name = "highlight_color") val highlightColor: Int? = null,
+    /**
+     * El libro asociado se eliminó: `linked_*` queda como dato histórico y no vuelve a ser una asociación activa, aunque
+     * el libro se reimporte, hasta que el usuario lo autorice (RF-NOT-017, RF-NOT-018).
+     */
+    @ColumnInfo(name = "link_suspended", defaultValue = "0") val linkSuspended: Boolean = false,
 ) {
     /** Sigue asociada al libro donde se creó: la página y la cita originales le corresponden. */
     val inOriginalBook: Boolean get() = bookHash != null && linkedBookHash == bookHash

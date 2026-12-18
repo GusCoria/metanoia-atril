@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,13 +10,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.ImportFailure
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.ui.NameCheckRow
 
 /** Resultado de cada archivo importado (RF-IMP-001). */
 @Composable
@@ -45,6 +54,7 @@ fun ImportResultsDialog(results: List<ImportResult>, onDismiss: () -> Unit) {
 @Composable
 private fun resultMessage(result: ImportResult): String = when (result) {
     is ImportResult.Imported -> stringResource(R.string.import_result_imported, result.title)
+    is ImportResult.Restored -> stringResource(R.string.import_result_restored, result.title)
     is ImportResult.Duplicate -> stringResource(R.string.import_result_duplicate, result.existingTitle)
     is ImportResult.Failed -> stringResource(
         when (result.reason) {
@@ -74,5 +84,59 @@ fun ReadingStateDialog(book: BookEntity, onConfirm: () -> Unit, onDismiss: () ->
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Confirma eliminar el libro; borrar el archivo de una carpeta externa se elige aparte (docs/11, E-1 y E-2). */
+@Composable
+fun DeleteBookDialog(book: BookEntity, onConfirm: (alsoExternal: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var alsoExternal by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.library_delete)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.library_delete_detail, book.title))
+                if (book.storageLocation == StorageLocation.EXTERNAL) {
+                    NameCheckRow(stringResource(R.string.library_delete_external), alsoExternal) { alsoExternal = it }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(alsoExternal) }) { Text(stringResource(R.string.library_delete_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Ofrece devolver a un libro reimportado las notas que tenía; nada se asocia sin confirmar (RF-NOT-018, docs/11 E-5). */
+@Composable
+fun RecoverNotesDialog(
+    book: BookEntity,
+    notes: List<NoteEntity>,
+    onConfirm: (recovered: List<String>, rejected: List<String>) -> Unit,
+    onPostpone: () -> Unit,
+) {
+    var unchecked by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val (rejected, recovered) = notes.map { it.id }.partition { it in unchecked }
+    AlertDialog(
+        onDismissRequest = onPostpone,
+        title = { Text(stringResource(R.string.recover_title)) },
+        text = {
+            Column {
+                Text(pluralStringResource(R.plurals.recover_detail, notes.size, book.title, notes.size))
+                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
+                    items(notes, key = { it.id }) { note ->
+                        NameCheckRow(note.title.ifBlank { stringResource(R.string.recover_untitled) }, note.id !in unchecked) { on ->
+                            unchecked = if (on) unchecked - note.id else unchecked + note.id
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(recovered, rejected) }) {
+                Text(stringResource(if (recovered.isEmpty()) R.string.recover_none else R.string.recover_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = onPostpone) { Text(stringResource(R.string.recover_later)) } },
     )
 }

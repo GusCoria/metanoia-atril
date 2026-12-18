@@ -8,7 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -33,6 +33,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 10, to = 11),
         // 11 → 12: añade las colecciones (collections, collection_books); las demás tablas no cambian (docs/11, C-6).
         AutoMigration(from = 11, to = 12),
+        // 12 → 13: añade la fecha de eliminación de los libros y la asociación suspendida de las notas (docs/11, etapa 5).
+        AutoMigration(from = 12, to = 13),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {

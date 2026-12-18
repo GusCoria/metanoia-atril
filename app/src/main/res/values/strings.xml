@@ -16,6 +16,22 @@
     <string name="library_restart">Empezar a leer de nuevo</string>
     <string name="library_restart_detail">«%1$s» dejará de estar terminado y se abrirá desde el principio. Se borrarán el progreso y la marca de lectura.</string>
     <string name="library_restart_confirm">Empezar de nuevo</string>
+    <string name="library_delete">Eliminar de la biblioteca</string>
+    <string name="library_delete_detail">«%1$s» saldrá de la biblioteca y de sus colecciones.\n\nTus notas se conservan. Si vuelves a importar el mismo archivo, recuperarás el progreso y los resaltados.</string>
+    <string name="library_delete_external">Borrar también el archivo de la carpeta</string>
+    <string name="library_delete_confirm">Eliminar</string>
+    <string name="library_delete_file_failed">El libro se eliminó, pero no se pudo borrar su archivo.</string>
+    <string name="recover_title">Recuperar notas</string>
+    <string name="recover_menu">Recuperar notas (%1$d)</string>
+    <plurals name="recover_detail">
+        <item quantity="one">«%1$s» tenía %2$d nota. Si la desmarcas, quedará sin libro.</item>
+        <item quantity="many">«%1$s» tenía %2$d notas. Las que desmarques quedarán sin libro.</item>
+        <item quantity="other">«%1$s» tenía %2$d notas. Las que desmarques quedarán sin libro.</item>
+    </plurals>
+    <string name="recover_confirm">Recuperar</string>
+    <string name="recover_none">No recuperar ninguna</string>
+    <string name="recover_later">Ahora no</string>
+    <string name="recover_untitled">Nota sin título</string>
     <string name="library_favorite">Favorito</string>
     <string name="library_favorite_add">Añadir a favoritos</string>
     <string name="library_favorite_remove">Quitar de favoritos</string>
@@ -72,6 +88,7 @@
     <string name="import_in_progress">Importando %1$d de %2$d…</string>
     <string name="import_results_title">Resultado de la importación</string>
     <string name="import_result_imported">Importado: %1$s</string>
+    <string name="import_result_restored">«%1$s» vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
     <string name="import_result_duplicate">Ya está en tu biblioteca como «%1$s». Se conservó el existente.</string>
     <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
     <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>

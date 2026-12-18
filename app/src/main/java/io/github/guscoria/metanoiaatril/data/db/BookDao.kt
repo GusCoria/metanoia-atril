@@ -4,22 +4,42 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookDao {
-    /** Primero lo último leído; después, los libros sin abrir (SQLite deja los nulos al final) y, por último, los terminados. */
-    @Query("SELECT * FROM books ORDER BY finished_at IS NOT NULL, last_read_at DESC, added_at DESC")
+    /** Sin los eliminados. Primero lo último leído; después, los libros sin abrir (SQLite deja los nulos al final) y, por último, los terminados. */
+    @Query("SELECT * FROM books WHERE deleted_at IS NULL ORDER BY finished_at IS NOT NULL, last_read_at DESC, added_at DESC")
     fun observeAll(): Flow<List<BookEntity>>
 
-    @Query("SELECT * FROM books WHERE id = :id")
+    /** null si no existe o se eliminó de la biblioteca. */
+    @Query("SELECT * FROM books WHERE id = :id AND deleted_at IS NULL")
     suspend fun get(id: Long): BookEntity?
 
+    /** También los eliminados: quien importa decide si es un duplicado o una reimportación. */
     @Query("SELECT * FROM books WHERE content_hash = :contentHash")
     suspend fun findByHash(contentHash: String): BookEntity?
 
     @Insert
     suspend fun insert(book: BookEntity): Long
+
+    /** Reimportación: la ficha conservada vuelve con el archivo nuevo. Las notas siguen suspendidas (RF-NOT-018). */
+    @Update
+    suspend fun update(book: BookEntity)
+
+    /** Saca el libro de la biblioteca y suspende la asociación de sus notas, también las de la papelera (RF-NOT-017). */
+    @Transaction
+    suspend fun markDeleted(id: Long, deletedAt: Long) {
+        suspendNoteLinks(id)
+        setDeleted(id, deletedAt)
+    }
+
+    @Query("UPDATE books SET deleted_at = :deletedAt, cover_path = NULL WHERE id = :id")
+    suspend fun setDeleted(id: Long, deletedAt: Long)
+
+    @Query("UPDATE notes SET link_suspended = 1 WHERE linked_book_hash = (SELECT content_hash FROM books WHERE id = :id)")
+    suspend fun suspendNoteLinks(id: Long)
 
     @Query("UPDATE books SET locator_json = :locatorJson, progression = :progression, last_read_at = :readAt WHERE id = :id")
     suspend fun updatePosition(id: Long, locatorJson: String, progression: Double, readAt: Long)

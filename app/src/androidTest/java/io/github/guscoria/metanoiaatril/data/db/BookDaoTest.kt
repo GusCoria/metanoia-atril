@@ -102,6 +102,49 @@ class BookDaoTest {
         assertEquals(listOf(FinishedReadingEntity("aaa", 20)), dao.getFinishedReadings())
     }
 
+    private fun note(id: String, hash: String?, trashedAt: Long? = null) = NoteEntity(
+        id, hash, null, null, null, null, null, null, title = id, createdAt = 1, modifiedAt = 1, deletedAt = trashedAt, linkedBookHash = hash,
+    )
+
+    @Test
+    fun eliminarYReimportarConservaElProgresoYNoAsociaNotasSinPermiso() = runTest {
+        val notes = database.noteDao()
+        val id = dao.insert(book("aaa", "Libro", addedAt = 1))
+        dao.insert(book("bbb", "Otro", addedAt = 2))
+        dao.updatePosition(id, "{}", progression = 0.5, readAt = 10)
+        dao.setFavorite(id, true)
+        listOf(note("uno", "aaa"), note("dos", "aaa"), note("papelera", "aaa", trashedAt = 5), note("otro", "bbb"), note("desvinculada", "aaa"))
+            .forEach { notes.insert(it) }
+        notes.updateLink("desvinculada", null, null, null, null, null)
+
+        dao.markDeleted(id, deletedAt = 20)
+        assertNull(dao.get(id))
+        assertEquals(listOf("Otro"), dao.observeAll().first().map { it.title })
+        assertEquals(setOf("uno", "dos"), notes.observeSuspended().first().map { it.id }.toSet())
+        assertFalse(notes.get("otro")!!.linkSuspended)
+
+        // Reimportar: vuelve el progreso, pero las notas esperan permiso.
+        dao.update(dao.findByHash("aaa")!!.copy(fileUri = "file:///nuevo.epub", deletedAt = null))
+        val back = dao.get(id)!!
+        assertEquals(0.5, back.progression, 0.0)
+        assertTrue(back.favorite)
+        assertEquals(2, notes.observeSuspended().first().size)
+
+        notes.resolveSuspended(recovered = listOf("uno"), rejected = listOf("dos"))
+        assertEquals(emptyList<NoteEntity>(), notes.observeSuspended().first())
+        assertEquals("aaa" to false, notes.get("uno")!!.let { it.linkedBookHash to it.linkSuspended })
+        // La rechazada queda sin libro, con su origen como referencia; la desvinculada a mano no vuelve.
+        assertEquals(Triple(null, "aaa", false), notes.get("dos")!!.let { Triple(it.linkedBookHash, it.bookHash, it.linkSuspended) })
+        assertNull(notes.get("desvinculada")!!.linkedBookHash)
+
+        // La que estaba en la papelera se ofrece al restaurarla.
+        notes.setDeleted("papelera", null)
+        assertEquals(listOf("papelera"), notes.observeSuspended().first().map { it.id })
+        // Asociarla a mano también la resuelve.
+        notes.updateLink("papelera", "bbb", "Otro", null, null, null)
+        assertEquals(emptyList<NoteEntity>(), notes.observeSuspended().first())
+    }
+
     @Test(expected = SQLiteConstraintException::class)
     fun rechazaDosLibrosConLaMismaHuella() = runTest {
         dao.insert(book("aaa", "Uno", addedAt = 1))

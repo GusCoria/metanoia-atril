@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.data.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -42,9 +43,24 @@ interface NoteDao {
     /** Cambia o quita (todo null) la asociación actual. No es una edición del texto: no cambia la fecha (RF-NOT-010). */
     @Query(
         "UPDATE notes SET linked_book_hash = :hash, linked_book_title = :title, linked_book_authors = :authors, " +
-            "linked_chapter = :chapter, linked_chapter_href = :chapterHref WHERE id = :id",
+            "linked_chapter = :chapter, linked_chapter_href = :chapterHref, " +
+            "link_suspended = 0 WHERE id = :id",
     )
     suspend fun updateLink(id: String, hash: String?, title: String?, authors: String?, chapter: String?, chapterHref: String?)
+
+    /** Notas fuera de la papelera cuyo libro se eliminó, con la asociación sin recuperar (RF-NOT-018). */
+    @Query("SELECT * FROM notes WHERE link_suspended = 1 AND deleted_at IS NULL ORDER BY created_at")
+    fun observeSuspended(): Flow<List<NoteEntity>>
+
+    /** Las [recovered] vuelven a su libro y las [rejected] quedan sin libro; no cuenta como edición. */
+    @Transaction
+    suspend fun resolveSuspended(recovered: List<String>, rejected: List<String>) {
+        reactivateLinks(recovered)
+        rejected.forEach { updateLink(it, null, null, null, null, null) }
+    }
+
+    @Query("UPDATE notes SET link_suspended = 0 WHERE id IN (:ids)")
+    suspend fun reactivateLinks(ids: List<String>)
 
     /** Papelera (RF-NOT-019): la eliminada más reciente primero. */
     @Query("SELECT * FROM notes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")

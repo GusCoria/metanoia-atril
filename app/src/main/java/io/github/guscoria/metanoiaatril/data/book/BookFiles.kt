@@ -7,7 +7,9 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
 import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import java.io.File
 import java.io.FileOutputStream
@@ -49,6 +51,22 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         }
     }
 
+    /**
+     * Borra la portada y el EPUB de [book]. El de una carpeta externa es del usuario: solo con [alsoExternal] (docs/11, E-2).
+     * Devuelve false si había que borrar el EPUB y no se pudo.
+     */
+    fun delete(book: BookEntity, alsoExternal: Boolean): Boolean {
+        book.coverPath?.let { File(it).delete() }
+        val uri = book.fileUri.toUri()
+        return when (book.storageLocation) {
+            StorageLocation.PRIVATE -> {
+                val file = File(requireNotNull(uri.path))
+                file.delete() || !file.exists()
+            }
+            StorageLocation.EXTERNAL -> !alsoExternal || deleteDocument(uri)
+        }
+    }
+
     private fun storePrivately(source: File, contentHash: String): StoredBook? = try {
         booksDir.mkdirs()
         val target = source.copyTo(File(booksDir, "$contentHash.epub"), overwrite = true)
@@ -87,14 +105,24 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
 
     /** Elimina un documento a medio escribir para no dejar archivos incompletos en la carpeta del usuario. */
     private fun deleteQuietly(document: Uri?) {
-        if (document == null) return
-        try {
-            DocumentsContract.deleteDocument(context.contentResolver, document)
-        } catch (e: IOException) {
-            Log.w(TAG, "No se pudo eliminar el documento incompleto $document", e)
-        } catch (e: SecurityException) {
-            Log.w(TAG, "No se pudo eliminar el documento incompleto $document", e)
-        }
+        if (document != null) deleteDocument(document)
+    }
+
+    private fun deleteDocument(document: Uri): Boolean = try {
+        DocumentsContract.deleteDocument(context.contentResolver, document)
+    } catch (e: IOException) {
+        Log.w(TAG, "No se pudo eliminar el documento $document", e)
+        false
+    } catch (e: SecurityException) {
+        Log.w(TAG, "No se pudo eliminar el documento $document", e)
+        false
+    } catch (e: IllegalArgumentException) {
+        // Algunos proveedores responden así cuando el archivo o la carpeta ya no existen.
+        Log.w(TAG, "No se pudo eliminar el documento $document", e)
+        false
+    } catch (e: UnsupportedOperationException) {
+        Log.w(TAG, "El proveedor no permite eliminar $document", e)
+        false
     }
 
     companion object {

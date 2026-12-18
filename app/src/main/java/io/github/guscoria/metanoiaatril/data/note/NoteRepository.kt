@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import org.readium.r2.shared.publication.Locator
 
 @Singleton
@@ -100,6 +101,12 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
 
     /** Quita la asociación; la ubicación original se conserva como referencia (RF-NOT-006). */
     suspend fun unlink(id: String) = dao.updateLink(id, null, null, null, null, null)
+
+    /** Notas que esperan la decisión del usuario, por la huella de su libro (RF-NOT-018). */
+    fun observeSuspended(): Flow<Map<String, List<NoteEntity>>> =
+        dao.observeSuspended().map { notes -> notes.filter { it.linkedBookHash != null }.groupBy { it.linkedBookHash!! } }
+
+    suspend fun resolveSuspended(recovered: List<String>, rejected: List<String>) = dao.resolveSuspended(recovered, rejected)
 
     private suspend fun insert(note: NoteEntity): String {
         val now = System.currentTimeMillis()
