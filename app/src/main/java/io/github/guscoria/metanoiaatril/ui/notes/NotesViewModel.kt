@@ -64,9 +64,28 @@ class NotesViewModel @Inject constructor(
         _tagFilter.value = tagId
     }
 
+    private val _query = MutableStateFlow("")
+
+    /** Búsqueda (N-6), combinable con el filtro por etiqueta. */
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    fun onQueryChange(query: String) {
+        _query.value = query
+    }
+
+    private val _byBook = MutableStateFlow(false)
+
+    /** Vista por libro en lugar de la cronológica (RF-NOT-015, N-9). */
+    val byBook: StateFlow<Boolean> = _byBook.asStateFlow()
+
+    fun showByBook(byBook: Boolean) {
+        _byBook.value = byBook
+    }
+
     /** null mientras carga. */
-    val cards: StateFlow<List<NoteCard>?> = combine(cards(notes.observeNotes(), books, tagRepository), _tagFilter) { list, tag ->
-        if (tag == null) list else list.filter { card -> card.tags.any { it.tagId == tag } }
+    val cards: StateFlow<List<NoteCard>?> = combine(cards(notes.observeNotes(), books, tagRepository), _tagFilter, _query) { list, tag, query ->
+        val words = searchWords(query)
+        list.filter { card -> (tag == null || card.tags.any { it.tagId == tag }) && card.matches(words) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     val tags: StateFlow<List<TagWithCount>> = tagRepository.observeTags()

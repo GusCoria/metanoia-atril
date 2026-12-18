@@ -226,7 +226,15 @@
     <string name="tags_delete">Eliminar la etiqueta %1$s</string>
     <string name="tags_deleted">Etiqueta eliminada</string>
     <string name="tags_filter_clear">Quitar el filtro</string>
-    <string name="tags_filter_empty">Ninguna nota tiene esta etiqueta.</string>
+    <string name="notes_no_match">Ninguna nota coincide.</string>
+    <string name="notes_search">Buscar</string>
+    <string name="notes_search_hint">Buscar en mis notas</string>
+    <string name="notes_search_clear">Borrar la búsqueda</string>
+    <string name="notes_view_options">Opciones de vista</string>
+    <string name="notes_view_recent">Recientes</string>
+    <string name="notes_view_by_book">Por libro</string>
+    <string name="notes_group_unavailable">Libros no disponibles</string>
+    <string name="notes_group_no_book">Sin libro</string>
     <plurals name="tags_notes">
         <item quantity="one">%1$d nota</item>
         <item quantity="many">%1$d notas</item>

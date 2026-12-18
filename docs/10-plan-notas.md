@@ -134,4 +134,9 @@ Como pide RF-NOT-019:
 - Fichas y detalle muestran las etiquetas en orden alfabético, con las reglas del idioma.
 - Icono de etiquetas en Mis notas: hoja con cada etiqueta y cuántas notas fuera de la papelera la llevan. Tocarla filtra (se quita con la ✕ del filtro); el icono de papelera la elimina con "Deshacer", que devuelve también sus asociaciones.
 
+### 3c. Búsqueda y vista por libro: implementada
+- **Búsqueda (N-6):** con la lupa de Mis notas. Filtra al escribir y busca en título, texto, cita, libro, autor y capítulo (los actuales y los originales) y etiquetas, sin distinguir mayúsculas ni acentos. Con varias palabras, la nota debe contenerlas todas. Se combina con el filtro por etiqueta. La flecha o "atrás" cierran la búsqueda y la borran.
+- **Vista por libro (N-9):** en el menú ⋮, "Recientes" o "Por libro". Libros por título y, dentro, capítulos en el orden de sus páginas, con las notas de cada capítulo por página. Las notas sin página (asociadas a mano a otro libro) van al final de su capítulo. Después, "Libros no disponibles" (cada ficha conserva el título guardado) y "Sin libro", de la más reciente a la más antigua. En la sección de un libro las fichas no repiten su cabecera.
+- La vista elegida no se guarda al cerrar la app: no lo pide la especificación.
+
 **Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.

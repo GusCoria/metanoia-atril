@@ -26,6 +26,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +98,14 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     val tags by viewModel.tags.collectAsStateWithLifecycle()
     val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val byBook by viewModel.byBook.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        viewModel.onQueryChange("")
+    }
+    BackHandler(enabled = searching, onBack = closeSearch)
     var showTags by rememberSaveable { mutableStateOf(false) }
     if (showTags) {
         TagsSheet(
@@ -115,15 +134,21 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
+            if (searching) {
+                SearchBar(query, viewModel::onQueryChange, onClose = closeSearch)
+            } else TopAppBar(
                 title = { Text(stringResource(R.string.notes_title)) },
                 actions = {
+                    IconButton(onClick = { searching = true }) {
+                        Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.notes_search))
+                    }
                     IconButton(onClick = { showTags = true }) {
                         Icon(painterResource(R.drawable.ic_label), contentDescription = stringResource(R.string.tags_title))
                     }
                     IconButton(onClick = onOpenTrash) {
                         Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.trash_title))
                     }
+                    ViewMenu(byBook, viewModel::showByBook)
                 },
             )
         },
@@ -152,18 +177,82 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     },
                 )
             }
-            NoteGrid(cards, filtered = filterName != null, onOpenNote)
+            NoteGrid(cards, filtered = filterName != null || query.isNotBlank(), byBook, onOpenNote)
+        }
+    }
+}
+
+/** Campo de búsqueda en lugar de la barra superior; la flecha lo cierra y quita la búsqueda. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchBar(query: String, onChange: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_close))
+            }
+        },
+        title = {
+            val style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface)
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                textStyle = style,
+                singleLine = true,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                // La lista ya se filtra al escribir: la tecla solo deja ver los resultados.
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                decorationBox = { field ->
+                    if (query.isEmpty()) Text(stringResource(R.string.notes_search_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    field()
+                },
+            )
+        },
+        actions = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.notes_search_clear))
+                }
+            }
+        },
+    )
+}
+
+/** "Recientes" o "Por libro" (N-9). */
+@Composable
+private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_view_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(false to R.string.notes_view_recent, true to R.string.notes_view_by_book).forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { RadioButton(selected = byBook == value, onClick = null) },
+                    onClick = {
+                        onChange(value)
+                        open = false
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, onOpenNote: (String) -> Unit) {
+private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, byBook: Boolean, onOpenNote: (String) -> Unit) {
     when (val current = cards) {
         null -> Unit
         emptyList<NoteCard>() -> if (filtered) {
             Text(
-                stringResource(R.string.tags_filter_empty),
+                stringResource(R.string.notes_no_match),
                 Modifier.padding(24.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -171,16 +260,59 @@ private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, onOpenNote: (Str
         } else {
             EmptyNotes(Modifier)
         }
-        else -> LazyVerticalStaggeredGrid(
+        // Al cambiar de vista se empieza desde arriba.
+        else -> key(byBook) { LazyVerticalStaggeredGrid(
             // Una columna en el teléfono; más en tableta u horizontal.
             columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp),
+            // Abajo, sitio para que el botón "Nueva nota" no tape la última ficha.
+            contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp),
             verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(current, key = { it.note.id }) { card ->
-                NoteCardView(card, onClick = { onOpenNote(card.note.id) })
+            if (!byBook) {
+                items(current, key = { it.note.id }) { card ->
+                    NoteCardView(card, onClick = { onOpenNote(card.note.id) })
+                }
+            } else {
+                groupByBook(current).forEach { section ->
+                    item(key = "section:" + ((section as? NoteSection.Book)?.book?.id ?: section::class.simpleName), span = StaggeredGridItemSpan.FullLine) {
+                        SectionHeader(section)
+                    }
+                    section.chapters.forEach { chapter ->
+                        chapter.chapter?.let {
+                            item(span = StaggeredGridItemSpan.FullLine) {
+                                Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        items(chapter.cards, key = { it.note.id }) { card ->
+                            // En su libro sobra la cabecera; los no disponibles la conservan con sus datos.
+                            NoteCardView(card, onClick = { onOpenNote(card.note.id) }, showBook = section !is NoteSection.Book)
+                        }
+                    }
+                }
+            }
+        } }
+    }
+}
+
+/** Cabecera de un grupo de la vista por libro. */
+@Composable
+private fun SectionHeader(section: NoteSection) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        val book = (section as? NoteSection.Book)?.book
+        book?.let { Cover(it, Modifier.width(36.dp).aspectRatio(COVER_RATIO)) }
+        Column(Modifier.padding(start = if (book != null) 12.dp else 0.dp)) {
+            Text(
+                when (section) {
+                    is NoteSection.Book -> section.book.title
+                    is NoteSection.Unavailable -> stringResource(R.string.notes_group_unavailable)
+                    is NoteSection.NoBook -> stringResource(R.string.notes_group_no_book)
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            book?.authors?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -188,9 +320,9 @@ private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, onOpenNote: (Str
 
 /** Ficha de una nota en las listas. [extra] va al final (en la papelera, la fecha de borrado). */
 @Composable
-internal fun NoteCardView(card: NoteCard, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
+internal fun NoteCardView(card: NoteCard, onClick: () -> Unit, showBook: Boolean = true, extra: @Composable () -> Unit = {}) {
     OutlinedCard(onClick = onClick) {
-        BookHeader(card, coverWidth = 28.dp)
+        if (showBook) BookHeader(card, coverWidth = 28.dp)
         card.note.quote?.let {
             Text(
                 "«${it.trim()}»",
