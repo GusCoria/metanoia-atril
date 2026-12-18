@@ -26,7 +26,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -78,11 +85,42 @@ import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 @Composable
 fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit, onOpenTrash: () -> Unit) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val tags by viewModel.tags.collectAsStateWithLifecycle()
+    val tagFilter by viewModel.tagFilter.collectAsStateWithLifecycle()
+    var showTags by rememberSaveable { mutableStateOf(false) }
+    if (showTags) {
+        TagsSheet(
+            tags,
+            onSelect = {
+                viewModel.filterByTag(it)
+                showTags = false
+            },
+            // Se cierra para que se vea el aviso con Deshacer.
+            onDelete = {
+                viewModel.deleteTag(it)
+                showTags = false
+            },
+            onDismiss = { showTags = false },
+        )
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val deletedTag by viewModel.deletedTag.collectAsStateWithLifecycle()
+    val tagDeleted = stringResource(R.string.tags_deleted)
+    val undo = stringResource(R.string.action_undo)
+    LaunchedEffect(deletedTag) {
+        if (deletedTag == null) return@LaunchedEffect
+        val result = snackbar.showSnackbar(tagDeleted, undo, duration = SnackbarDuration.Long)
+        viewModel.onDeletedTagNoticeClosed(undo = result == SnackbarResult.ActionPerformed)
+    }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.notes_title)) },
                 actions = {
+                    IconButton(onClick = { showTags = true }) {
+                        Icon(painterResource(R.drawable.ic_label), contentDescription = stringResource(R.string.tags_title))
+                    }
                     IconButton(onClick = onOpenTrash) {
                         Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.trash_title))
                     }
@@ -97,20 +135,52 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
             )
         },
     ) { padding ->
-        when (val current = cards) {
-            null -> Unit
-            emptyList<NoteCard>() -> EmptyNotes(Modifier.padding(padding))
-            else -> LazyVerticalStaggeredGrid(
-                // Una columna en el teléfono; más en tableta u horizontal.
-                columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(12.dp),
-                verticalItemSpacing = 12.dp,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(current, key = { it.note.id }) { card ->
-                    NoteCardView(card, onClick = { onOpenNote(card.note.id) })
-                }
+        val filterName = tags.firstOrNull { it.id == tagFilter }?.name
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (filterName != null) {
+                InputChip(
+                    selected = true,
+                    onClick = { viewModel.filterByTag(null) },
+                    label = { Text(filterName) },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    trailingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_close),
+                            contentDescription = stringResource(R.string.tags_filter_clear),
+                            Modifier.size(InputChipDefaults.IconSize),
+                        )
+                    },
+                )
+            }
+            NoteGrid(cards, filtered = filterName != null, onOpenNote)
+        }
+    }
+}
+
+@Composable
+private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, onOpenNote: (String) -> Unit) {
+    when (val current = cards) {
+        null -> Unit
+        emptyList<NoteCard>() -> if (filtered) {
+            Text(
+                stringResource(R.string.tags_filter_empty),
+                Modifier.padding(24.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            EmptyNotes(Modifier)
+        }
+        else -> LazyVerticalStaggeredGrid(
+            // Una columna en el teléfono; más en tableta u horizontal.
+            columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            verticalItemSpacing = 12.dp,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(current, key = { it.note.id }) { card ->
+                NoteCardView(card, onClick = { onOpenNote(card.note.id) })
             }
         }
     }
@@ -144,6 +214,7 @@ internal fun NoteCardView(card: NoteCard, onClick: () -> Unit, extra: @Composabl
             )
         }
         card.note.content.takeIf(String::isNotBlank)?.let { MyText(NoteMarkdown.plainText(it), Modifier.padding(horizontal = 12.dp)) }
+        TagChips(card.tags.map { it.name }, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
         NoteFooter(card.note, Modifier.padding(12.dp))
         extra()
     }
@@ -186,6 +257,8 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
     var focusEditor by rememberSaveable { mutableStateOf(isNew) }
     var linking by rememberSaveable { mutableStateOf(false) }
     if (linking) LinkBookDialog(viewModel, onDismiss = { linking = false })
+    var tagging by rememberSaveable { mutableStateOf(false) }
+    if (tagging) TagPickerDialog(viewModel, onDismiss = { tagging = false })
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     if (confirmDelete) {
         ConfirmDialog(
@@ -274,6 +347,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     readOnly = inTrash,
                 )
             }
+            TagChips(current.tags.map { it.name }, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
             NoteFooter(current.note, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
             if (current.note.modifiedAt - current.note.createdAt > EDITED_AFTER_MS) {
                 Text(
@@ -293,6 +367,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                 if (goTo != null && current.book != null) {
                     TextButton(onClick = { onGoToPage(current.book.id) }) { Text(stringResource(goTo)) }
                 }
+                TextButton(onClick = { tagging = true }) { Text(stringResource(R.string.tags_title)) }
                 if (current.note.linkedBookHash == null) {
                     TextButton(onClick = { linking = true }) { Text(stringResource(R.string.notes_link)) }
                 } else {

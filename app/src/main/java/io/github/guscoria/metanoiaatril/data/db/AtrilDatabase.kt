@@ -7,8 +7,8 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class],
-    version = 7,
+    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class],
+    version = 8,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -23,6 +23,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 5, to = 6),
         // 6 → 7: separa la asociación actual de las notas de su ubicación original (RF-NOT-006).
         AutoMigration(from = 6, to = 7, spec = CopyNoteLinks::class),
+        // 7 → 8: añade las etiquetas de notas (tags, note_tags).
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -31,6 +33,8 @@ abstract class AtrilDatabase : RoomDatabase() {
     abstract fun readingSessionDao(): ReadingSessionDao
 
     abstract fun noteDao(): NoteDao
+
+    abstract fun tagDao(): TagDao
 }
 
 internal class CopyFinishedBooks : AutoMigrationSpec {

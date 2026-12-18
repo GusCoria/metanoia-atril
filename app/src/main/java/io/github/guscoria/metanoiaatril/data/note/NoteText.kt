@@ -30,3 +30,12 @@ fun quotation(fragment: String, authors: String?, title: String?): String {
     val text = fragment.trim()
     return if (source.isEmpty()) text else "$text\n— $source"
 }
+
+/** RF-NOT-013. */
+const val TAG_MAX_CHARS = 20
+
+/** Nombre de etiqueta sin espacios al principio ni al final, y con uno solo entre palabras (RF-NOT-014). */
+fun normalizeTag(name: String): String = name.trim().replace(WHITESPACE, " ")
+
+/** Dos etiquetas con la misma clave son la misma: no se distinguen mayúsculas (RF-NOT-014). */
+fun tagKey(name: String): String = normalizeTag(name).lowercase()

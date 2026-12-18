@@ -14,6 +14,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.NoteDao
+import io.github.guscoria.metanoiaatril.data.db.TagDao
 import io.github.guscoria.metanoiaatril.data.db.ReadingSessionDao
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -43,6 +44,9 @@ object AppModule {
 
     @Provides
     fun provideNoteDao(database: AtrilDatabase): NoteDao = database.noteDao()
+
+    @Provides
+    fun provideTagDao(database: AtrilDatabase): TagDao = database.tagDao()
 
     @Provides
     @Singleton

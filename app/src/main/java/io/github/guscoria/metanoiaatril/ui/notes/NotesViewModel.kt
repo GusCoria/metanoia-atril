@@ -9,7 +9,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.db.NoteTag
+import io.github.guscoria.metanoiaatril.data.db.TagWithCount
+import io.github.guscoria.metanoiaatril.data.note.DeletedTag
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
+import io.github.guscoria.metanoiaatril.data.note.TagRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
@@ -29,17 +36,59 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Una nota y el libro al que está asociada; [book] es null si no tiene o ya no está en la biblioteca (RF-NOT-017). */
-data class NoteCard(val note: NoteEntity, val book: BookEntity?)
+/**
+ * Una nota, el libro al que está asociada y sus etiquetas, en orden alfabético. [book] es null si no tiene o ya no
+ * está en la biblioteca (RF-NOT-017).
+ */
+data class NoteCard(val note: NoteEntity, val book: BookEntity?, val tags: List<NoteTag> = emptyList())
+
+private fun cards(notes: Flow<List<NoteEntity>>, books: BookRepository, tags: TagRepository): Flow<List<NoteCard>> =
+    combine(notes, books.observeBooks(), tags.observeNoteTags()) { list, library, noteTags ->
+        val byHash = library.associateBy { it.contentHash }
+        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get), noteTags[it.id].orEmpty()) }
+    }
 
 @HiltViewModel
-class NotesViewModel @Inject constructor(private val notes: NoteRepository, books: BookRepository) : ViewModel() {
+class NotesViewModel @Inject constructor(
+    private val notes: NoteRepository,
+    books: BookRepository,
+    private val tagRepository: TagRepository,
+) : ViewModel() {
+
+    private val _tagFilter = MutableStateFlow<Long?>(null)
+
+    /** Etiqueta por la que se filtra; null, todas las notas. */
+    val tagFilter: StateFlow<Long?> = _tagFilter.asStateFlow()
+
+    fun filterByTag(tagId: Long?) {
+        _tagFilter.value = tagId
+    }
 
     /** null mientras carga. */
-    val cards: StateFlow<List<NoteCard>?> = combine(notes.observeNotes(), books.observeBooks()) { list, library ->
-        val byHash = library.associateBy { it.contentHash }
-        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get)) }
+    val cards: StateFlow<List<NoteCard>?> = combine(cards(notes.observeNotes(), books, tagRepository), _tagFilter) { list, tag ->
+        if (tag == null) list else list.filter { card -> card.tags.any { it.tagId == tag } }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    val tags: StateFlow<List<TagWithCount>> = tagRepository.observeTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private val _deletedTag = MutableStateFlow<DeletedTag?>(null)
+
+    /** Etiqueta recién eliminada, mientras se puede deshacer (RF-NOT-013). */
+    val deletedTag: StateFlow<DeletedTag?> = _deletedTag.asStateFlow()
+
+    fun deleteTag(tagId: Long) {
+        viewModelScope.launch {
+            if (_tagFilter.value == tagId) _tagFilter.value = null
+            _deletedTag.value = tagRepository.delete(tagId)
+        }
+    }
+
+    fun onDeletedTagNoticeClosed(undo: Boolean) {
+        val deleted = _deletedTag.value ?: return
+        _deletedTag.value = null
+        if (undo) viewModelScope.launch { tagRepository.undoDelete(deleted) }
+    }
 
     val lastDeleted: StateFlow<String?> = notes.lastDeleted
 
@@ -61,13 +110,10 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
 
 /** Papelera de notas (RF-NOT-019). */
 @HiltViewModel
-class TrashViewModel @Inject constructor(private val notes: NoteRepository, books: BookRepository) : ViewModel() {
+class TrashViewModel @Inject constructor(private val notes: NoteRepository, books: BookRepository, tags: TagRepository) : ViewModel() {
 
     /** null mientras carga. */
-    val cards: StateFlow<List<NoteCard>?> = combine(notes.observeTrash(), books.observeBooks()) { list, library ->
-        val byHash = library.associateBy { it.contentHash }
-        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get)) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    val cards: StateFlow<List<NoteCard>?> = cards(notes.observeTrash(), books, tags).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     init {
         viewModelScope.launch { notes.purgeExpired() }
@@ -89,6 +135,7 @@ class NoteViewModel @AssistedInject constructor(
     books: BookRepository,
     @param:ApplicationScope private val applicationScope: CoroutineScope,
     private val epubOpener: EpubOpener,
+    private val tagRepository: TagRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -96,9 +143,21 @@ class NoteViewModel @AssistedInject constructor(
         fun create(noteId: String): NoteViewModel
     }
 
-    val card: StateFlow<NoteCard?> = combine(notes.observeNote(noteId), books.observeBooks()) { note, library ->
-        note?.let { NoteCard(it, library.firstOrNull { book -> book.contentHash == it.linkedBookHash }) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    val card: StateFlow<NoteCard?> = cards(notes.observeNote(noteId).map(::listOfNotNull), books, tagRepository)
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Todas las etiquetas, para ponerlas o quitarlas (RF-NOT-013). */
+    val allTags: StateFlow<List<TagWithCount>> = tagRepository.observeTags()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    fun setTag(tagId: Long, on: Boolean) {
+        viewModelScope.launch { if (on) tagRepository.add(noteId, tagId) else tagRepository.remove(noteId, tagId) }
+    }
+
+    fun addNewTag(name: String) {
+        viewModelScope.launch { tagRepository.addNew(noteId, name) }
+    }
 
     /** Libros a los que se puede asociar la nota. */
     val library: StateFlow<List<BookEntity>> = books.observeBooks()

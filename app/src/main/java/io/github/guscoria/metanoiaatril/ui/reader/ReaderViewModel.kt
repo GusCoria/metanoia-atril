@@ -81,6 +81,12 @@ private fun List<Link>.toTocEntries(depth: Int = 0): List<TocEntry> = flatMap { 
 private fun Publication.chapterStart(href: String): Locator? =
     tableOfContents.flatMap { it.withDescendants() }.firstOrNull { it.href.toString() == href }?.let(::locatorFromLink)
 
+/**
+ * Inicio del archivo del EPUB donde está [this]: el capítulo de una nota creada sin cita (RF-NOT-016).
+ * shortcut: supone un capítulo por archivo, lo habitual; si un capítulo ocupa varios, abre el archivo de la nota.
+ */
+private fun Locator.resourceStart(): Locator = copy(locations = Locator.Locations(progression = 0.0), text = Locator.Text())
+
 /** Un archivo sin entrada en el índice pertenece al capítulo anterior. */
 private fun List<Locator>.withChapters(publication: Publication): List<BookPosition> {
     val titles = publication.tableOfContents.flatMap { it.withDescendants() }.groupBy { it.url().removeFragment() }
@@ -275,7 +281,7 @@ class ReaderViewModel @AssistedInject constructor(
         val book = repository.getBook(bookId) ?: return fail(ReaderError.BOOK_NOT_FOUND)
         this.book = book
         val note = noteId?.let { noteRepository.getNote(it) }
-        // Desde una nota: a su capítulo si el usuario eligió uno; si no, a su cita o página original.
+        // Desde una nota: a su capítulo si el usuario eligió uno; si no, a su cita, o al inicio de su capítulo si no tiene.
         val start = note?.takeIf { it.linkedChapterHref == null }?.locatorJson ?: book.locatorJson
         when (val result = epubOpener.open(book.fileUri.toUri())) {
             is EpubOpenResult.Success -> {
@@ -284,9 +290,11 @@ class ReaderViewModel @AssistedInject constructor(
                     bookId = bookId,
                     publication = result.publication,
                     initialLocator = note?.linkedChapterHref?.let { href -> result.publication.chapterStart(href) }
-                        ?: start?.let { repository.parseLocator(bookId, it) },
+                        ?: start?.let { repository.parseLocator(bookId, it) }
+                            ?.let { if (note != null && note.quote == null) it.resourceStart() else it },
                     initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
                     readingMeter = readingLog.meter(book.contentHash, SessionKind.READ),
+                    savesPosition = note == null,
                 )
                 this.openBook = openBook
                 session.current = openBook
@@ -305,7 +313,7 @@ class ReaderViewModel @AssistedInject constructor(
                         onBeforeTest = ttsController::pause,
                     ),
                 )
-                viewModelScope.launch {
+                if (openBook.savesPosition) viewModelScope.launch {
                     // Si ya estaba terminado, no se vuelve a avisar.
                     openBook.finishRequests.collect { if (repository.markFinished(bookId)) _justFinished.value = true }
                 }

@@ -94,4 +94,36 @@ class NoteDaoTest {
             database.close()
         }
     }
+
+    @Test
+    fun lasEtiquetasNoSeDuplicanYSeRecuperanConSusNotas() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()
+        try {
+            val notes = database.noteDao()
+            val tags = database.tagDao()
+            notes.insert(NoteEntity("n", null, null, null, null, null, null, null, title = "", content = "x", createdAt = 1, modifiedAt = 1))
+            val id = tags.obtain("Poesía", "poesía")
+            assertEquals(id, tags.obtain("POESÍA", "poesía"))
+            tags.addToNote(NoteTagEntity("n", id))
+            tags.addToNote(NoteTagEntity("n", id))
+            assertEquals(listOf("n"), tags.noteIds(id))
+
+            // Eliminar la etiqueta quita sus asociaciones; deshacerlo las devuelve.
+            val tag = tags.get(id)!!
+            tags.delete(id)
+            assertEquals(emptyList<NoteTag>(), tags.observeNoteTags().first())
+            tags.restore(tag, listOf("n", "borrada"))
+            assertEquals(listOf(NoteTag("n", id, "Poesía")), tags.observeNoteTags().first())
+
+            // Borrar la nota definitivamente quita sus etiquetas, pero no la etiqueta.
+            notes.setDeleted("n", 1)
+            assertEquals(0, tags.observeAll().first().single().notes)
+            notes.deleteForever("n")
+            assertEquals(emptyList<String>(), tags.noteIds(id))
+            assertEquals(1, tags.observeAll().first().size)
+        } finally {
+            database.close()
+        }
+    }
 }

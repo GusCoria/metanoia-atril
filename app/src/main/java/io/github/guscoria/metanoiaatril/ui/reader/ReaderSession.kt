@@ -21,6 +21,8 @@ class OpenBook(
     initialPreferences: EpubPreferences,
     /** Mide el tiempo de lectura; vive aquí para que girar la pantalla no parta la sesión. */
     val readingMeter: SessionMeter,
+    /** false al abrir desde una nota: se consulta sin mover la posición ni el progreso de lectura (RF-NOT-016). */
+    val savesPosition: Boolean = true,
 ) {
     /** Última ubicación conocida: se usa como posición inicial si el navegador se vuelve a crear (rotación). */
     @Volatile

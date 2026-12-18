@@ -218,6 +218,20 @@
     <string name="notes_title_hint">Título</string>
     <string name="notes_edited">Editada: %1$s</string>
     <string name="notes_text_hint">Añade un texto</string>
+    <string name="tags_title">Etiquetas</string>
+    <string name="tags_new_hint">Nueva etiqueta</string>
+    <string name="tags_add">Añadir etiqueta</string>
+    <string name="tags_done">Listo</string>
+    <string name="tags_none">Aún no hay etiquetas. Se crean desde una nota, con «Etiquetas».</string>
+    <string name="tags_delete">Eliminar la etiqueta %1$s</string>
+    <string name="tags_deleted">Etiqueta eliminada</string>
+    <string name="tags_filter_clear">Quitar el filtro</string>
+    <string name="tags_filter_empty">Ninguna nota tiene esta etiqueta.</string>
+    <plurals name="tags_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="many">%1$d notas</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
     <string name="format_bold">Negrita</string>
     <string name="format_italic">Cursiva</string>
     <string name="format_underline">Subrayado</string>

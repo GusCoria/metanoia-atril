@@ -248,7 +248,7 @@ class ReaderFragment : Fragment() {
                             )
                         }
                         book.readingMeter.onMoved(locator.locations.position)
-                        repository.savePosition(book.bookId, locator)
+                        if (book.savesPosition) repository.savePosition(book.bookId, locator)
                     }
                 }
                 val host = activity as? VolumeKeyHost

@@ -114,7 +114,7 @@ Como pide RF-NOT-019:
 - A los 30 días se borran sin avisar. Se comprueba al abrir Mis notas o la papelera; no hace falta un trabajo en segundo plano, porque solo se ven ahí.
 - La restauración múltiple llegará con la selección múltiple (3d).
 
-### Decisiones pendientes (propuestas, sin aprobar)
+### Decisiones aprobadas (2026-12-17)
 | ID | Asunto | Propuesta |
 |---|---|---|
 | N-6 | **Búsqueda.** La especificación la da por hecha (RF-NOT-021 exporta "resultados de una búsqueda o filtro"), pero no dice en qué busca | Buscar en título, texto propio, cita, libro, autor, capítulo y etiquetas, sin distinguir mayúsculas ni acentos. Filtro por etiqueta, combinable con la búsqueda |
@@ -122,5 +122,16 @@ Como pide RF-NOT-019:
 | N-8 | **Etiquetas** (RF-NOT-013/014): dónde se ponen y se administran | En el detalle, fila de etiquetas con "Etiquetas" que abre la lista (alfabética, con casillas) y un campo para crear una nueva. Administración (eliminar con Deshacer) desde el icono de etiquetas de Mis notas, que también filtra. No hay renombrar: no lo pide la especificación |
 | N-9 | **Vista por libro** (RF-NOT-015) | "Recientes / Por libro" en el menú de Mis notas. Libros por título y, dentro, por capítulo y página, como en la maqueta. Grupos "Libros no disponibles" y "Sin libro" al final |
 | N-10 | **Selección múltiple** (RF-NOT-020) | Mantener pulsada una ficha. Acciones: etiquetar (Agregar / Reemplazar), quitar etiquetas y enviar a la papelera. Exportar llega en la etapa 4. En la papelera: restaurar y eliminar varias |
+
+### N-7. Abrir desde una nota: implementado
+- Abrir un libro desde una nota ("Ir a la página", "Ir al capítulo") no guarda la posición ni marca el libro como terminado: al volver a abrirlo desde la biblioteca sigue donde ibas. El tiempo de lectura sí cuenta.
+- Las notas de capítulo sin cita abren el inicio de su capítulo. **Atajo:** se toma el inicio del archivo del EPUB donde se creó la nota, que es el capítulo en casi todos los libros. Si un capítulo ocupa varios archivos, abre el archivo de la nota.
+
+### 3b. Etiquetas: implementada
+- Base de datos v8: tablas `tags` (nombre y clave normalizada única) y `note_tags`. Al borrar una nota definitivamente se borran sus etiquetas puestas, pero la etiqueta queda (RF-NOT-013).
+- Normalización (RF-NOT-014): sin espacios al principio ni al final, uno solo entre palabras; la clave no distingue mayúsculas. Hasta 20 caracteres.
+- En el detalle, botón "Etiquetas": lista alfabética con casillas y un campo para crear una. Cada cambio se guarda al momento y no cambia la fecha de modificación, igual que la asociación. En la papelera solo se ven.
+- Fichas y detalle muestran las etiquetas en orden alfabético, con las reglas del idioma.
+- Icono de etiquetas en Mis notas: hoja con cada etiqueta y cuántas notas fuera de la papelera la llevan. Tocarla filtra (se quita con la ✕ del filtro); el icono de papelera la elimina con "Deshacer", que devuelve también sus asociaciones.
 
 **Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.

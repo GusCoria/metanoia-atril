@@ -27,4 +27,11 @@ class NoteTextTest {
         assertEquals("Texto.\n— Leopoldo Alas", quotation("Texto.", "Leopoldo Alas", " "))
         assertEquals("Texto.", quotation("Texto.", null, null))
     }
+
+    @Test
+    fun `las etiquetas se normalizan sin distinguir mayusculas`() {
+        assertEquals("Mi etiqueta", normalizeTag("  Mi \t  etiqueta "))
+        assertEquals(tagKey(" MI  Etiqueta"), tagKey("mi etiqueta"))
+        assertEquals("", normalizeTag("   "))
+    }
 }
