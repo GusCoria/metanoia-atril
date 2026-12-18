@@ -1,6 +1,6 @@
 # Plan de la Fase 3: notas (2026-12-17)
 
-**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Decisiones N-6 a N-10 aprobadas. Etapas 1, 2 y 3 implementadas; etapa 4 pendiente. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Decisiones N-6 a N-10 aprobadas. Etapas 1, 2 y 3 implementadas; etapa 4 en curso (N-11 a N-16 aprobadas). Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
 
 ## Etapas
 | Etapa | Contenido |
@@ -145,5 +145,71 @@ Como pide RF-NOT-019:
 - En la papelera: **Restaurar** (vuelven con sus asociaciones, sin revisión) y **Eliminar** definitivamente, con confirmación.
 - Solo cuenta lo que se ve: si la búsqueda o el filtro ocultan una nota elegida, no se le aplica la acción.
 - Reemplazar exige elegir al menos una etiqueta: dejar una nota sin ninguna ya lo hace "Quitar etiquetas".
+
+## Etapa 4: resaltados y exportar (plan, 2026-12-17)
+**Requisitos:** RF-NOT-003 y RF-NOT-005 (nota desde un resaltado), RF-MAR-003/004/008/010 (color, cambio de color, eliminar con deshacer, conversión) y RF-NOT-021 (exportar). `03` adelantó el "resaltado básico" a la Fase 3 y fijó que los resaltados se pueden superponer, sin recorte.
+
+**Fuera de la etapa:** la sección Mis marcadores (lista de resaltados, búsqueda, filtros por color, selección múltiple), los marcadores y los colores personalizados, en la Fase 6. Importar Markdown (RF-NOT-022), versión posterior.
+
+### Qué se hará
+- **Resaltar desde el lector**, como la maqueta: en la hoja de selección, "Resaltar" y una fila con los cinco colores. Los resaltados se ven en el libro, en modo paginado y continuo, junto con el de la voz.
+- **Tocar un resaltado** abre la hoja "Resaltado": cambiar el color, "Convertir en nota" y "Eliminar resaltado" con Deshacer unos segundos (RF-MAR-008).
+- **Nota desde un resaltado** (RF-NOT-005): cita, ubicación y color del resaltado. Nota y resaltado son independientes: borrar uno no borra el otro (RF-MAR-010).
+- **Exportar a Markdown** (RF-NOT-021): una nota, las seleccionadas o las que se ven (todas, o el resultado de la búsqueda y el filtro, en el orden de la vista), compartidas como archivo `.md`.
+
+### Datos
+Base de datos v9, solo añade: tabla `highlights` (UUID, huella del libro, ubicación de Readium, texto, color, capítulo, página, fechas de creación y modificación) y, en `notes`, el resaltado de origen y su color. Sin bibliotecas nuevas. Compartir un archivo requiere declarar un `FileProvider` de AndroidX, que ya está en el proyecto: no pide permisos.
+
+### Decisiones aprobadas (2026-12-17)
+| ID | Asunto | Propuesta |
+|---|---|---|
+| N-11 | **Colores** (pendiente n.º 3 de `08`) | Amarillo, verde, azul, rosa y naranja, los de la maqueta, iguales en todos los temas. Los colores personalizados (RF-MAR-003), en la Fase 6 con Mis marcadores, donde se administran |
+| N-12 | **Cómo se resalta** | Tocar un color de la fila resalta en ese color. "Resaltar" usa el último color elegido (al principio, amarillo). La hoja se cierra y la selección se quita |
+| N-13 | **Resaltado ya convertido** | Su hoja muestra "Ver nota" en lugar de "Convertir en nota", para no crear copias sin querer. Si esa nota se borra, vuelve a ofrecer "Convertir en nota" |
+| N-14 | **Color en la nota** | La cita de una nota que viene de un resaltado lleva una barra de su color, en la ficha y en el detalle. Cambiar después el color del resaltado no cambia el de la nota: la especificación dice que la nota "mantendrá" el color, y es independiente |
+| N-15 | **Formato del archivo** | Ver el ejemplo de abajo. Fechas como `2026-12-17 10:30`, que se leen bien y servirán para importar. Los datos de cada nota en una lista con nombres en español. El índice enlaza a los encabezados; algunos editores no siguen esos enlaces, pero el texto se lee igual |
+| N-16 | **Dónde se exporta** | Detalle de la nota: "Exportar" en el menú (se mantiene "Compartir", que envía texto para mensajería). Selección múltiple: "Exportar". Mis notas: "Exportar estas notas" en el menú ⋮, que exporta lo que se ve. La papelera no se exporta |
+
+**Ejemplo (varias notas):**
+```markdown
+- [El secreto de una buena vejez](#el-secreto-de-una-buena-vejez)
+- [Ideas sobre la soledad](#ideas-sobre-la-soledad)
+
+## El secreto de una buena vejez
+
+> El secreto de una buena vejez no es otra cosa que un pacto honrado con la soledad.
+
+Mi texto, con **negrita** y *cursiva*.
+
+- Libro: Cien años de soledad
+- Autor: Gabriel García Márquez
+- Capítulo: I
+- Página: 12
+- Etiquetas: soledad, vejez
+- Creada: 2026-12-17 10:30
+- Modificada: 2026-12-18 09:12
+
+## Ideas sobre la soledad
+…
+```
+Una sola nota empieza en `# Título` y no lleva índice. Los campos vacíos se omiten. Si la nota se asoció después a otro libro, se añade "Original: libro · capítulo". El archivo se llama como la nota, o `notas.md` si son varias.
+
+### Riesgo principal y orden
+El riesgo es el toque sobre un resaltado: el lector ya usa los toques para pasar página y mostrar los controles, y hay que comprobar que tocar un resaltado no haga también eso. Se prueba primero.
+1. Prototipo: dibujar y tocar un resaltado en el emulador, en modo paginado y continuo.
+2. Tabla, resaltar desde la hoja de selección y mostrar los resaltados.
+3. Hoja "Resaltado": color, eliminar con Deshacer, convertir en nota y color en la nota.
+4. Exportar: generar el Markdown (con pruebas) y compartir el archivo.
+5. Verificación: girar, voz en marcha encima de un resaltado, temas claro y oscuro, migración con datos reales.
+
+### Prototipo del toque: resultado (2026-12-17)
+Resaltado fijo de prueba con las decoraciones de Readium (`applyDecorations` y `addDecorationListener`), en el emulador con El idiota:
+- **Paginado:** tocar el resaltado, en el centro o en los bordes, solo lo avisa. No pasa página ni muestra u oculta los controles. Un toque fuera del resaltado sigue funcionando igual.
+- **Continuo:** igual.
+- Se puede seleccionar texto encima de un resaltado y sale la hoja de selección: los resaltados superpuestos son posibles.
+- Readium avisa del toque en su propio hilo: la hoja "Resaltado" tendrá que abrirse desde el hilo principal.
+- En los temas oscuros Readium mezcla el color con el fondo y el amarillo se ve apagado. Se revisará con los cinco colores en los temas claros y oscuros.
+
+El código del prototipo se quitó; la implementación sigue el orden previsto.
 
 **Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.
