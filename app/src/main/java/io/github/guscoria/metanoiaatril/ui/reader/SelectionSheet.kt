@@ -63,6 +63,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
+import androidx.annotation.ColorInt
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
 import kotlinx.coroutines.launch
 
@@ -72,6 +82,7 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, selecting: Boolean, onOp
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val lastColor by viewModel.lastHighlightColor.collectAsStateWithLifecycle()
     BackHandler(enabled = selecting, onBack = viewModel::clearSelection)
 
     fun withText(asQuote: Boolean, action: (String) -> Unit) {
@@ -104,8 +115,10 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, selecting: Boolean, onOp
                     SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
                     // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
                     SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
+                    SheetAction(R.drawable.ic_highlight, R.string.selection_highlight) { viewModel.highlight() },
                     SheetAction(R.drawable.ic_note, R.string.selection_create_note, viewModel::createNote),
                 ),
+                colors = { HighlightColors(lastColor, onPick = viewModel::highlight) },
             )
         }
         notice?.let { ReaderNoticeBar(it, onOpenNote, viewModel::dismissNotice) }
@@ -145,34 +158,59 @@ private class SheetAction(@param:DrawableRes val icon: Int, @param:StringRes val
 /** No es modal: los tiradores de la selección siguen funcionando por encima. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectionSheet(actions: List<SheetAction>) {
+private fun SelectionSheet(actions: List<SheetAction>, colors: @Composable () -> Unit) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         tonalElevation = 3.dp,
         shadowElevation = 12.dp,
     ) {
-        Row(
-            Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            actions.forEach { action ->
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clickable(role = Role.Button, onClick = action.onClick)
-                        .padding(vertical = 12.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(painterResource(action.icon), contentDescription = null)
-                    Text(
-                        stringResource(action.label),
-                        Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.Center,
-                    )
+        Column(Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                actions.forEach { action ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clickable(role = Role.Button, onClick = action.onClick)
+                            .padding(vertical = 12.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(painterResource(action.icon), contentDescription = null)
+                        Text(
+                            stringResource(action.label),
+                            Modifier.padding(top = 6.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
+            colors()
+        }
+    }
+}
+
+/**
+ * Colores de resaltado (N-11): tocar uno resalta en ese color (N-12). El último elegido, el de "Resaltar", lleva un
+ * aro.
+ */
+@Composable
+internal fun HighlightColors(@ColorInt selected: Int?, onPick: (Int) -> Unit) {
+    val names = stringArrayResource(R.array.highlight_color_names)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        HIGHLIGHT_COLORS.forEachIndexed { index, color ->
+            val ring = if (color == selected) MaterialTheme.colorScheme.primary else Color.Transparent
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = names[index]) { onPick(color) }
+                    .semantics { contentDescription = names[index] }
+                    .padding(6.dp)
+                    .border(3.dp, ring, CircleShape)
+                    .padding(5.dp)
+                    .background(Color(color), CircleShape),
+            )
         }
     }
 }

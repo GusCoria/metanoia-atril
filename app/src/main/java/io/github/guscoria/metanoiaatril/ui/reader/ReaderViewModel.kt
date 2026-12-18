@@ -11,6 +11,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
+import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.quotation
@@ -128,6 +130,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val ttsController: TtsController,
     private val readingLog: ReadingLog,
     private val noteRepository: NoteRepository,
+    private val highlightRepository: HighlightRepository,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -200,6 +203,21 @@ class ReaderViewModel @AssistedInject constructor(
             // Salir del lector justo después no debe perder la nota.
             val id = withContext(NonCancellable) { noteRepository.createFromQuote(current, quote, chapter, locator) }
             showNotice(ReaderNotice.NoteSaved(id))
+        }
+    }
+
+    /** Color de "Resaltar" (N-12). */
+    val lastHighlightColor: StateFlow<Int> = highlightRepository.lastColor
+        .stateIn(viewModelScope, SharingStarted.Eagerly, HIGHLIGHT_COLORS.first())
+
+    /** Resalta la selección (RF-MAR-003) en [color], o en el último elegido, y la quita (N-12). */
+    fun highlight(color: Int = lastHighlightColor.value) {
+        viewModelScope.launch {
+            val current = book ?: return@launch
+            val locator = selectedLocator() ?: return@launch
+            clearSelection()
+            val chapter = locator.title ?: openBook?.progress?.value?.chapterTitle
+            withContext(NonCancellable) { highlightRepository.create(current, locator, color, chapter) }
         }
     }
 
@@ -298,6 +316,7 @@ class ReaderViewModel @AssistedInject constructor(
                 )
                 this.openBook = openBook
                 session.current = openBook
+                viewModelScope.launch { highlightRepository.observeForBook(book.contentHash).collect { openBook.highlights.value = it } }
                 _state.value = ReaderUiState.Ready(
                     title = book.title,
                     centerTaps = openBook.centerTaps,

@@ -236,6 +236,14 @@
     <string name="notes_title_hint">Título</string>
     <string name="notes_edited">Editada: %1$s</string>
     <string name="notes_text_hint">Añade un texto</string>
+    <string name="selection_highlight">Resaltar</string>
+    <string-array name="highlight_color_names">
+        <item>Resaltar en amarillo</item>
+        <item>Resaltar en verde</item>
+        <item>Resaltar en azul</item>
+        <item>Resaltar en rosa</item>
+        <item>Resaltar en naranja</item>
+    </string-array>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_new_hint">Nueva etiqueta</string>
     <string name="tags_add">Añadir etiqueta</string>

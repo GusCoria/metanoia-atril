@@ -227,6 +227,15 @@ class ReaderFragment : Fragment() {
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { followSpeech(navigator, book) }
+                launch {
+                    book.highlights.collect { list ->
+                        val decorations = list.mapNotNull { highlight ->
+                            repository.parseLocator(book.bookId, highlight.locatorJson)
+                                ?.let { Decoration(highlight.id, it, Decoration.Style.Highlight(tint = highlight.color)) }
+                        }
+                        navigator.applyDecorations(decorations, HIGHLIGHT_DECORATION_GROUP)
+                    }
+                }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
                 launch {
                     book.listenRequests.collect {
@@ -446,6 +455,7 @@ class ReaderFragment : Fragment() {
         const val REFLOW_SETTLE_MS = 400L
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
+        const val HIGHLIGHT_DECORATION_GROUP = "highlights"
         const val FOLLOW_INTERVAL_MS = 1_000L
         const val HIGHLIGHT_ALPHA = 0.3f
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L

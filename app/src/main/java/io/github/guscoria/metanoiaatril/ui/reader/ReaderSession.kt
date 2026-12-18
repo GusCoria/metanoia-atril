@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -56,6 +57,9 @@ class OpenBook(
     /** Navegador vigente, para leer o quitar la selección; null mientras no hay vista. */
     @Volatile
     var selectable: SelectableNavigator? = null
+
+    /** Resaltados del libro (RF-MAR-003), que el fragmento dibuja. */
+    val highlights = MutableStateFlow<List<HighlightEntity>>(emptyList())
 
     /** Progreso que muestra el pie del lector. */
     val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
