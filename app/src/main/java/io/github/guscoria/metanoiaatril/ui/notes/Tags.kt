@@ -22,7 +22,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,43 +70,15 @@ internal fun TagPickerDialog(viewModel: NoteViewModel, onDismiss: () -> Unit) {
     val tags by viewModel.allTags.collectAsStateWithLifecycle()
     val card by viewModel.card.collectAsStateWithLifecycle()
     val selected = card?.tags.orEmpty().map { it.tagId }.toSet()
-    var name by rememberSaveable { mutableStateOf("") }
-    val add = {
-        viewModel.addNewTag(name)
-        name = ""
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.tags_title)) },
         text = {
             Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.replace('\n', ' ').take(TAG_MAX_CHARS) },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.tags_new_hint)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    trailingIcon = {
-                        IconButton(onClick = add, enabled = name.isNotBlank()) {
-                            Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.tags_add))
-                        }
-                    },
-                )
+                NewTagField(viewModel::addNewTag)
                 LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
                     items(tags, key = { it.id }) { tag ->
-                        val checked = tag.id in selected
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .toggleable(checked, role = Role.Checkbox) { viewModel.setTag(tag.id, it) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null, Modifier.padding(12.dp))
-                            Text(tag.name, style = MaterialTheme.typography.bodyLarge)
-                        }
+                        TagCheckRow(tag.name, tag.id in selected) { viewModel.setTag(tag.id, it) }
                     }
                 }
             }
@@ -143,4 +120,133 @@ internal fun TagsSheet(tags: List<TagWithCount>, onSelect: (Long) -> Unit, onDel
             }
         }
     }
+}
+
+@Composable
+private fun TagCheckRow(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, Modifier.padding(12.dp))
+        Text(name, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Campo para crear una etiqueta; [onAdd] recibe el nombre tal como se escribió. */
+@Composable
+private fun NewTagField(onAdd: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val add = {
+        onAdd(name)
+        name = ""
+    }
+    OutlinedTextField(
+        value = name,
+        onValueChange = { name = it.replace('\n', ' ').take(TAG_MAX_CHARS) },
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(stringResource(R.string.tags_new_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+        trailingIcon = {
+            IconButton(onClick = add, enabled = name.isNotBlank()) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.tags_add))
+            }
+        },
+    )
+}
+
+/**
+ * Etiquetar varias notas (RF-NOT-020): Agregar conserva las que tenían; Reemplazar deja solo las elegidas. Una etiqueta
+ * nueva se crea al momento y queda marcada.
+ */
+@Composable
+internal fun BatchTagDialog(
+    tags: List<TagWithCount>,
+    onCreate: (name: String, onCreated: (Long) -> Unit) -> Unit,
+    onApply: (tagIds: Set<Long>, replace: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var chosen by rememberSaveable { mutableStateOf(setOf<Long>()) }
+    var replace by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notes_tag_selected)) },
+        text = {
+            Column {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                    listOf(false to R.string.tags_mode_add, true to R.string.tags_mode_replace).forEachIndexed { index, (value, label) ->
+                        SegmentedButton(
+                            selected = replace == value,
+                            onClick = { replace = value },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                        ) { Text(stringResource(label)) }
+                    }
+                }
+                NewTagField { name -> onCreate(name) { id -> chosen = chosen + id } }
+                LazyColumn(Modifier.heightIn(max = 280.dp).padding(top = 8.dp)) {
+                    items(tags, key = { it.id }) { tag ->
+                        TagCheckRow(tag.name, tag.id in chosen) { on -> chosen = if (on) chosen + tag.id else chosen - tag.id }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onApply(chosen, replace)
+                    onDismiss()
+                },
+                enabled = chosen.isNotEmpty(),
+            ) { Text(stringResource(R.string.tags_apply)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Quitar etiquetas a varias notas: solo se ofrecen las que tiene alguna de ellas (RF-NOT-020). */
+@Composable
+internal fun RemoveTagsDialog(tags: List<TagWithCount>, onRemove: (Set<Long>) -> Unit, onDismiss: () -> Unit) {
+    var chosen by rememberSaveable { mutableStateOf(setOf<Long>()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.notes_untag_selected)) },
+        text = {
+            if (tags.isEmpty()) {
+                Text(stringResource(R.string.tags_none_in_selection))
+            } else {
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(tags, key = { it.id }) { tag ->
+                        TagCheckRow(tag.name, tag.id in chosen) { on -> chosen = if (on) chosen + tag.id else chosen - tag.id }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onRemove(chosen)
+                    onDismiss()
+                },
+                enabled = chosen.isNotEmpty(),
+            ) { Text(stringResource(R.string.tags_remove)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Barra superior mientras hay notas seleccionadas: cuántas, cerrar la selección y las acciones por lote. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SelectionBar(count: Int, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.notes_selected, count, count)) },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.notes_selection_close))
+            }
+        },
+        actions = actions,
+    )
 }

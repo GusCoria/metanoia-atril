@@ -22,9 +22,9 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
     fun observeTrash(): Flow<List<NoteEntity>> = dao.observeTrash()
 
     /** Al restaurar vuelve con su asociación anterior: eliminar no la toca (RF-NOT-019). */
-    suspend fun restore(id: String) = dao.setDeleted(id, null)
+    suspend fun restore(ids: List<String>) = dao.setDeletedAll(ids, null)
 
-    suspend fun deleteForever(id: String) = dao.deleteForever(id)
+    suspend fun deleteForever(ids: List<String>) = dao.deleteForeverAll(ids)
 
     suspend fun emptyTrash() = dao.emptyTrash()
 
@@ -114,24 +114,24 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         dao.deleteIfEmpty(id)
     }
 
-    private val _lastDeleted = MutableStateFlow<String?>(null)
+    private val _lastDeleted = MutableStateFlow<List<String>>(emptyList())
 
-    /** Nota recién eliminada, mientras se puede deshacer. La avisa la navegación, sea cual sea la pantalla. */
-    val lastDeleted: StateFlow<String?> = _lastDeleted.asStateFlow()
+    /** Notas recién eliminadas, mientras se puede deshacer. Las avisa la navegación, sea cual sea la pantalla. */
+    val lastDeleted: StateFlow<List<String>> = _lastDeleted.asStateFlow()
 
-    /** La envía a la papelera (docs/10, N-4): no se borra nada definitivamente. */
-    suspend fun delete(id: String) {
-        dao.setDeleted(id, System.currentTimeMillis())
-        _lastDeleted.value = id
+    /** Las envía a la papelera (docs/10, N-4): no se borra nada definitivamente. */
+    suspend fun delete(ids: List<String>) {
+        dao.setDeletedAll(ids, System.currentTimeMillis())
+        _lastDeleted.value = ids
     }
 
-    suspend fun undoDelete(id: String) {
-        dao.setDeleted(id, null)
+    suspend fun undoDelete(ids: List<String>) {
+        dao.setDeletedAll(ids, null)
         forgetDeleted()
     }
 
     fun forgetDeleted() {
-        _lastDeleted.value = null
+        _lastDeleted.value = emptyList()
     }
 }
 

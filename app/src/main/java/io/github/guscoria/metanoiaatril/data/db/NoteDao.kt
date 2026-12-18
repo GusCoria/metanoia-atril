@@ -60,4 +60,11 @@ interface NoteDao {
     /** null la saca de la papelera. */
     @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id = :id")
     suspend fun setDeleted(id: String, deletedAt: Long?)
+
+    /** Selección múltiple (RF-NOT-020). */
+    @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id IN (:ids)")
+    suspend fun setDeletedAll(ids: List<String>, deletedAt: Long?)
+
+    @Query("DELETE FROM notes WHERE id IN (:ids) AND deleted_at IS NOT NULL")
+    suspend fun deleteForeverAll(ids: List<String>)
 }

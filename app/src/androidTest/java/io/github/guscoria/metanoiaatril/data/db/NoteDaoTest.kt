@@ -126,4 +126,41 @@ class NoteDaoTest {
             database.close()
         }
     }
+
+    @Test
+    fun lasAccionesPorLoteAfectanSoloALasElegidas() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()
+        try {
+            val notes = database.noteDao()
+            val tags = database.tagDao()
+            listOf("a", "b", "c").forEach {
+                notes.insert(NoteEntity(it, null, null, null, null, null, null, null, title = it, content = "x", createdAt = 1, modifiedAt = 1))
+            }
+            val uno = tags.obtain("Uno", "uno")
+            val dos = tags.obtain("Dos", "dos")
+            fun tagsOf(list: List<NoteTag>, id: String) = list.filter { it.noteId == id }.map { it.name }.toSet()
+
+            tags.tagNotes(listOf("a", "b"), listOf(uno), replace = false)
+            tags.tagNotes(listOf("b", "c"), listOf(dos), replace = false)
+            var links = tags.observeNoteTags().first()
+            assertEquals(setOf("Uno", "Dos"), tagsOf(links, "b"))
+
+            // Reemplazar deja solo las elegidas; quitar no toca las otras notas.
+            tags.tagNotes(listOf("b"), listOf(uno), replace = true)
+            tags.removeFromNotes(listOf("a"), listOf(uno))
+            links = tags.observeNoteTags().first()
+            assertEquals(emptySet<String>(), tagsOf(links, "a"))
+            assertEquals(setOf("Uno"), tagsOf(links, "b"))
+            assertEquals(setOf("Dos"), tagsOf(links, "c"))
+
+            notes.setDeletedAll(listOf("a", "b"), 5)
+            assertEquals(listOf("c"), notes.observeActive().first().map { it.id })
+            notes.deleteForeverAll(listOf("a", "c"))
+            assertEquals(null, notes.get("a"))
+            assertEquals("c", notes.get("c")?.id)
+        } finally {
+            database.close()
+        }
+    }
 }

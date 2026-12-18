@@ -191,7 +191,25 @@
     <string name="notes_book_unavailable">Libro no disponible</string>
     <string name="notes_share">Compartir</string>
     <string name="notes_delete">Eliminar</string>
-    <string name="notes_deleted">Nota eliminada</string>
+    <plurals name="notes_deleted">
+        <item quantity="one">Nota eliminada</item>
+        <item quantity="many">%1$d notas eliminadas</item>
+        <item quantity="other">%1$d notas eliminadas</item>
+    </plurals>
+    <plurals name="notes_selected">
+        <item quantity="one">%1$d seleccionada</item>
+        <item quantity="many">%1$d seleccionadas</item>
+        <item quantity="other">%1$d seleccionadas</item>
+    </plurals>
+    <string name="notes_select">Seleccionar</string>
+    <string name="notes_selection_close">Terminar la selección</string>
+    <string name="notes_tag_selected">Etiquetar</string>
+    <string name="notes_untag_selected">Quitar etiquetas</string>
+    <string name="tags_mode_add">Agregar</string>
+    <string name="tags_mode_replace">Reemplazar</string>
+    <string name="tags_apply">Aplicar</string>
+    <string name="tags_remove">Quitar</string>
+    <string name="tags_none_in_selection">Las notas elegidas no tienen etiquetas.</string>
     <string name="notes_my_text">Mi texto</string>
     <string name="notes_new">Nueva nota</string>
     <string name="trash_title">Papelera</string>

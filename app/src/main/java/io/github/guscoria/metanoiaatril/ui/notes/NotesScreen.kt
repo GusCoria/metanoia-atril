@@ -37,6 +37,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -106,6 +112,18 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
         viewModel.onQueryChange("")
     }
     BackHandler(enabled = searching, onBack = closeSearch)
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    // Después del de la búsqueda: "atrás" termina antes la selección.
+    BackHandler(enabled = selection.isNotEmpty(), onBack = viewModel::clearSelection)
+    var batchTagging by rememberSaveable { mutableStateOf(false) }
+    if (batchTagging) {
+        BatchTagDialog(tags, onCreate = viewModel::createTag, onApply = viewModel::tagSelected, onDismiss = { batchTagging = false })
+    }
+    var batchUntagging by rememberSaveable { mutableStateOf(false) }
+    if (batchUntagging) {
+        val present = cards.orEmpty().filter { it.note.id in selection }.flatMapTo(HashSet()) { card -> card.tags.map { it.tagId } }
+        RemoveTagsDialog(tags.filter { it.id in present }, onRemove = viewModel::untagSelected, onDismiss = { batchUntagging = false })
+    }
     var showTags by rememberSaveable { mutableStateOf(false) }
     if (showTags) {
         TagsSheet(
@@ -134,7 +152,19 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (searching) {
+            if (selection.isNotEmpty()) {
+                SelectionBar(selection.size, onClose = viewModel::clearSelection) {
+                    IconButton(onClick = { batchTagging = true }) {
+                        Icon(painterResource(R.drawable.ic_label), contentDescription = stringResource(R.string.notes_tag_selected))
+                    }
+                    IconButton(onClick = { batchUntagging = true }) {
+                        Icon(painterResource(R.drawable.ic_label_off), contentDescription = stringResource(R.string.notes_untag_selected))
+                    }
+                    IconButton(onClick = viewModel::deleteSelected) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.notes_delete))
+                    }
+                }
+            } else if (searching) {
                 SearchBar(query, viewModel::onQueryChange, onClose = closeSearch)
             } else TopAppBar(
                 title = { Text(stringResource(R.string.notes_title)) },
@@ -153,7 +183,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (selection.isEmpty()) ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.notes_new)) },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 onClick = { viewModel.createNote(onNewNote) },
@@ -177,7 +207,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     },
                 )
             }
-            NoteGrid(cards, filtered = filterName != null || query.isNotBlank(), byBook, onOpenNote)
+            NoteGrid(cards, filtered = filterName != null || query.isNotBlank(), byBook, selection, viewModel::toggleSelection, onOpenNote)
         }
     }
 }
@@ -247,7 +277,16 @@ private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, byBook: Boolean, onOpenNote: (String) -> Unit) {
+private fun NoteGrid(
+    cards: List<NoteCard>?,
+    filtered: Boolean,
+    byBook: Boolean,
+    selection: Set<String>,
+    onToggle: (String) -> Unit,
+    onOpenNote: (String) -> Unit,
+) {
+    // Mientras hay selección, tocar una ficha la marca o desmarca en lugar de abrirla.
+    val open = { id: String -> if (selection.isEmpty()) onOpenNote(id) else onToggle(id) }
     when (val current = cards) {
         null -> Unit
         emptyList<NoteCard>() -> if (filtered) {
@@ -272,7 +311,7 @@ private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, byBook: Boolean,
         ) {
             if (!byBook) {
                 items(current, key = { it.note.id }) { card ->
-                    NoteCardView(card, onClick = { onOpenNote(card.note.id) })
+                    NoteCardView(card, onClick = { open(card.note.id) }, selected = card.note.id in selection, onLongClick = { onToggle(card.note.id) })
                 }
             } else {
                 groupByBook(current).forEach { section ->
@@ -287,7 +326,13 @@ private fun NoteGrid(cards: List<NoteCard>?, filtered: Boolean, byBook: Boolean,
                         }
                         items(chapter.cards, key = { it.note.id }) { card ->
                             // En su libro sobra la cabecera; los no disponibles la conservan con sus datos.
-                            NoteCardView(card, onClick = { onOpenNote(card.note.id) }, showBook = section !is NoteSection.Book)
+                            NoteCardView(
+                                card,
+                                onClick = { open(card.note.id) },
+                                showBook = section !is NoteSection.Book,
+                                selected = card.note.id in selection,
+                                onLongClick = { onToggle(card.note.id) },
+                            )
                         }
                     }
                 }
@@ -320,8 +365,28 @@ private fun SectionHeader(section: NoteSection) {
 
 /** Ficha de una nota en las listas. [extra] va al final (en la papelera, la fecha de borrado). */
 @Composable
-internal fun NoteCardView(card: NoteCard, onClick: () -> Unit, showBook: Boolean = true, extra: @Composable () -> Unit = {}) {
-    OutlinedCard(onClick = onClick) {
+internal fun NoteCardView(
+    card: NoteCard,
+    onClick: () -> Unit,
+    showBook: Boolean = true,
+    /** Elegida en la selección múltiple (RF-NOT-020). */
+    selected: Boolean = false,
+    /** Mantener pulsada: empieza o cambia la selección. */
+    onLongClick: (() -> Unit)? = null,
+    extra: @Composable () -> Unit = {},
+) {
+    val shape = CardDefaults.outlinedShape
+    OutlinedCard(
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.notes_select))
+            .semantics { this.selected = selected },
+        shape = shape,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else CardDefaults.outlinedCardBorder(),
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface,
+        ),
+    ) {
         if (showBook) BookHeader(card, coverWidth = 28.dp)
         card.note.quote?.let {
             Text(

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -245,12 +246,12 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
 private fun DeletedNoteNotice(viewModel: NotesViewModel, modifier: Modifier) {
     val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
     val host = remember { SnackbarHostState() }
-    val message = stringResource(R.string.notes_deleted)
+    val message = pluralStringResource(R.plurals.notes_deleted, deleted.size, deleted.size)
     val undo = stringResource(R.string.action_undo)
     LaunchedEffect(deleted) {
-        val id = deleted ?: return@LaunchedEffect
+        if (deleted.isEmpty()) return@LaunchedEffect
         val result = host.showSnackbar(message, undo, duration = SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(id) else viewModel.forgetDeleted()
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(deleted) else viewModel.forgetDeleted()
     }
     SnackbarHost(host, modifier.windowInsetsPadding(WindowInsets.navigationBars))
 }

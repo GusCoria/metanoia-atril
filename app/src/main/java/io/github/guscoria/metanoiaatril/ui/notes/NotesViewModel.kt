@@ -109,14 +109,47 @@ class NotesViewModel @Inject constructor(
         if (undo) viewModelScope.launch { tagRepository.undoDelete(deleted) }
     }
 
-    val lastDeleted: StateFlow<String?> = notes.lastDeleted
+    val lastDeleted: StateFlow<List<String>> = notes.lastDeleted
+
+    private val selected = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Notas elegidas para una acción por lote (RF-NOT-020); solo las que se ven, aunque cambie la búsqueda o el filtro. */
+    val selection: StateFlow<Set<String>> = combine(selected, cards) { ids, list ->
+        if (ids.isEmpty() || list == null) emptySet() else ids intersect list.mapTo(HashSet()) { it.note.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    fun toggleSelection(id: String) = selected.update { if (id in it) it - id else it + id }
+
+    fun clearSelection() {
+        selected.value = emptySet()
+    }
+
+    /** Aplica [action] a la selección y la termina. */
+    private fun onSelection(action: suspend (List<String>) -> Unit) {
+        val ids = selection.value.toList().ifEmpty { return }
+        clearSelection()
+        viewModelScope.launch { action(ids) }
+    }
+
+    /** A la papelera, con Deshacer como al eliminar una sola. */
+    fun deleteSelected() = onSelection { notes.delete(it) }
+
+    /** Agregar o Reemplazar (RF-NOT-020). */
+    fun tagSelected(tagIds: Set<Long>, replace: Boolean) = onSelection { tagRepository.tagNotes(it, tagIds.toList(), replace) }
+
+    fun untagSelected(tagIds: Set<Long>) = onSelection { tagRepository.untagNotes(it, tagIds.toList()) }
+
+    /** Crea una etiqueta desde el diálogo de etiquetar varias, para marcarla allí. */
+    fun createTag(name: String, onCreated: (Long) -> Unit) {
+        viewModelScope.launch { tagRepository.obtain(name)?.let(onCreated) }
+    }
 
     init {
         viewModelScope.launch { notes.purgeExpired() }
     }
 
-    fun undoDelete(id: String) {
-        viewModelScope.launch { notes.undoDelete(id) }
+    fun undoDelete(ids: List<String>) {
+        viewModelScope.launch { notes.undoDelete(ids) }
     }
 
     fun forgetDeleted() = notes.forgetDeleted()
@@ -133,6 +166,30 @@ class TrashViewModel @Inject constructor(private val notes: NoteRepository, book
 
     /** null mientras carga. */
     val cards: StateFlow<List<NoteCard>?> = cards(notes.observeTrash(), books, tags).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val selected = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Notas elegidas para restaurar o eliminar varias (RF-NOT-019); sin las que ya no están. */
+    val selection: StateFlow<Set<String>> = combine(selected, cards) { ids, list ->
+        if (ids.isEmpty() || list == null) emptySet() else ids intersect list.mapTo(HashSet()) { it.note.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    fun toggleSelection(id: String) = selected.update { if (id in it) it - id else it + id }
+
+    fun clearSelection() {
+        selected.value = emptySet()
+    }
+
+    /** Vuelven con sus asociaciones, sin revisarlas una a una (RF-NOT-019). */
+    fun restoreSelected() = onSelection { notes.restore(it) }
+
+    fun deleteSelectedForever() = onSelection { notes.deleteForever(it) }
+
+    private fun onSelection(action: suspend (List<String>) -> Unit) {
+        val ids = selection.value.toList().ifEmpty { return }
+        clearSelection()
+        viewModelScope.launch { action(ids) }
+    }
 
     init {
         viewModelScope.launch { notes.purgeExpired() }
@@ -233,14 +290,14 @@ class NoteViewModel @AssistedInject constructor(
 
     fun restore(onDone: () -> Unit) {
         viewModelScope.launch {
-            notes.restore(noteId)
+            notes.restore(listOf(noteId))
             onDone()
         }
     }
 
     fun deleteForever(onDone: () -> Unit) {
         viewModelScope.launch {
-            notes.deleteForever(noteId)
+            notes.deleteForever(listOf(noteId))
             onDone()
         }
     }
@@ -248,7 +305,7 @@ class NoteViewModel @AssistedInject constructor(
     /** RF-NOT-011: a la papelera, sin confirmación; [onDone] vuelve atrás, donde se ofrece deshacer. */
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
-            notes.delete(noteId)
+            notes.delete(listOf(noteId))
             onDone()
         }
     }

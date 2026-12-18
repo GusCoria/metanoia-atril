@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +40,17 @@ import io.github.guscoria.metanoiaatril.data.note.purgeAt
 @Composable
 fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
+    val selection by viewModel.selection.collectAsStateWithLifecycle()
+    BackHandler(enabled = selection.isNotEmpty(), onBack = viewModel::clearSelection)
+    var confirmDeleteSelected by rememberSaveable { mutableStateOf(false) }
+    if (confirmDeleteSelected) {
+        ConfirmDialog(
+            text = pluralStringResource(R.plurals.trash_empty_confirm, selection.size, selection.size),
+            confirm = stringResource(R.string.trash_delete_forever),
+            onConfirm = viewModel::deleteSelectedForever,
+            onDismiss = { confirmDeleteSelected = false },
+        )
+    }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
     val count = cards?.size ?: 0
     if (confirmEmpty) {
@@ -51,7 +63,12 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
     }
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selection.isNotEmpty()) {
+                SelectionBar(selection.size, onClose = viewModel::clearSelection) {
+                    TextButton(onClick = viewModel::restoreSelected) { Text(stringResource(R.string.trash_restore)) }
+                    TextButton(onClick = { confirmDeleteSelected = true }) { Text(stringResource(R.string.trash_delete_forever)) }
+                }
+            } else TopAppBar(
                 title = { Text(stringResource(R.string.trash_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -88,7 +105,12 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(current, key = { it.note.id }) { card ->
-                    NoteCardView(card, onClick = { onOpenNote(card.note.id) }) {
+                    NoteCardView(
+                        card,
+                        onClick = { if (selection.isEmpty()) onOpenNote(card.note.id) else viewModel.toggleSelection(card.note.id) },
+                        selected = card.note.id in selection,
+                        onLongClick = { viewModel.toggleSelection(card.note.id) },
+                    ) {
                         card.note.purgeAt()?.let {
                             Text(
                                 stringResource(R.string.trash_purge_on, noteDate(it)),

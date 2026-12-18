@@ -26,9 +26,19 @@ class TagRepository @Inject constructor(private val dao: TagDao) {
 
     /** Pone en la nota la etiqueta [name], creándola si no existe; si queda vacía al normalizar no hace nada. */
     suspend fun addNew(noteId: String, name: String) {
-        val normalized = normalizeTag(name).take(TAG_MAX_CHARS).trimEnd().ifEmpty { return }
-        add(noteId, dao.obtain(normalized, tagKey(normalized)))
+        obtain(name)?.let { add(noteId, it) }
     }
+
+    /** Busca o crea la etiqueta [name] sin ponerla en ninguna nota; null si queda vacía al normalizar. */
+    suspend fun obtain(name: String): Long? {
+        val normalized = normalizeTag(name).take(TAG_MAX_CHARS).trimEnd().ifEmpty { return null }
+        return dao.obtain(normalized, tagKey(normalized))
+    }
+
+    /** Agregar o Reemplazar en varias notas (RF-NOT-020). */
+    suspend fun tagNotes(noteIds: List<String>, tagIds: List<Long>, replace: Boolean) = dao.tagNotes(noteIds, tagIds, replace)
+
+    suspend fun untagNotes(noteIds: List<String>, tagIds: List<Long>) = dao.removeFromNotes(noteIds, tagIds)
 
     suspend fun add(noteId: String, tagId: Long) = dao.addToNote(NoteTagEntity(noteId, tagId))
 

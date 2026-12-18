@@ -47,6 +47,19 @@ interface TagDao {
     @Query("INSERT OR IGNORE INTO note_tags (note_id, tag_id) SELECT id, :tagId FROM notes WHERE id IN (:noteIds)")
     suspend fun addToNotes(tagId: Long, noteIds: List<String>)
 
+    @Query("DELETE FROM note_tags WHERE note_id IN (:noteIds) AND tag_id IN (:tagIds)")
+    suspend fun removeFromNotes(noteIds: List<String>, tagIds: List<Long>)
+
+    @Query("DELETE FROM note_tags WHERE note_id IN (:noteIds)")
+    suspend fun clearNotes(noteIds: List<String>)
+
+    /** Pone las etiquetas en las notas; con [replace], antes les quita las que tenían (RF-NOT-020). */
+    @Transaction
+    suspend fun tagNotes(noteIds: List<String>, tagIds: List<Long>, replace: Boolean) {
+        if (replace) clearNotes(noteIds)
+        tagIds.forEach { addToNotes(it, noteIds) }
+    }
+
     /** Busca o crea la etiqueta con esa clave y devuelve su id. */
     @Transaction
     suspend fun obtain(name: String, key: String): Long {

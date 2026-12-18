@@ -1,6 +1,6 @@
 # Plan de la Fase 3: notas (2026-12-17)
 
-**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapas 1 y 2 implementadas; etapa 3 en curso (papelera hecha); etapa 4 pendiente. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Decisiones N-6 a N-10 aprobadas. Etapas 1, 2 y 3 implementadas; etapa 4 pendiente. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
 
 ## Etapas
 | Etapa | Contenido |
@@ -138,5 +138,12 @@ Como pide RF-NOT-019:
 - **Búsqueda (N-6):** con la lupa de Mis notas. Filtra al escribir y busca en título, texto, cita, libro, autor y capítulo (los actuales y los originales) y etiquetas, sin distinguir mayúsculas ni acentos. Con varias palabras, la nota debe contenerlas todas. Se combina con el filtro por etiqueta. La flecha o "atrás" cierran la búsqueda y la borran.
 - **Vista por libro (N-9):** en el menú ⋮, "Recientes" o "Por libro". Libros por título y, dentro, capítulos en el orden de sus páginas, con las notas de cada capítulo por página. Las notas sin página (asociadas a mano a otro libro) van al final de su capítulo. Después, "Libros no disponibles" (cada ficha conserva el título guardado) y "Sin libro", de la más reciente a la más antigua. En la sección de un libro las fichas no repiten su cabecera.
 - La vista elegida no se guarda al cerrar la app: no lo pide la especificación.
+
+### 3d. Selección múltiple: implementada (etapa 3 terminada)
+- Mantener pulsada una ficha empieza la selección; luego cada toque marca o desmarca. La ✕ o "atrás" la terminan. La ficha elegida lleva borde de color y lo anuncia TalkBack.
+- En Mis notas (RF-NOT-020): **Etiquetar** (Agregar o Reemplazar, con las etiquetas existentes y un campo para crear una), **Quitar etiquetas** (solo se ofrecen las que tiene alguna de las elegidas) y **Eliminar**, que las envía a la papelera con "N notas eliminadas" y Deshacer. No hay cambio de asociación en bloque, como pide la especificación.
+- En la papelera: **Restaurar** (vuelven con sus asociaciones, sin revisión) y **Eliminar** definitivamente, con confirmación.
+- Solo cuenta lo que se ve: si la búsqueda o el filtro ocultan una nota elegida, no se le aplica la acción.
+- Reemplazar exige elegir al menos una etiqueta: dejar una nota sin ninguna ya lo hace "Quitar etiquetas".
 
 **Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.
