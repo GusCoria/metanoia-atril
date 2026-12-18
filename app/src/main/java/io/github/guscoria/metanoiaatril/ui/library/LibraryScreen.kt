@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -173,12 +174,20 @@ fun LibraryScreen(
                 emptyList<BookEntity>() -> EmptyLibrary(onImport)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
-                    FilterRow(filters, onOpenSheet = { filterSheet = true }, viewModel::toggleFilter, onToggleFacet)
+                    FilterRow(filters, onOpenSheet = { filterSheet = true }, viewModel::toggleFavorites, viewModel::toggleFilter, onToggleFacet)
                     val visible = shelf
                     when {
                         visible == null -> Unit
                         visible.isEmpty() -> NoMatches(viewModel::clearFilters)
-                        else -> grid?.let { BookCollection(visible, it, onOpenBook, onChangeState = { book -> confirming = book }) }
+                        else -> grid?.let {
+                            BookCollection(
+                                visible,
+                                it,
+                                onOpenBook,
+                                onChangeState = { book -> confirming = book },
+                                onToggleFavorite = { book -> viewModel.setFavorite(book.id, !book.favorite) },
+                            )
+                        }
                     }
                 }
             }
@@ -306,6 +315,7 @@ private fun BookCollection(
     grid: Boolean,
     onOpenBook: (Long) -> Unit,
     onChangeState: (BookEntity) -> Unit,
+    onToggleFavorite: (BookEntity) -> Unit,
 ) {
     val side = if (grid) 16.dp else 0.dp
     LazyVerticalGrid(
@@ -318,7 +328,7 @@ private fun BookCollection(
         verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 0.dp),
     ) {
         items(books, key = { it.id }) { book ->
-            BookWithMenu(book, onClick = { onOpenBook(book.id) }, onChangeState = { onChangeState(book) }) {
+            BookWithMenu(book, onClick = { onOpenBook(book.id) }, onChangeState = { onChangeState(book) }, onToggleFavorite = { onToggleFavorite(book) }) {
                 if (grid) {
                     BookCell(book)
                 } else {
@@ -332,7 +342,13 @@ private fun BookCollection(
 
 /** Tocar abre el libro; mantenerlo pulsado muestra su menú. */
 @Composable
-private fun BookWithMenu(book: BookEntity, onClick: () -> Unit, onChangeState: () -> Unit, content: @Composable () -> Unit) {
+private fun BookWithMenu(
+    book: BookEntity,
+    onClick: () -> Unit,
+    onChangeState: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         Column(
@@ -350,6 +366,13 @@ private fun BookWithMenu(book: BookEntity, onClick: () -> Unit, onChangeState: (
                     onChangeState()
                 },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(if (book.favorite) R.string.library_favorite_remove else R.string.library_favorite_add)) },
+                onClick = {
+                    open = false
+                    onToggleFavorite()
+                },
+            )
         }
     }
 }
@@ -362,6 +385,12 @@ private fun BookCell(book: BookEntity) {
             val border = if (finished) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier
             Cover(book, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(border))
             if (finished || book.isStarted) StateBadge(book, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            if (book.favorite) {
+                // Mismo fondo que el porcentaje, para que se lea sobre cualquier portada (F-2).
+                Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+                    FavoriteIcon(Modifier.padding(4.dp).size(16.dp))
+                }
+            }
         }
         Text(
             book.title,
@@ -408,7 +437,16 @@ private fun BookRow(book: BookEntity) {
         Cover(book, Modifier.size(width = 48.dp, height = 72.dp))
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    book.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (book.favorite) FavoriteIcon(Modifier.padding(start = 6.dp).size(16.dp))
+            }
             Authors(book)
             if (finished) {
                 StateBadge(book, Modifier.padding(top = 4.dp))
@@ -422,6 +460,16 @@ private fun BookRow(book: BookEntity) {
             }
         }
     }
+}
+
+@Composable
+private fun FavoriteIcon(modifier: Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_favorite),
+        contentDescription = stringResource(R.string.library_favorite),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier,
+    )
 }
 
 @Composable

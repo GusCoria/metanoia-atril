@@ -7,7 +7,7 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 |---|---|---|---|
 | 1 | **Ordenar la biblioteca** (y filtro por estado) | RF-BIB-003, parte de RF-BIB-005 | Hecha (2026-12-18) |
 | 2 | Búsqueda y filtros combinables | RF-BIB-004, RF-BIB-005 | Hecha (2026-12-18) |
-| 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Propuesta |
+| 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Hecha (2026-12-18) |
 | 4 | Colecciones | RF-BIB-006 | Propuesta |
 | 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Propuesta |
 | 6 | Duplicados: «Sustituir» y recuperar anotaciones | RF-IMP-005 | Propuesta. Es la etapa más arriesgada |
@@ -86,7 +86,7 @@ Aprobadas B-1..B-9 e implementadas como están descritas, con estos detalles:
 **Verificación:** 5 pruebas unitarias nuevas en `LibraryOrderTest` (búsqueda sin acentos y con varias palabras, combinaciones dentro de una sección y entre secciones, varios autores, regiones del idioma, grafías). Todas las demás pasan, también las de Mis notas; lint sin errores. En el emulador, con tus libros: hoja de filtros (Autor, Idioma «Español», Editorial), filtrar por Camus, chip con ✕, «fiodor» encuentra «Fiódor Dostoyevski», «epublibre» encuentra los tres, Camus + «fiodor» muestra «Ningún libro coincide» con «Quitar filtros», Atrás cierra la búsqueda, horizontal.
 **Sin probar:** TalkBack, un teléfono real y una biblioteca grande (cientos de libros). El filtrado se hace en memoria; con una biblioteca personal debería ir rápido, pero no está medido.
 
-## Etapa 3: favoritos (propuesta, 2026-12-18)
+## Etapa 3: favoritos (2026-12-18)
 
 **Confirmado (RF-BIB-002, `01 §2.2`):** hay libros favoritos. En la cuadrícula, el corazón aparece sobre la portada; en la lista, junto a la información del libro.
 **Pendiente en la especificación:** cómo se marca un favorito y si se puede filtrar por favoritos (RF-BIB-005 no lo incluye).
@@ -104,3 +104,11 @@ Aprobadas B-1..B-9 e implementadas como están descritas, con estos detalles:
 - `BookEntity.favorite` y la migración 10 → 11; una consulta `setFavorite` en `BookDao`.
 - El filtro va en `LibraryOrder.kt`, junto al de estado, con su prueba unitaria.
 - Verificación en el emulador con tus libros (con copia de seguridad antes): marcar, quitar, el corazón en cuadrícula y lista, el filtro combinado y que la marca siga ahí al cerrar la app.
+
+### Resultado (2026-12-18)
+Aprobadas F-1..F-5 e implementadas como están descritas.
+
+**Código:** `BookEntity.favorite`, migración automática 10 → 11 (`AtrilDatabase`), `BookDao.setFavorite`, `BookRepository.setFavorite`, filtro en `LibraryOrder.kt`, chip en `LibraryFilterViews.kt`, menú y corazón en `LibraryScreen.kt`, icono `ic_favorite`.
+
+**Verificación:** prueba unitaria nueva en `LibraryOrderTest` (favoritos solos y combinados con «En progreso»); las demás pasan y lint no da errores. En el emulador, con tus libros: la migración desde tu base de datos v10 no cambió nada; marcar y quitar desde el menú; el corazón en la cuadrícula y en la lista; «Favoritos» + «En progreso»; la marca sigue después de cerrar la app.
+**Sin probar:** TalkBack (el corazón se anuncia como «Favorito») y un teléfono real.

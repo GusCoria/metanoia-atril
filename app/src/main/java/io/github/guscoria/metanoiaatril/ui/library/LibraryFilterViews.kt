@@ -48,6 +48,7 @@ enum class FacetKind { AUTHOR, LANGUAGE, PUBLISHER }
 internal fun FilterRow(
     filters: LibraryFilters,
     onOpenSheet: () -> Unit,
+    onToggleFavorites: () -> Unit,
     onToggleState: (StateFilter) -> Unit,
     onToggle: (FacetKind, String) -> Unit,
 ) {
@@ -66,6 +67,12 @@ internal fun FilterRow(
         filters.authors.forEach { ActiveChip(it) { onToggle(FacetKind.AUTHOR, it) } }
         filters.languages.forEach { ActiveChip(languageName(it)) { onToggle(FacetKind.LANGUAGE, it) } }
         filters.publishers.forEach { ActiveChip(it) { onToggle(FacetKind.PUBLISHER, it) } }
+        FilterChip(
+            selected = filters.favorites,
+            onClick = onToggleFavorites,
+            label = { Text(stringResource(R.string.library_filter_favorites)) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_favorite), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+        )
         StateFilter.entries.forEach { state ->
             FilterChip(
                 selected = filters.state == state,

@@ -8,7 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class],
-    version = 10,
+    version = 11,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -29,6 +29,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 8, to = 9),
         // 9 → 10: cambia el azul de los resaltados por el "azul vivo" (docs/10, N-20). El esquema no cambia.
         AutoMigration(from = 9, to = 10, spec = BrighterBlue::class),
+        // 10 → 11: añade la marca de favorito (docs/11, F-5); los libros existentes quedan sin marcar.
+        AutoMigration(from = 10, to = 11),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {

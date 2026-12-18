@@ -21,13 +21,15 @@ enum class StateFilter { NOT_STARTED, IN_PROGRESS, FINISHED }
  */
 data class LibraryFilters(
     val state: StateFilter? = null,
+    /** Solo los favoritos (docs/11, F-3). */
+    val favorites: Boolean = false,
     val query: String = "",
     val authors: Set<String> = emptySet(),
     val languages: Set<String> = emptySet(),
     val publishers: Set<String> = emptySet(),
 ) {
     /** Algo distinto de la búsqueda reduce la lista. */
-    val any get() = state != null || authors.isNotEmpty() || languages.isNotEmpty() || publishers.isNotEmpty()
+    val any get() = state != null || favorites || authors.isNotEmpty() || languages.isNotEmpty() || publishers.isNotEmpty()
 }
 
 /** Un valor de una sección de filtros, con cuántos libros lo tienen. */
@@ -74,6 +76,7 @@ private fun List<String>.anyIn(chosen: Set<String>) = chosen.isEmpty() || chosen
 
 private fun BookEntity.passes(filters: LibraryFilters, words: List<String>) =
     (filters.state == null || state == filters.state) &&
+        (!filters.favorites || favorite) &&
         authorList.anyIn(filters.authors) &&
         (filters.languages.isEmpty() || languageKey in filters.languages) &&
         publisherList.anyIn(filters.publishers) &&

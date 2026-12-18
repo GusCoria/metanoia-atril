@@ -109,6 +109,22 @@ class LibraryOrderTest {
         assertEquals(4, books.titles(sort).size)
     }
 
+    @Test
+    fun `favoritos se combinan con el estado`() {
+        val books = listOf(
+            book("favorito leyendo", lastRead = 2).copy(favorite = true),
+            book("favorito sin empezar").copy(favorite = true),
+            book("leyendo", lastRead = 1),
+        )
+        val sort = LibrarySort(SortField.TITLE, ascending = true)
+        assertEquals(listOf("favorito leyendo", "favorito sin empezar"), books.titles(sort, LibraryFilters(favorites = true)))
+        assertEquals(
+            listOf("favorito leyendo"),
+            books.titles(sort, LibraryFilters(favorites = true, state = StateFilter.IN_PROGRESS)),
+        )
+        assertEquals(3, books.titles(sort).size)
+    }
+
     private val shelf = listOf(
         book("El extranjero", authors = "Albert Camus", language = "es", publisher = "Alianza"),
         book("La peste", authors = "Albert Camus", language = "es-MX", publisher = "Edhasa, Alianza"),

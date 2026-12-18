@@ -44,6 +44,8 @@ class BookRepository @Inject constructor(
 
     suspend fun restart(bookId: Long) = bookDao.restart(bookId)
 
+    suspend fun setFavorite(bookId: Long, favorite: Boolean) = bookDao.setFavorite(bookId, favorite)
+
     /** Mueve la marca "dónde me quedé" (la voz en cada frase, o el usuario), sin tocar el progreso de lectura (D-TTS-4). */
     fun saveTtsPosition(bookId: Long, locator: Locator) {
         val json = locator.toJSON().toString()

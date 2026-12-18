@@ -16,6 +16,10 @@
     <string name="library_restart">Empezar a leer de nuevo</string>
     <string name="library_restart_detail">«%1$s» dejará de estar terminado y se abrirá desde el principio. Se borrarán el progreso y la marca de lectura.</string>
     <string name="library_restart_confirm">Empezar de nuevo</string>
+    <string name="library_favorite">Favorito</string>
+    <string name="library_favorite_add">Añadir a favoritos</string>
+    <string name="library_favorite_remove">Quitar de favoritos</string>
+    <string name="library_filter_favorites">Favoritos</string>
     <string name="library_show_grid">Ver en cuadrícula</string>
     <string name="library_show_list">Ver en lista</string>
     <string name="search_clear">Borrar la búsqueda</string>

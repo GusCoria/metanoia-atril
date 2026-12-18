@@ -64,6 +64,9 @@ interface BookDao {
     @Query("UPDATE books SET finished_at = NULL, locator_json = NULL, progression = 0, tts_locator_json = NULL WHERE id = :id")
     suspend fun restart(id: Long)
 
+    @Query("UPDATE books SET favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
     @Query("UPDATE books SET tts_locator_json = :locatorJson WHERE id = :id")
     suspend fun updateTtsPosition(id: Long, locatorJson: String)
 

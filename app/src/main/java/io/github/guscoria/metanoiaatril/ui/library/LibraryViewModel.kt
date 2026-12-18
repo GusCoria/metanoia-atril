@@ -80,6 +80,8 @@ class LibraryViewModel @Inject constructor(
         _filters.update { it.copy(state = if (it.state == state) null else state) }
     }
 
+    fun toggleFavorites() = _filters.update { it.copy(favorites = !it.favorites) }
+
     fun setQuery(query: String) {
         _filters.update { it.copy(query = query) }
     }
@@ -101,6 +103,11 @@ class LibraryViewModel @Inject constructor(
 
     fun markFinished(bookId: Long) {
         viewModelScope.launch { repository.markFinished(bookId) }
+    }
+
+    /** Sin confirmación: se deshace igual de fácil (docs/11, F-1). */
+    fun setFavorite(bookId: Long, favorite: Boolean) {
+        viewModelScope.launch { repository.setFavorite(bookId, favorite) }
     }
 
     /** "Empezar a leer de nuevo": abre el libro cuando ya está reiniciado, para que no arranque en la posición antigua. */

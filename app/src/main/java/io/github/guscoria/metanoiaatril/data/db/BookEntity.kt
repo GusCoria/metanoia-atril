@@ -32,4 +32,6 @@ data class BookEntity(
     @ColumnInfo(name = "tts_locator_json") val ttsLocatorJson: String? = null,
     /** Cuándo se marcó como terminado; null si no lo está (docs/03, §1.1). */
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
+    /** Libro favorito (RF-BIB-002, docs/11 F-5). */
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
 )
