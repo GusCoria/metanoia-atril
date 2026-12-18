@@ -85,3 +85,22 @@ Aprobadas B-1..B-9 e implementadas como están descritas, con estos detalles:
 
 **Verificación:** 5 pruebas unitarias nuevas en `LibraryOrderTest` (búsqueda sin acentos y con varias palabras, combinaciones dentro de una sección y entre secciones, varios autores, regiones del idioma, grafías). Todas las demás pasan, también las de Mis notas; lint sin errores. En el emulador, con tus libros: hoja de filtros (Autor, Idioma «Español», Editorial), filtrar por Camus, chip con ✕, «fiodor» encuentra «Fiódor Dostoyevski», «epublibre» encuentra los tres, Camus + «fiodor» muestra «Ningún libro coincide» con «Quitar filtros», Atrás cierra la búsqueda, horizontal.
 **Sin probar:** TalkBack, un teléfono real y una biblioteca grande (cientos de libros). El filtrado se hace en memoria; con una biblioteca personal debería ir rápido, pero no está medido.
+
+## Etapa 3: favoritos (propuesta, 2026-12-18)
+
+**Confirmado (RF-BIB-002, `01 §2.2`):** hay libros favoritos. En la cuadrícula, el corazón aparece sobre la portada; en la lista, junto a la información del libro.
+**Pendiente en la especificación:** cómo se marca un favorito y si se puede filtrar por favoritos (RF-BIB-005 no lo incluye).
+
+### Decisiones por aprobar
+| # | Tema | Propuesta |
+|---|---|---|
+| F-1 | **Cómo se marca** | En el menú que sale al mantener pulsado el libro, junto a «Marcar como terminado»: «Añadir a favoritos» o «Quitar de favoritos». Sin confirmación, porque se deshace igual de fácil. El corazón sobre la portada solo indica: tocar la portada sigue abriendo el libro, y así no se marca nadie por accidente. |
+| F-2 | **Cómo se ve** | Corazón relleno en la esquina superior derecha de la portada, con el mismo fondo que el porcentaje de abajo para que se lea sobre cualquier portada. En la lista, un corazón pequeño junto al título. Si no es favorito, no se muestra nada (sin corazón vacío). |
+| F-3 | **Filtro** | Un chip «Favoritos» en la fila, antes de «Sin empezar». Se combina con los demás filtros: «Favoritos» + «En progreso» muestra solo los favoritos en progreso. «Quitar filtros» también lo quita. |
+| F-4 | **Orden** | Los favoritos no cambian el orden; para verlos juntos está el filtro. |
+| F-5 | **Datos** | Una columna nueva `favorite` (sí/no) en la tabla de libros; base de datos versión 11, con migración automática de Room. Es compatible: los libros que ya tienes quedan sin favorito y no se toca nada más. «Empezar a leer de nuevo» no quita el favorito. |
+
+### Cómo se hará
+- `BookEntity.favorite` y la migración 10 → 11; una consulta `setFavorite` en `BookDao`.
+- El filtro va en `LibraryOrder.kt`, junto al de estado, con su prueba unitaria.
+- Verificación en el emulador con tus libros (con copia de seguridad antes): marcar, quitar, el corazón en cuadrícula y lista, el filtro combinado y que la marca siga ahí al cerrar la app.
