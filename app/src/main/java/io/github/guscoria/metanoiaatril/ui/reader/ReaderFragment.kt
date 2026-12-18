@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.toArgb
 import io.github.guscoria.metanoiaatril.tts.TtsController
 import io.github.guscoria.metanoiaatril.ui.theme.accent
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -194,6 +196,7 @@ class ReaderFragment : Fragment() {
         book.selectable = navigator
         // Solo en paginado: en continuo, lo que sigue está debajo y se selecciona desplazando.
         book.selectionContinues = { book.preferences.scroll != true && navigator.selectionContinuesOnNextPage() }
+        book.clampSelection = { if (book.preferences.scroll != true) navigator.clampSelectionToPage() }
         // Con la hoja de un resaltado abierta, tocar la página solo la cierra.
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.tappedHighlight.getAndUpdate { null } != null
@@ -498,7 +501,10 @@ class ReaderFragment : Fragment() {
             if (next.href != start.href || after <= before || book.selecting.value) return
             // La página nueva tiene que estar quieta antes de buscar su primera palabra.
             delay(REFLOW_SETTLE_MS)
-            navigator.longPressFirstWord()
+            // Si en ese rato el usuario ya seleccionó o pasó otra página, no se le encima la pulsación.
+            if (book.selecting.value || navigator.currentLocator.value != next) return
+            // Sin cancelar a medias: el WebView se quedaría con el dedo "puesto" y la selección trabada.
+            withContext(NonCancellable) { navigator.longPressFirstWord() }
         } finally {
             // Al final y no antes: el cambio lo recibe collectLatest, que cancelaría esta espera.
             book.continueSelection.value = false

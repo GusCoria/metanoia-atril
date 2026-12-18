@@ -69,6 +69,10 @@ class OpenBook(
     @Volatile
     var selectionContinues: (suspend () -> Boolean)? = null
 
+    /** Recorta la selección a la página visible (solo paginado); null sin vista. */
+    @Volatile
+    var clampSelection: (suspend () -> Unit)? = null
+
     /** Se resaltó hasta el final de la página: al pasar a la siguiente se selecciona su primera palabra (S-2). */
     val continueSelection = MutableStateFlow(false)
 

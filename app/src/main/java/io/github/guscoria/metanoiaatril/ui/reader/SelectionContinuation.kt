@@ -24,6 +24,11 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
 internal suspend fun EpubNavigatorFragment.selectionContinuesOnNextPage(): Boolean =
     evaluateJavascript(SELECTION_CONTINUES_JS) == "true"
 
+/** Deja la selección solo con lo que se ve en la página (ver [CLAMP_SELECTION_JS]). */
+internal suspend fun EpubNavigatorFragment.clampSelectionToPage() {
+    evaluateJavascript(CLAMP_SELECTION_JS)
+}
+
 /** Pulsación larga sobre la primera palabra visible; false si no la encontró. */
 internal suspend fun EpubNavigatorFragment.longPressFirstWord(): Boolean {
     val point = try {
@@ -88,6 +93,38 @@ private const val SELECTION_CONTINUES_JS = """
     n = walker.nextNode(); i = 0;
   }
   return false;
+})()
+"""
+
+/**
+ * Si un extremo de la selección cae fuera de la pantalla (en la columna de la página siguiente o de la anterior), la
+ * acorta al primer y al último carácter visibles. Devuelve true si la cambió.
+ */
+private const val CLAMP_SELECTION_JS = """
+(function () {
+  var s = window.getSelection();
+  if (!s || !s.rangeCount || s.isCollapsed) return false;
+  var r = s.getRangeAt(0), w = window.innerWidth, h = window.innerHeight;
+  function visible(n, i) {
+    var c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1);
+    var b = c.getBoundingClientRect();
+    return b.width > 0 && b.left >= -1 && b.right <= w + 1 && b.top >= -1 && b.bottom <= h + 1;
+  }
+  var root = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentNode : r.commonAncestorContainer;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), chars = [], n;
+  while ((n = walker.nextNode())) {
+    if (!r.intersectsNode(n)) continue;
+    var t = n.textContent, a = n === r.startContainer ? r.startOffset : 0, z = n === r.endContainer ? r.endOffset : t.length;
+    for (var i = a; i < z; i++) if (/\S/.test(t[i])) chars.push([n, i]);
+  }
+  if (!chars.length) return false;
+  var head = chars[0], tail = chars[chars.length - 1];
+  if (visible(head[0], head[1]) && visible(tail[0], tail[1])) return false;
+  var first = null, last = null;
+  for (var k = 0; k < chars.length; k++) if (visible(chars[k][0], chars[k][1])) { if (!first) first = chars[k]; last = chars[k]; }
+  if (!first) return false;
+  s.setBaseAndExtent(first[0], first[1], last[0], last[1] + 1);
+  return true;
 })()
 """
 

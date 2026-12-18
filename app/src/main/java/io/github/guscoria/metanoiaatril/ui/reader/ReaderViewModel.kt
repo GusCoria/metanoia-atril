@@ -189,8 +189,15 @@ class ReaderViewModel @AssistedInject constructor(
         _notice.value = notice
     }
 
-    private suspend fun selectedLocator(): Locator? =
-        openBook?.selectable?.currentSelection()?.locator?.takeIf { !it.text.highlight.isNullOrBlank() }
+    /**
+     * La selección, recortada antes a lo que se ve si [visibleOnly]: el tirador arrastrado hasta la orilla la mete en
+     * la página siguiente, que no se ve, y se guardaría texto que el usuario no eligió. No se recorta mientras se
+     * arrastra (el color del aro), para no pelear con el dedo.
+     */
+    private suspend fun selectedLocator(visibleOnly: Boolean = true): Locator? {
+        if (visibleOnly) openBook?.clampSelection?.invoke()
+        return openBook?.selectable?.currentSelection()?.locator?.takeIf { !it.text.highlight.isNullOrBlank() }
+    }
 
     /** Texto seleccionado, solo o con autor y título (RF-SEL-002); null si ya no hay selección. */
     suspend fun selectedText(asQuote: Boolean): String? {
@@ -285,7 +292,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     /** Color del resaltado que ya contiene la selección; null si no está resaltada (S-3). */
     suspend fun selectionHighlightColor(): Int? {
-        val locator = selectedLocator() ?: return null
+        val locator = selectedLocator(visibleOnly = false) ?: return null
         return savedHighlights().enclosing(locator)?.first?.color
     }
 
