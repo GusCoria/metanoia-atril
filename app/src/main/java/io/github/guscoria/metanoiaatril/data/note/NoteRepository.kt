@@ -19,6 +19,18 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
 
     fun observeNote(id: String): Flow<NoteEntity?> = dao.observe(id)
 
+    fun observeTrash(): Flow<List<NoteEntity>> = dao.observeTrash()
+
+    /** Al restaurar vuelve con su asociación anterior: eliminar no la toca (RF-NOT-019). */
+    suspend fun restore(id: String) = dao.setDeleted(id, null)
+
+    suspend fun deleteForever(id: String) = dao.deleteForever(id)
+
+    suspend fun emptyTrash() = dao.emptyTrash()
+
+    /** Borra sin avisar las que cumplieron su plazo en la papelera (RF-NOT-019). */
+    suspend fun purgeExpired() = dao.deleteTrashedBefore(System.currentTimeMillis() - TRASH_DAYS_MS)
+
     suspend fun getNote(id: String): NoteEntity? = dao.get(id)
 
     /** Guarda una cita del libro y devuelve el id de la nota. El fragmento ya viene validado ([QUOTE_MAX_CHARS]). */
@@ -122,3 +134,10 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         _lastDeleted.value = null
     }
 }
+
+/** Días que una nota pasa en la papelera antes de borrarse (RF-NOT-019). */
+const val TRASH_DAYS = 30
+private const val TRASH_DAYS_MS = TRASH_DAYS * 24L * 60 * 60 * 1000
+
+/** Fecha en que una nota de la papelera se borrará definitivamente. */
+fun NoteEntity.purgeAt(): Long? = deletedAt?.plus(TRASH_DAYS_MS)

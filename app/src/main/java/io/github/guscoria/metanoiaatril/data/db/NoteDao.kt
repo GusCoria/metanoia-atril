@@ -42,6 +42,21 @@ interface NoteDao {
     )
     suspend fun updateLink(id: String, hash: String?, title: String?, authors: String?, chapter: String?, chapterHref: String?)
 
+    /** Papelera (RF-NOT-019): la eliminada más reciente primero. */
+    @Query("SELECT * FROM notes WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC")
+    fun observeTrash(): Flow<List<NoteEntity>>
+
+    /** Solo notas que ya están en la papelera: nada se borra definitivamente sin pasar por ella. */
+    @Query("DELETE FROM notes WHERE id = :id AND deleted_at IS NOT NULL")
+    suspend fun deleteForever(id: String)
+
+    @Query("DELETE FROM notes WHERE deleted_at IS NOT NULL")
+    suspend fun emptyTrash()
+
+    /** Las que llevan en la papelera desde antes de [time]. */
+    @Query("DELETE FROM notes WHERE deleted_at IS NOT NULL AND deleted_at < :time")
+    suspend fun deleteTrashedBefore(time: Long)
+
     /** null la saca de la papelera. */
     @Query("UPDATE notes SET deleted_at = :deletedAt WHERE id = :id")
     suspend fun setDeleted(id: String, deletedAt: Long?)

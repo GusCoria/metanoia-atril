@@ -10,6 +10,7 @@ class RouteKeyTest {
             Route.Library,
             Route.Notes,
             Route.Settings,
+            Route.Trash,
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),
             Route.Note("0b9e-4c1a"),

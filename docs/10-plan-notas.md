@@ -1,6 +1,6 @@
 # Plan de la Fase 3: notas (2026-12-17)
 
-**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapas 1 y 2 implementadas; etapas 3 y 4 pendientes. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
+**Estado:** decisiones N-1 a N-5 aprobadas por el usuario (2026-12-17). Etapas 1 y 2 implementadas; etapa 3 en curso (papelera hecha); etapa 4 pendiente. Requisitos: RF-NOT y RF-SEL (`01`). Diseño: `diseno/atril-aves.html` con los cambios de `08-diseno.md`.
 
 ## Etapas
 | Etapa | Contenido |
@@ -101,3 +101,26 @@ Implementada como está descrita arriba, con estos detalles:
 - El tipo de nota (RF-NOT-002) se reconoce por lo que muestra: cita, libro o ninguno de los dos.
 
 Etapa 2 completa.
+
+## Etapa 3: organizar (2026-12-17)
+**Orden:** 3a papelera, 3b etiquetas, 3c vista por libro y búsqueda, 3d selección múltiple.
+
+### 3a. Papelera: implementada
+Como pide RF-NOT-019:
+- Icono de papelera en Mis notas. Lista de la eliminada más reciente a la más antigua, con "Se eliminará definitivamente: fecha", sin cuenta atrás.
+- Al abrir una nota de la papelera, solo se lee: no se editan ni el texto ni el título, ni la asociación. Tiene "Restaurar" y "Eliminar".
+- "Vaciar" pide confirmación. **Decisión propia:** eliminar una sola nota también la pide, porque es definitivo.
+- Al restaurar vuelve con su asociación: eliminar no la toca.
+- A los 30 días se borran sin avisar. Se comprueba al abrir Mis notas o la papelera; no hace falta un trabajo en segundo plano, porque solo se ven ahí.
+- La restauración múltiple llegará con la selección múltiple (3d).
+
+### Decisiones pendientes (propuestas, sin aprobar)
+| ID | Asunto | Propuesta |
+|---|---|---|
+| N-6 | **Búsqueda.** La especificación la da por hecha (RF-NOT-021 exporta "resultados de una búsqueda o filtro"), pero no dice en qué busca | Buscar en título, texto propio, cita, libro, autor, capítulo y etiquetas, sin distinguir mayúsculas ni acentos. Filtro por etiqueta, combinable con la búsqueda |
+| N-7 | **Choque con RF-NOT-016.** Las notas de capítulo deben abrir el inicio del capítulo **sin modificar el progreso de lectura**. Hoy abren la página donde se crearon y mueven la última posición del libro | Corregirlo: abrir el inicio del capítulo en un modo de consulta que no guarda la posición. Aplicar lo mismo a "Ir a la página" de las citas, aunque la especificación no lo pide: saltar a una cita antigua tampoco debería perder dónde ibas |
+| N-8 | **Etiquetas** (RF-NOT-013/014): dónde se ponen y se administran | En el detalle, fila de etiquetas con "Etiquetas" que abre la lista (alfabética, con casillas) y un campo para crear una nueva. Administración (eliminar con Deshacer) desde el icono de etiquetas de Mis notas, que también filtra. No hay renombrar: no lo pide la especificación |
+| N-9 | **Vista por libro** (RF-NOT-015) | "Recientes / Por libro" en el menú de Mis notas. Libros por título y, dentro, por capítulo y página, como en la maqueta. Grupos "Libros no disponibles" y "Sin libro" al final |
+| N-10 | **Selección múltiple** (RF-NOT-020) | Mantener pulsada una ficha. Acciones: etiquetar (Agregar / Reemplazar), quitar etiquetas y enviar a la papelera. Exportar llega en la etapa 4. En la papelera: restaurar y eliminar varias |
+
+**Para la Fase 4 (eliminar libros):** RF-NOT-017 pide quitar la asociación activa al eliminar un libro, y RF-NOT-018 no permite reasociar al reimportar sin permiso. Hoy la asociación se conserva y un libro reimportado (misma huella) se reconectaría solo. Además, una nota cuyo libro se eliminó no debe confundirse con una desvinculada por el usuario. Hay que resolverlo cuando exista la eliminación de libros.

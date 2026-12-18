@@ -43,6 +43,10 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
 
     val lastDeleted: StateFlow<String?> = notes.lastDeleted
 
+    init {
+        viewModelScope.launch { notes.purgeExpired() }
+    }
+
     fun undoDelete(id: String) {
         viewModelScope.launch { notes.undoDelete(id) }
     }
@@ -52,6 +56,25 @@ class NotesViewModel @Inject constructor(private val notes: NoteRepository, book
     /** "Nueva nota" (RF-NOT-004): sin libro, y se abre para escribir. */
     fun createNote(onCreated: (String) -> Unit) {
         viewModelScope.launch { onCreated(notes.createFree()) }
+    }
+}
+
+/** Papelera de notas (RF-NOT-019). */
+@HiltViewModel
+class TrashViewModel @Inject constructor(private val notes: NoteRepository, books: BookRepository) : ViewModel() {
+
+    /** null mientras carga. */
+    val cards: StateFlow<List<NoteCard>?> = combine(notes.observeTrash(), books.observeBooks()) { list, library ->
+        val byHash = library.associateBy { it.contentHash }
+        list.map { NoteCard(it, it.linkedBookHash?.let(byHash::get)) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    init {
+        viewModelScope.launch { notes.purgeExpired() }
+    }
+
+    fun emptyTrash() {
+        viewModelScope.launch { notes.emptyTrash() }
     }
 }
 
@@ -127,6 +150,20 @@ class NoteViewModel @AssistedInject constructor(
         applicationScope.launch {
             save()
             notes.finishEditing(noteId)
+        }
+    }
+
+    fun restore(onDone: () -> Unit) {
+        viewModelScope.launch {
+            notes.restore(noteId)
+            onDone()
+        }
+    }
+
+    fun deleteForever(onDone: () -> Unit) {
+        viewModelScope.launch {
+            notes.deleteForever(noteId)
+            onDone()
         }
     }
 

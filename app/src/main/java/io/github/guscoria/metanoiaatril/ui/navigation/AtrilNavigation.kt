@@ -54,6 +54,8 @@ import io.github.guscoria.metanoiaatril.ui.notes.NoteScreen
 import io.github.guscoria.metanoiaatril.ui.notes.NoteViewModel
 import io.github.guscoria.metanoiaatril.ui.notes.NotesScreen
 import io.github.guscoria.metanoiaatril.ui.notes.NotesViewModel
+import io.github.guscoria.metanoiaatril.ui.notes.TrashScreen
+import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
@@ -66,6 +68,8 @@ sealed interface Route {
     data object Notes : Route
 
     data object Settings : Route
+
+    data object Trash : Route
 
     /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
     data class Reader(val bookId: Long, val noteId: String? = null) : Route
@@ -85,6 +89,7 @@ internal fun Route.key(): String = when (this) {
     Route.Library -> "library"
     Route.Notes -> "notes"
     Route.Settings -> "settings"
+    Route.Trash -> "trash"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
     is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
@@ -94,6 +99,7 @@ internal fun routeOf(key: String): Route {
     return when (parts[0]) {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
+        "trash" -> Route.Trash
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
         "note" -> Route.Note(parts[1], parts.getOrNull(2) == "new")
         else -> Route.Library
@@ -193,6 +199,14 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                     hiltViewModel<NotesViewModel>(),
                     onOpenNote = { id -> backStack.add(Route.Note(id)) },
                     onNewNote = { id -> backStack.add(Route.Note(id, isNew = true)) },
+                    onOpenTrash = { backStack.add(Route.Trash) },
+                )
+            }
+            entry<Route.Trash> {
+                TrashScreen(
+                    hiltViewModel<TrashViewModel>(),
+                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
                 )
             }
             entry<Route.Settings> {

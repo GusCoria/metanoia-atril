@@ -194,6 +194,19 @@
     <string name="notes_deleted">Nota eliminada</string>
     <string name="notes_my_text">Mi texto</string>
     <string name="notes_new">Nueva nota</string>
+    <string name="trash_title">Papelera</string>
+    <string name="trash_empty">Vaciar</string>
+    <string name="trash_restore">Restaurar</string>
+    <string name="trash_delete_forever">Eliminar</string>
+    <string name="trash_delete_one_confirm">La nota se eliminará definitivamente.</string>
+    <string name="trash_purge_on">Se eliminará definitivamente: %1$s</string>
+    <string name="trash_empty_title">La papelera está vacía</string>
+    <string name="trash_empty_body">Las notas eliminadas se guardan aquí %1$d días.</string>
+    <plurals name="trash_empty_confirm">
+        <item quantity="one">Se eliminará definitivamente %1$d nota.</item>
+        <item quantity="many">Se eliminarán definitivamente %1$d notas.</item>
+        <item quantity="other">Se eliminarán definitivamente %1$d notas.</item>
+    </plurals>
     <string name="notes_go_to_chapter">Ir al capítulo</string>
     <string name="notes_link">Asociar a un libro</string>
     <string name="notes_change_link">Cambiar libro o capítulo</string>

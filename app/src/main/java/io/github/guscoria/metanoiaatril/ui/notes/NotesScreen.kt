@@ -67,6 +67,7 @@ import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
+import io.github.guscoria.metanoiaatril.data.note.purgeAt
 import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
@@ -75,10 +76,19 @@ import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 /** Mis notas: fichas de la más reciente a la más antigua (docs/10, etapa 1). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit) {
+fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit, onOpenTrash: () -> Unit) {
     val cards by viewModel.cards.collectAsStateWithLifecycle()
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.notes_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.notes_title)) },
+                actions = {
+                    IconButton(onClick = onOpenTrash) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.trash_title))
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.notes_new)) },
@@ -99,36 +109,43 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(current, key = { it.note.id }) { card ->
-                    OutlinedCard(onClick = { onOpenNote(card.note.id) }) {
-                        BookHeader(card, coverWidth = 28.dp)
-                        card.note.quote?.let {
-                            Text(
-                                "«${it.trim()}»",
-                                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                                fontFamily = Newsreader,
-                                fontSize = 16.sp,
-                                lineHeight = 24.sp,
-                                maxLines = 8,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        // El título automático repite las primeras palabras de la cita o del texto (docs/10, N-5): solo se
-                        // muestra si se cambió.
-                        card.note.title.takeIf { it.isNotBlank() && it != autoTitle(card.note.quote ?: NoteMarkdown.plainText(card.note.content)) }?.let {
-                            Text(
-                                it,
-                                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        card.note.content.takeIf(String::isNotBlank)?.let { MyText(NoteMarkdown.plainText(it), Modifier.padding(horizontal = 12.dp)) }
-                        NoteFooter(card.note, Modifier.padding(12.dp))
-                    }
+                    NoteCardView(card, onClick = { onOpenNote(card.note.id) })
                 }
             }
         }
+    }
+}
+
+/** Ficha de una nota en las listas. [extra] va al final (en la papelera, la fecha de borrado). */
+@Composable
+internal fun NoteCardView(card: NoteCard, onClick: () -> Unit, extra: @Composable () -> Unit = {}) {
+    OutlinedCard(onClick = onClick) {
+        BookHeader(card, coverWidth = 28.dp)
+        card.note.quote?.let {
+            Text(
+                "«${it.trim()}»",
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                fontFamily = Newsreader,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        // El título automático repite las primeras palabras de la cita o del texto (docs/10, N-5): solo se
+        // muestra si se cambió.
+        card.note.title.takeIf { it.isNotBlank() && it != autoTitle(card.note.quote ?: NoteMarkdown.plainText(card.note.content)) }?.let {
+            Text(
+                it,
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        card.note.content.takeIf(String::isNotBlank)?.let { MyText(NoteMarkdown.plainText(it), Modifier.padding(horizontal = 12.dp)) }
+        NoteFooter(card.note, Modifier.padding(12.dp))
+        extra()
     }
 }
 
@@ -169,9 +186,20 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
     var focusEditor by rememberSaveable { mutableStateOf(isNew) }
     var linking by rememberSaveable { mutableStateOf(false) }
     if (linking) LinkBookDialog(viewModel, onDismiss = { linking = false })
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete) {
+        ConfirmDialog(
+            text = stringResource(R.string.trash_delete_one_confirm),
+            confirm = stringResource(R.string.trash_delete_forever),
+            onConfirm = { viewModel.deleteForever(onBack) },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+    // RF-NOT-019: en la papelera no se edita, ni se cambian etiquetas ni asociación.
+    val inTrash = card?.note?.deletedAt != null
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
     Scaffold(
-        bottomBar = { FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
+        bottomBar = { if (!inTrash) FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
         topBar = {
             TopAppBar(
                 title = {},
@@ -181,7 +209,10 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     }
                 },
                 actions = {
-                    card?.let { current ->
+                    if (inTrash) {
+                        TextButton(onClick = { viewModel.restore(onBack) }) { Text(stringResource(R.string.trash_restore)) }
+                        TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.trash_delete_forever)) }
+                    } else card?.let { current ->
                         IconButton(onClick = { context.shareNote(current.note) }) {
                             Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.notes_share))
                         }
@@ -196,7 +227,17 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         val current = card ?: return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             BookHeader(current, coverWidth = 44.dp)
-            TitleField(current.note, viewModel::onTitleChange)
+            if (inTrash) {
+                current.note.purgeAt()?.let {
+                    Text(
+                        stringResource(R.string.trash_purge_on, noteDate(it)),
+                        Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            TitleField(current.note, viewModel::onTitleChange, enabled = !inTrash)
             current.note.quote?.let {
                 Text(
                     "«${it.trim()}»",
@@ -230,6 +271,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     focus = focusEditor,
                     onFocused = { focusEditor = false },
+                    readOnly = inTrash,
                 )
             }
             NoteFooter(current.note, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
@@ -247,7 +289,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                 current.note.inOriginalBook && current.note.locatorJson != null -> R.string.notes_go_to_page
                 else -> null
             }
-            FlowRow(Modifier.padding(horizontal = 4.dp)) {
+            if (!inTrash) FlowRow(Modifier.padding(horizontal = 4.dp)) {
                 if (goTo != null && current.book != null) {
                     TextButton(onClick = { onGoToPage(current.book.id) }) { Text(stringResource(goTo)) }
                 }
@@ -267,7 +309,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
  * datos.
  */
 @Composable
-private fun TitleField(note: NoteEntity, onChange: (String) -> Unit) {
+private fun TitleField(note: NoteEntity, onChange: (String) -> Unit, enabled: Boolean) {
     var title by rememberSaveable(note.id) { mutableStateOf(note.title) }
     var touched by rememberSaveable(note.id) { mutableStateOf(false) }
     LaunchedEffect(note.title) { if (!touched) title = note.title }
@@ -282,10 +324,11 @@ private fun TitleField(note: NoteEntity, onChange: (String) -> Unit) {
         },
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp),
         textStyle = style,
+        enabled = enabled,
         singleLine = true,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorationBox = { field ->
-            if (title.isEmpty()) Text(stringResource(R.string.notes_title_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (title.isEmpty() && enabled) Text(stringResource(R.string.notes_title_hint), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
             field()
         },
     )
@@ -342,7 +385,7 @@ private fun NoteFooter(note: NoteEntity, modifier: Modifier) {
 }
 
 @Composable
-private fun noteDate(time: Long): String = when {
+internal fun noteDate(time: Long): String = when {
     DateUtils.isToday(time) -> stringResource(R.string.notes_today)
     DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS) -> stringResource(R.string.notes_yesterday)
     // Sin el año si es el actual.

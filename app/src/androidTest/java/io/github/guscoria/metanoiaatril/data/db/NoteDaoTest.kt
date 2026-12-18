@@ -30,6 +30,17 @@ class NoteDaoTest {
             assertEquals(listOf("antigua"), dao.observeActive().first().map { it.id })
             dao.setDeleted("reciente", null)
             assertEquals(2, dao.observeActive().first().size)
+
+            // Papelera: solo se borra definitivamente lo que está en ella, y por antigüedad.
+            dao.deleteForever("antigua")
+            assertEquals(2, dao.observeActive().first().size)
+            dao.setDeleted("antigua", 100)
+            dao.setDeleted("reciente", 200)
+            assertEquals(listOf("reciente", "antigua"), dao.observeTrash().first().map { it.id })
+            dao.deleteTrashedBefore(150)
+            assertEquals(listOf("reciente"), dao.observeTrash().first().map { it.id })
+            dao.emptyTrash()
+            assertEquals(null, dao.get("reciente"))
         } finally {
             database.close()
         }

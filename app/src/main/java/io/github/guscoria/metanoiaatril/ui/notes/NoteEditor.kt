@@ -58,6 +58,7 @@ fun NoteEditor(
     modifier: Modifier = Modifier,
     focus: Boolean = false,
     onFocused: () -> Unit = {},
+    readOnly: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val textSize = MaterialTheme.typography.bodyLarge.fontSize.value
@@ -92,6 +93,13 @@ fun NoteEditor(
                     }
                 }
             }
+        },
+        update = { view ->
+            // Solo lectura: se ve con su formato, pero no se puede escribir.
+            view.isFocusable = !readOnly
+            view.isFocusableInTouchMode = !readOnly
+            view.isCursorVisible = !readOnly
+            if (readOnly) view.hint = null
         },
         onRelease = { if (state.view === it) state.view = null },
         modifier = modifier,
