@@ -45,6 +45,15 @@ private fun String?.splitNames() = this?.split(", ")?.map(String::trim)?.filter(
 val BookEntity.authorList get() = authors.splitNames()
 val BookEntity.publisherList get() = publisher.splitNames()
 
+/**
+ * Mismo título y mismo primer autor, sin mirar mayúsculas ni acentos: probablemente otra edición (docs/11, D-2).
+ * Si solo uno de los dos declara autor, no se sospecha.
+ */
+internal fun BookEntity.isSameWork(otherTitle: String, otherAuthors: String?): Boolean {
+    fun key(title: String, authors: String?) = foldText(title.trim()) to authors.splitNames().firstOrNull()?.let(::foldText)
+    return key(title, authors) == key(otherTitle, otherAuthors)
+}
+
 /** Idioma sin región: "es-MX" y "es" cuentan como el mismo (B-6). */
 val BookEntity.languageKey get() = language?.let { Locale.forLanguageTag(it).language.ifEmpty { null } ?: it.lowercase() }
 

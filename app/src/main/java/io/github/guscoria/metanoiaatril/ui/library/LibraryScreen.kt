@@ -253,6 +253,7 @@ fun LibraryScreen(
     if (filterSheet) {
         facets?.let { FilterSheet(it, filters, onToggleFacet, onDismiss = { filterSheet = false }) }
     }
+    (importState as? ImportState.AskingSimilar)?.let { SimilarBookDialog(it.similar, onAnswer = viewModel::answerSimilar) }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onDismiss = viewModel::dismissImportResults)
     }

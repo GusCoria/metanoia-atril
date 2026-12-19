@@ -62,6 +62,16 @@ class LibraryOrderTest {
     }
 
     @Test
+    fun anotherEditionHasTheSameTitleAndFirstAuthor() {
+        val idiot = book("El idiota", authors = "Fiódor Dostoyevski")
+        assertEquals(true, idiot.isSameWork(" EL IDIOTA ", "Fiodor Dostoyevski, Una Traductora"))
+        assertEquals(false, idiot.isSameWork("El idiota", "Otra Persona"))
+        assertEquals(false, idiot.isSameWork("El idiota", null))
+        assertEquals(false, idiot.isSameWork("El jugador", "Fiódor Dostoyevski"))
+        assertEquals(true, book("Anónimo").isSameWork("anonimo", null))
+    }
+
+    @Test
     fun addedDateBothWays() {
         val books = listOf(book("b", added = 2), book("a", added = 1), book("c", added = 3))
         assertEquals(listOf("a", "b", "c"), books.titles(LibrarySort(SortField.ADDED, ascending = true)))

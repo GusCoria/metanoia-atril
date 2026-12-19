@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.data.book
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
@@ -26,6 +27,15 @@ sealed interface ImportResult {
 
     /** Mismo archivo que un libro eliminado: vuelve con su progreso, resaltados y colecciones (docs/11, E-4). */
     data class Restored(override val fileName: String, val title: String, val bookId: Long) : ImportResult
+
+    /** Mismo archivo que un libro cuyo EPUB se había perdido: se repuso (docs/11, D-1). */
+    data class FileReplaced(override val fileName: String, val title: String) : ImportResult
+
+    /** Parece otra edición de un libro que ya está. No se ha importado: hay que preguntar (docs/11, D-2 y D-3). */
+    data class Similar(override val fileName: String, val uri: Uri, val existing: BookEntity) : ImportResult
+
+    /** El usuario prefirió no añadir la otra edición. */
+    data class Skipped(override val fileName: String, val existingTitle: String) : ImportResult
 
     /** Mismo contenido que un libro existente; se conserva el existente (RF-IMP-005, decisión de la Fase 1). */
     data class Duplicate(override val fileName: String, val existingTitle: String) : ImportResult
@@ -62,11 +72,12 @@ class BookImporter @Inject constructor(
     private val epubOpener: EpubOpener,
     private val storageSettings: StorageSettings,
 ) {
-    suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
+    /** [allowSimilar]: el usuario ya aceptó añadirlo aunque se parezca a otro. */
+    suspend fun import(uri: Uri, allowSimilar: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val fileName = bookFiles.displayName(uri) ?: uri.lastPathSegment ?: uri.toString()
         val temp = File.createTempFile("import", ".epub", context.cacheDir)
         try {
-            importVia(temp, uri, fileName)
+            importVia(temp, uri, fileName, allowSimilar)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -78,10 +89,16 @@ class BookImporter @Inject constructor(
         }
     }
 
-    private suspend fun importVia(temp: File, uri: Uri, fileName: String): ImportResult {
+    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
         val contentHash = bookFiles.copyAndHash(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
         val known = bookDao.findByHash(contentHash)
-        if (known != null && known.deletedAt == null) return ImportResult.Duplicate(fileName, known.title)
+        if (known != null && known.deletedAt == null) {
+            if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
+            val stored = bookFiles.store(temp, fileName, contentHash, storageSettings.destination.first())
+                ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
+            bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
+            return ImportResult.FileReplaced(fileName, known.title)
+        }
 
         val publication = when (val opened = epubOpener.open(Uri.fromFile(temp))) {
             is EpubOpenResult.Success -> opened.publication
@@ -99,6 +116,12 @@ class BookImporter @Inject constructor(
         try {
             val metadata = publication.metadata
             val title = metadata.title?.takeIf(String::isNotBlank) ?: fileName.removeSuffix(".epub")
+            val authors = metadata.authors.joinToString(", ") { it.name }.ifBlank { null }
+            // Un libro eliminado que vuelve ya estuvo en la biblioteca: no se pregunta otra vez.
+            if (known == null && !allowSimilar) {
+                bookDao.observeAll().first().find { it.isSameWork(title, authors) }
+                    ?.let { return ImportResult.Similar(fileName, uri, it) }
+            }
             val stored = bookFiles.store(temp, fileName, contentHash, storageSettings.destination.first())
                 ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
@@ -121,7 +144,7 @@ class BookImporter @Inject constructor(
                 BookEntity(
                     contentHash = contentHash,
                     title = title,
-                    authors = metadata.authors.joinToString(", ") { it.name }.ifBlank { null },
+                    authors = authors,
                     language = metadata.languages.firstOrNull(),
                     publisher = metadata.publishers.joinToString(", ") { it.name }.ifBlank { null },
                     coverPath = coverPath,

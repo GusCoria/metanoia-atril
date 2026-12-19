@@ -64,6 +64,10 @@ fun ImportResultsDialog(results: List<ImportResult>, onDismiss: () -> Unit) {
 private fun resultMessage(result: ImportResult): String = when (result) {
     is ImportResult.Imported -> stringResource(R.string.import_result_imported, result.title)
     is ImportResult.Restored -> stringResource(R.string.import_result_restored, result.title)
+    is ImportResult.FileReplaced -> stringResource(R.string.import_result_file_replaced, result.title)
+    // Se resuelve antes de mostrar los resultados; si no, sería un libro sin añadir.
+    is ImportResult.Similar -> stringResource(R.string.import_result_skipped, result.existing.title)
+    is ImportResult.Skipped -> stringResource(R.string.import_result_skipped, result.existingTitle)
     is ImportResult.Duplicate -> stringResource(R.string.import_result_duplicate, result.existingTitle)
     is ImportResult.Failed -> stringResource(
         when (result.reason) {
@@ -73,6 +77,20 @@ private fun resultMessage(result: ImportResult): String = when (result) {
             ImportFailure.DESTINATION_UNAVAILABLE -> R.string.import_failure_destination
             ImportFailure.UNEXPECTED -> R.string.import_failure_unexpected
         },
+    )
+}
+
+/** Otra edición de un libro que ya está en la biblioteca: se añade aparte o no se importa (docs/11, D-3). */
+@Composable
+fun SimilarBookDialog(similar: ImportResult.Similar, onAnswer: (add: Boolean) -> Unit) {
+    val existing = similar.existing
+    val name = existing.authors?.let { stringResource(R.string.similar_book, existing.title, it) } ?: existing.title
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text(stringResource(R.string.similar_title)) },
+        text = { Text(stringResource(R.string.similar_detail, similar.fileName, name)) },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.similar_add)) } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

@@ -54,6 +54,17 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         null
     }
 
+    /** El archivo sigue existiendo y la app conserva el permiso para leerlo. */
+    fun isReadable(uri: Uri): Boolean = try {
+        context.contentResolver.openInputStream(uri)?.use { true } ?: false
+    } catch (e: IOException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    } catch (e: IllegalArgumentException) {
+        false
+    }
+
     /** Nombre visible del archivo; null si su proveedor no lo da. */
     fun displayName(uri: Uri): String? = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

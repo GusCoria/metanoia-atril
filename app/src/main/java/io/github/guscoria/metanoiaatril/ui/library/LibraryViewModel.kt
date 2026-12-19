@@ -25,6 +25,7 @@ import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,9 @@ sealed interface ImportState {
     data object Idle : ImportState
 
     data class InProgress(val current: Int, val total: Int) : ImportState
+
+    /** Espera a que el usuario decida si añade la otra edición (docs/11, D-3). */
+    data class AskingSimilar(val similar: ImportResult.Similar) : ImportState
 
     data class Finished(val results: List<ImportResult>) : ImportState
 }
@@ -171,9 +175,28 @@ class LibraryViewModel @Inject constructor(
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
                     importer.import(uri)
                 }
-                _importState.value = ImportState.Finished(results)
+                _importState.value = ImportState.Finished(results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it })
             }
         }
+    }
+
+    private var similarAnswer: CompletableDeferred<Boolean>? = null
+
+    /** Las otras ediciones se preguntan al final de la importación, una por una. */
+    private suspend fun resolveSimilar(similar: ImportResult.Similar): ImportResult {
+        val answer = CompletableDeferred<Boolean>()
+        similarAnswer = answer
+        _importState.value = ImportState.AskingSimilar(similar)
+        return if (answer.await()) {
+            _importState.value = ImportState.InProgress(1, 1)
+            importer.import(similar.uri, allowSimilar = true)
+        } else {
+            ImportResult.Skipped(similar.fileName, similar.existing.title)
+        }
+    }
+
+    fun answerSimilar(add: Boolean) {
+        similarAnswer?.complete(add)
     }
 
     /** Saca el libro de la biblioteca (RF-IMP-006). Espera a una importación en curso, que podría ser del mismo libro. */

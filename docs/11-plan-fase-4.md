@@ -11,8 +11,9 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | 4 | Colecciones | RF-BIB-006 | Hecha (2026-12-18) |
 | 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Hecha (2026-12-18) |
 | 5b | Cambiar la ubicación del archivo de un libro | RF-IMP-002 | Hecha (2026-12-18) |
-| 6 | Duplicados: «Sustituir» y recuperar anotaciones | RF-IMP-005 | Propuesta. Es la etapa más arriesgada |
-| 7 | **Carpeta vinculada:** leer los EPUB de una carpeta sin copiarlos | Nueva (no está en la especificación; aprobada por el usuario el 2026-12-18) | Aprobada la idea; falta su plan |
+| 6 | Duplicados: avisar de otra edición y reponer un archivo perdido | parte de RF-IMP-005 | Hecha (2026-12-18), versión reducida |
+| — | «Sustituir» por otra edición y recuperar anotaciones | resto de RF-IMP-005 | Aplazada por decisión del usuario (2026-12-18); propuesta D-4 a D-9 |
+| 7 | **Carpeta vinculada:** leer los EPUB de una carpeta sin copiarlos | Nueva (no está en la especificación; aprobada por el usuario el 2026-12-18) | Propuesta (decisiones V-1..V-8 por aprobar) |
 
 **Propuesta de orden:** de menor a mayor riesgo. Las etapas 1 a 4 no cambian datos existentes. La 5 y la 6 tocan notas y resaltados, y cada una tendrá su propio plan antes de empezar.
 
@@ -226,3 +227,58 @@ Petición del usuario: elegir una carpeta y que los libros estén ahí. Se eligi
 - Android no deja elegir la raíz del almacenamiento ni la carpeta Descargas entera; sí una subcarpeta.
 
 Va después de la etapa 6, porque necesita sus reglas para los libros repetidos. Las decisiones concretas se propondrán antes de empezar.
+
+## Etapa 6: duplicados y sustituir un libro (2026-12-18)
+
+**Confirmado (RF-IMP-005):** los duplicados se detectan por el contenido; el usuario elige entre conservar el libro o sustituirlo; al sustituir se recuperan las anotaciones que se puedan, se informa de cuáles no, y nunca se colocan en un sitio dudoso.
+
+**Revisión necesaria:** la especificación detecta duplicados por el contenido, pero después pide comparar capítulos y recuperar anotaciones. Si el contenido es idéntico, no hay nada que recuperar. Solo tiene sentido con **otra edición** del mismo libro (corregida, o de otra editorial), que hoy entra como un libro distinto. Por eso se separan dos casos.
+
+### Decisiones por aprobar
+| # | Tema | Propuesta |
+|---|---|---|
+| D-1 | **Mismo archivo** | Como hoy: se conserva el que hay y se avisa. Novedad: si el archivo del libro se había perdido, el importado lo repone y todo sigue igual. |
+| D-2 | **Cuándo es otra edición** | Mismo título y mismo primer autor, sin mirar mayúsculas ni acentos, o el mismo identificador del EPUB. Es solo una sospecha: nunca se sustituye sin preguntar. |
+| D-3 | **Qué se pregunta** | «Ya tienes un libro parecido»: **Añadir como otro libro** (lo que pasa hoy), **Sustituir** o **Cancelar**. Al importar varios, se pregunta al final, uno por uno. |
+| D-4 | **Revisión antes de sustituir** | Se busca cada resaltado y cada cita en la edición nueva y se muestra el resultado: «Se recuperan 12 de 14 resaltados y 5 de 6 notas», con la lista de los que no. Hasta confirmar no cambia nada. |
+| D-5 | **Cuándo se da por encontrado** | Si el texto aparece igual (sin mirar espacios ni tipo de comillas) y en **un solo sitio**, o si el texto de alrededor permite distinguir cuál es. Si hay duda, no se recupera. |
+| D-6 | **Lo no recuperado** | Los resaltados se guardan ocultos, unidos a la edición anterior: vuelven si la reimportas. Las notas no se pierden: siguen asociadas al libro, sin «Ir a la página». |
+| D-7 | **Progreso** | Se lleva a la edición nueva buscando el texto de la página actual. Si no se encuentra, se usa el mismo porcentaje y se avisa de que es aproximado. |
+| D-8 | **Lo demás** | Favorito, terminado, colecciones, tiempo de lectura e historial pasan al libro nuevo. |
+| D-9 | **El archivo anterior** | Se trata como al eliminar un libro (E-2): se borra la copia de la app; en una carpeta externa, solo si se marca la casilla. |
+
+### Cómo se hará
+1. **Prototipo primero:** buscar textos con el buscador que ya trae Readium (`StringSearchService`), con dos ediciones reales. Si encuentra mal o es lento, se consulta antes de seguir.
+2. Las reglas de D-5, en una función aparte con pruebas unitarias: texto repetido, texto cambiado, comillas distintas y sin contexto.
+3. La sustitución, en una sola operación de base de datos: o se aplica todo o nada. Se verá entonces si hace falta una columna nueva para el identificador del EPUB.
+
+**Riesgo:** es la etapa con más riesgo para las notas y los resaltados.
+
+**Alternativa más pequeña:** hacer solo D-1 a D-3, con «Añadir como otro libro» o «Cancelar», y dejar «Sustituir» para más adelante.
+
+### Resultado (2026-12-18)
+El usuario eligió la **versión reducida: D-1 a D-3, sin «Sustituir»**. D-4 a D-9 quedan como propuesta para cuando se retome.
+
+- **D-2 solo por título y primer autor.** El identificador del EPUB no se guarda hoy; usarlo exige una columna nueva y volver a leer los libros ya importados. Se verá con «Sustituir».
+- Un libro eliminado que se reimporta no pregunta: ya estuvo en la biblioteca.
+- Si se cancela, el resultado de la importación dice que no se añadió.
+
+**Código:** `BookImporter` (`FileReplaced`, `Similar`, `Skipped`), `isSameWork` en `LibraryOrder.kt`, `LibraryViewModel.resolveSimilar`, `SimilarBookDialog`.
+
+**Verificación:** prueba unitaria nueva (`LibraryOrderTest`); todas las unitarias pasan; lint sin errores. Las instrumentadas no se repitieron. En el emulador, con tres EPUB de prueba: importar dos ediciones a la vez, añadir una y cancelar la otra, girar con la pregunta abierta, el mismo archivo, el archivo perdido y un libro eliminado que vuelve.
+**Sin probar:** recibir otra edición por Compartir o Abrir con, TalkBack y un teléfono real.
+
+## Etapa 7: decisiones por aprobar (2026-12-18)
+| # | Tema | Propuesta |
+|---|---|---|
+| V-1 | **Una sola carpeta** | No hay un ajuste nuevo: la «Carpeta que elijas» de Ajustes → Ubicación pasa a ser la carpeta de libros. Lo que importes se guarda ahí y lo que dejes ahí aparece en Atril. |
+| V-2 | **Cuándo busca** | Al abrir la app y al tocar «Buscar libros nuevos», en la biblioteca. No hay vigilancia en segundo plano. |
+| V-3 | **Qué pregunta** | «Hay 3 libros nuevos en tu carpeta», con casillas marcadas. Se leen desde ahí, sin copiarlos. |
+| V-4 | **Los que desmarques** | No se vuelven a ofrecer solos; «Buscar libros nuevos» sí los muestra. Igual con un libro eliminado cuyo archivo siga en la carpeta. |
+| V-5 | **Repetidos** | El mismo archivo no se ofrece. Otra edición sale sin marcar, con «Parecido a uno que ya tienes». |
+| V-6 | **Archivo renombrado o movido** | Si sigue dentro de la carpeta, Atril lo reconoce por su contenido y lo vuelve a enlazar sin preguntar. |
+| V-7 | **Los libros que ya tienes** | No se mueven. Para llevarlos a la carpeta está «Cambiar la ubicación del archivo». |
+| V-8 | **Cambiar de carpeta o dejar de usarla** | Los libros añadidos siguen en la biblioteca y se leen desde donde están. |
+
+**Datos:** una tabla nueva (base de datos v14) con los archivos ya vistos: ubicación, tamaño, fecha, huella y si se descartó. Así solo se leen enteros los archivos nuevos o cambiados.
+**Riesgos por comprobar primero:** cuánto tarda en una carpeta con cientos de libros, y cómo se comportan Drive y la tarjeta SD. Se empezará midiendo la búsqueda.

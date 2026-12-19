@@ -98,6 +98,12 @@
     <string name="import_results_title">Resultado de la importación</string>
     <string name="import_result_imported">Importado: %1$s</string>
     <string name="import_result_restored">«%1$s» vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
+    <string name="import_result_file_replaced">«%1$s» ya estaba en tu biblioteca, pero faltaba su archivo: se ha repuesto.</string>
+    <string name="import_result_skipped">No se añadió: ya tienes «%1$s».</string>
+    <string name="similar_title">Ya tienes un libro parecido</string>
+    <string name="similar_book">%1$s (%2$s)</string>
+    <string name="similar_detail">«%1$s» parece otra edición de %2$s.\n\nSi lo añades, los dos quedarán en tu biblioteca, cada uno con su progreso y sus notas.</string>
+    <string name="similar_add">Añadir como otro libro</string>
     <string name="import_result_duplicate">Ya está en tu biblioteca como «%1$s». Se conservó el existente.</string>
     <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
     <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>
