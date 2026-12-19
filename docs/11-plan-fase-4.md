@@ -10,8 +10,9 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | 3 | Favoritos (corazón sobre la portada) | RF-BIB-002 | Hecha (2026-12-18) |
 | 4 | Colecciones | RF-BIB-006 | Hecha (2026-12-18) |
 | 5 | Eliminar un libro y reimportarlo | RF-IMP-006, RF-NOT-017/018 (ver `10`, final) | Hecha (2026-12-18) |
-| 5b | Cambiar la ubicación del archivo de un libro | RF-IMP-002 | Aprobada como siguiente; falta su plan |
+| 5b | Cambiar la ubicación del archivo de un libro | RF-IMP-002 | Hecha (2026-12-18) |
 | 6 | Duplicados: «Sustituir» y recuperar anotaciones | RF-IMP-005 | Propuesta. Es la etapa más arriesgada |
+| 7 | **Carpeta vinculada:** leer los EPUB de una carpeta sin copiarlos | Nueva (no está en la especificación; aprobada por el usuario el 2026-12-18) | Aprobada la idea; falta su plan |
 
 **Propuesta de orden:** de menor a mayor riesgo. Las etapas 1 a 4 no cambian datos existentes. La 5 y la 6 tocan notas y resaltados, y cada una tendrá su propio plan antes de empezar.
 
@@ -183,3 +184,45 @@ Aprobadas E-1..E-7 e implementadas como están descritas, con estos detalles:
 
 **Verificación:** 1 prueba nueva en `BookDaoTest` con los casos previstos; las 25 instrumentadas y todas las unitarias pasan; lint sin errores. La migración v12 → v13 no cambió los datos del usuario. En el emulador, con un EPUB de prueba: eliminar, notas como «Libro no disponible», reimportar, «Ahora no», recuperar dos de tres notas, girar con el cuadro abierto; progreso, favorito, colección y resaltado recuperados; carpeta externa con la casilla sin marcar, marcada y con el archivo ya borrado.
 **Sin probar:** TalkBack, un teléfono real, varias reimportaciones a la vez y carpetas de otros proveedores (Drive, tarjeta SD).
+
+## Etapa 5b: cambiar la ubicación del archivo (2026-12-18)
+
+**Confirmado (RF-IMP-002):** el usuario puede cambiar después la ubicación de un EPUB, conservando su registro y sus anotaciones; no cuenta como un libro nuevo.
+
+**Hoy:** la ubicación se elige en Ajustes y solo vale para los libros que se importen después. Los que ya están en la biblioteca no se pueden mover.
+
+### Decisiones por aprobar
+| # | Tema | Propuesta |
+|---|---|---|
+| U-1 | **Dónde** | En el menú del libro, «Cambiar la ubicación del archivo» (como en la maqueta). Muestra dónde está ahora y ofrece «Almacenamiento privado de la app» o «Elegir carpeta…». |
+| U-2 | **Alcance** | Solo ese libro. No cambia la ubicación de Ajustes, que sigue valiendo para las importaciones. |
+| U-3 | **Mover con seguridad** | Copiar, comprobar que la copia es idéntica (misma huella), actualizar la ficha y solo entonces borrar el archivo anterior. Si algo falla antes, el libro sigue donde estaba y se avisa. |
+| U-4 | **El archivo anterior** | Se borra, también en una carpeta externa: es mover, no copiar. Se dice antes de confirmar. Si no se puede borrar, el libro queda en el sitio nuevo y se avisa de que quedó una copia. |
+| U-5 | **Nombre en la carpeta** | El título del libro («El idiota.epub»), porque la copia privada no conserva el nombre original. De una carpeta a otra se mantiene el nombre del archivo. Si ya existe, Android añade un número; nunca se sobrescribe. |
+| U-6 | **Si el archivo ya no está** | No se puede mover: se avisa y no cambia nada. |
+
+### Cómo se hará
+- Sin cambios en la base de datos: `file_uri` y `storage_location` ya existen. La posición, las notas, los resaltados y las colecciones no dependen de ellos.
+- Se reutilizan `BookFiles.store`, que ya escribe en los dos destinos, y la espera de importaciones, para no mover y eliminar a la vez.
+- Pruebas en el emulador con un EPUB de prueba: privado → carpeta, carpeta → carpeta, carpeta → privado, la misma carpeta, archivo borrado por fuera y permiso retirado.
+
+**Fuera de esta etapa:** mover toda la biblioteca de una vez. La especificación habla de un libro; se puede proponer después si hace falta.
+
+### Resultado (2026-12-18)
+Aprobadas U-1..U-6 e implementadas como están descritas. Elegir la misma carpeta no hace nada y lo avisa. Si el archivo ya no es el que se importó (otra app lo cambió), tampoco se mueve.
+
+**Código:** `BookMover` (mueve y comprueba), `BookFiles` (lectura con huella y borrado, compartidos con la importación), `BookDao.updateFile`, `MoveBookDialog`.
+
+**Verificación:** prueba unitaria nueva del nombre del archivo (`BookMoverTest`); todas las unitarias pasan; lint sin errores. Las instrumentadas no se repitieron en esta etapa. En el emulador, con un EPUB de prueba: privado → carpeta, misma carpeta, carpeta → carpeta, carpeta → privado, nombre ya ocupado (no se sobrescribe) y archivo borrado por fuera. Tras cada movimiento, el libro abre en la misma página.
+**Sin probar:** permiso de la carpeta retirado, fallo al escribir en el destino, girar con el selector abierto, carpetas de Drive o tarjeta SD, TalkBack y un teléfono real.
+
+## Etapa 7: carpeta vinculada (idea aprobada, 2026-12-18)
+Petición del usuario: elegir una carpeta y que los libros estén ahí. Se eligió vincular la carpeta, en lugar de importar copiando o de un gestor de archivos completo.
+
+- En Ajustes se elige la «Carpeta de libros». Al abrir la app, o con «Buscar libros nuevos», se revisan la carpeta y sus subcarpetas.
+- Si hay EPUB nuevos, se pregunta cuáles añadir. Se leen desde la carpeta, **sin copiarlos**.
+- Un libro eliminado de la biblioteca cuyo archivo siga en la carpeta no se vuelve a ofrecer solo.
+- Si un archivo se mueve o se borra por fuera, ese libro no se puede abrir.
+- Android no deja elegir la raíz del almacenamiento ni la carpeta Descargas entera; sí una subcarpeta.
+
+Va después de la etapa 6, porque necesita sus reglas para los libros repetidos. Las decisiones concretas se propondrán antes de empezar.

@@ -4,7 +4,9 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
+import io.github.guscoria.metanoiaatril.data.book.BookMover
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.CollectionRepository
 import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
@@ -12,6 +14,7 @@ import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.LibraryFacets
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.LibrarySort
+import io.github.guscoria.metanoiaatril.data.book.MoveResult
 import io.github.guscoria.metanoiaatril.data.book.StateFilter
 import io.github.guscoria.metanoiaatril.data.book.arranged
 import io.github.guscoria.metanoiaatril.data.book.facets
@@ -19,6 +22,7 @@ import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
+import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +52,7 @@ class LibraryViewModel @Inject constructor(
     private val librarySettings: LibrarySettings,
     private val collectionRepository: CollectionRepository,
     private val noteRepository: NoteRepository,
+    private val mover: BookMover,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -175,18 +180,43 @@ class LibraryViewModel @Inject constructor(
     fun deleteBook(book: BookEntity, alsoExternal: Boolean) {
         viewModelScope.launch {
             importMutex.withLock {
-                if (!repository.delete(book, alsoExternal)) _fileNotDeleted.value = true
+                if (!repository.delete(book, alsoExternal)) _notice.value = R.string.library_delete_file_failed
             }
         }
     }
 
-    private val _fileNotDeleted = MutableStateFlow(false)
+    private val _moving = MutableStateFlow(false)
 
-    /** El libro se eliminó, pero su archivo no se pudo borrar. */
-    val fileNotDeleted: StateFlow<Boolean> = _fileNotDeleted.asStateFlow()
+    /** Se está moviendo un archivo: mientras tanto no se puede abrir el libro. */
+    val moving: StateFlow<Boolean> = _moving.asStateFlow()
 
-    fun onFileNotDeletedShown() {
-        _fileNotDeleted.value = false
+    /** Cambia de sitio el archivo de un libro, sin tocar la ubicación de Ajustes (docs/11, U-2). */
+    fun moveBook(book: BookEntity, destination: BookDestination) {
+        viewModelScope.launch {
+            importMutex.withLock {
+                _moving.value = true
+                try {
+                    _notice.value = when (mover.move(book, destination)) {
+                        MoveResult.MOVED -> R.string.move_done
+                        MoveResult.OLD_FILE_LEFT -> R.string.move_old_left
+                        MoveResult.ALREADY_THERE -> R.string.move_already_there
+                        MoveResult.SOURCE_UNAVAILABLE -> R.string.move_source_unavailable
+                        MoveResult.DESTINATION_FAILED -> R.string.move_destination_failed
+                    }
+                } finally {
+                    _moving.value = false
+                }
+            }
+        }
+    }
+
+    private val _notice = MutableStateFlow<Int?>(null)
+
+    /** Aviso breve sobre el archivo de un libro (recurso de texto). */
+    val notice: StateFlow<Int?> = _notice.asStateFlow()
+
+    fun onNoticeShown() {
+        _notice.value = null
     }
 
     /** Notas sin recuperar de libros que se eliminaron, por la huella del libro (RF-NOT-018). */

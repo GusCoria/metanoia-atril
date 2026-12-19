@@ -1,11 +1,15 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,16 +19,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.ImportFailure
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
+import io.github.guscoria.metanoiaatril.ui.settings.folderLabel
 
 /** Resultado de cada archivo importado (RF-IMP-001). */
 @Composable
@@ -104,6 +113,43 @@ fun DeleteBookDialog(book: BookEntity, onConfirm: (alsoExternal: Boolean) -> Uni
         },
         confirmButton = { TextButton(onClick = { onConfirm(alsoExternal) }) { Text(stringResource(R.string.library_delete_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Dónde está el archivo y a dónde moverlo; elegir el destino lo mueve (docs/11, U-1 y U-4). */
+@Composable
+fun MoveBookDialog(book: BookEntity, onMove: (BookDestination) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val external = book.storageLocation == StorageLocation.EXTERNAL
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            context.contentResolver.takePersistableUriPermission(treeUri, BookFiles.TREE_PERMISSIONS)
+            onMove(BookDestination.ExternalFolder(treeUri))
+        }
+    }
+    val place = if (external) folderLabel(book.fileUri.toUri()) else stringResource(R.string.storage_private)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.move_title)) },
+        text = { Text(stringResource(R.string.move_detail, book.title, place)) },
+        confirmButton = {
+            if (external) {
+                TextButton(onClick = { onMove(BookDestination.Private) }) { Text(stringResource(R.string.move_to_private)) }
+            }
+            TextButton(onClick = { pickFolder.launch(null) }) { Text(stringResource(R.string.storage_choose_folder)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Mientras se mueve el archivo no se puede abrir el libro: se cierra solo al terminar. */
+@Composable
+fun MovingDialog() {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.move_in_progress)) },
+        text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+        confirmButton = {},
     )
 }
 

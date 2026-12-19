@@ -21,6 +21,15 @@
     <string name="library_delete_external">Borrar también el archivo de la carpeta</string>
     <string name="library_delete_confirm">Eliminar</string>
     <string name="library_delete_file_failed">El libro se eliminó, pero no se pudo borrar su archivo.</string>
+    <string name="move_title">Cambiar la ubicación del archivo</string>
+    <string name="move_detail">El archivo de «%1$s» está en: %2$s.\n\nAl elegir otro sitio se moverá ahí y se borrará del actual. Tu progreso y tus anotaciones no cambian.</string>
+    <string name="move_to_private">Mover a la app</string>
+    <string name="move_in_progress">Moviendo el archivo…</string>
+    <string name="move_done">Archivo movido.</string>
+    <string name="move_old_left">Archivo movido, pero no se pudo borrar el anterior.</string>
+    <string name="move_already_there">El archivo ya está en ese sitio.</string>
+    <string name="move_source_unavailable">No se movió: el archivo del libro no se puede leer o ha cambiado.</string>
+    <string name="move_destination_failed">No se pudo guardar en ese sitio. El libro sigue donde estaba.</string>
     <string name="recover_title">Recuperar notas</string>
     <string name="recover_menu">Recuperar notas (%1$d)</string>
     <plurals name="recover_detail">

@@ -140,13 +140,16 @@ fun LibraryScreen(
     val recovering by viewModel.recovering.collectAsStateWithLifecycle()
 
     val snackbar = remember { SnackbarHostState() }
-    val fileNotDeleted by viewModel.fileNotDeleted.collectAsStateWithLifecycle()
-    val fileNotDeletedMessage = stringResource(R.string.library_delete_file_failed)
-    LaunchedEffect(fileNotDeleted) {
-        if (!fileNotDeleted) return@LaunchedEffect
-        snackbar.showSnackbar(fileNotDeletedMessage, duration = SnackbarDuration.Long)
-        viewModel.onFileNotDeletedShown()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val noticeMessage = notice?.let { stringResource(it) }
+    LaunchedEffect(noticeMessage) {
+        if (noticeMessage == null) return@LaunchedEffect
+        snackbar.showSnackbar(noticeMessage, duration = SnackbarDuration.Long)
+        viewModel.onNoticeShown()
     }
+    /** Libro cuya ubicación se está eligiendo. */
+    var movingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val moving by viewModel.moving.collectAsStateWithLifecycle()
 
     // Colección tocada en la pantalla Colecciones.
     LaunchedEffect(pendingCollection) {
@@ -237,6 +240,7 @@ fun LibraryScreen(
                                 onChooseCollections = { book -> choosingCollections = book.id },
                                 suspendedCount = { book -> suspendedNotes[book.contentHash]?.size ?: 0 },
                                 onRecoverNotes = { book -> viewModel.askToRecoverNotes(book.id) },
+                                onMove = { book -> movingId = book.id },
                                 onDelete = { book -> deletingId = book.id },
                             )
                         }
@@ -259,6 +263,17 @@ fun LibraryScreen(
             onSet = { id, inside -> viewModel.setInCollection(book, id, inside) },
             onCreate = { viewModel.addToNewCollection(book, it) },
             onDismiss = { choosingCollections = null },
+        )
+    }
+    if (moving) MovingDialog()
+    books?.find { it.id == movingId }?.let { book ->
+        MoveBookDialog(
+            book,
+            onMove = { destination ->
+                movingId = null
+                viewModel.moveBook(book, destination)
+            },
+            onDismiss = { movingId = null },
         )
     }
     books?.find { it.id == deletingId }?.let { book ->
@@ -401,6 +416,7 @@ private fun BookCollection(
     onChooseCollections: (BookEntity) -> Unit,
     suspendedCount: (BookEntity) -> Int,
     onRecoverNotes: (BookEntity) -> Unit,
+    onMove: (BookEntity) -> Unit,
     onDelete: (BookEntity) -> Unit,
 ) {
     val side = if (grid) 16.dp else 0.dp
@@ -422,6 +438,7 @@ private fun BookCollection(
                 onChooseCollections = { onChooseCollections(book) },
                 suspendedCount = suspendedCount(book),
                 onRecoverNotes = { onRecoverNotes(book) },
+                onMove = { onMove(book) },
                 onDelete = { onDelete(book) },
             ) {
                 if (grid) {
@@ -445,6 +462,7 @@ private fun BookWithMenu(
     onChooseCollections: () -> Unit,
     suspendedCount: Int,
     onRecoverNotes: () -> Unit,
+    onMove: () -> Unit,
     onDelete: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -488,6 +506,13 @@ private fun BookWithMenu(
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.move_title)) },
+                onClick = {
+                    open = false
+                    onMove()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_delete)) },
                 onClick = {

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
@@ -36,6 +37,42 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
             is BookDestination.ExternalFolder -> storeInFolder(source, displayName, destination.treeUri)
         }
 
+    /** Copia [uri] a [target] y devuelve su SHA-256, o null si no se pudo leer. */
+    fun copyAndHash(uri: Uri, target: File): String? = try {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            target.outputStream().use { output -> ContentHasher.copyAndHash(input, output) }
+        }
+    } catch (e: IOException) {
+        Log.w(TAG, "No se pudo leer $uri", e)
+        null
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Sin permiso para leer $uri", e)
+        null
+    } catch (e: IllegalArgumentException) {
+        // Algunos proveedores responden así cuando el documento ya no existe.
+        Log.w(TAG, "No existe $uri", e)
+        null
+    }
+
+    /** Nombre visible del archivo; null si su proveedor no lo da. */
+    fun displayName(uri: Uri): String? = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    } catch (e: SecurityException) {
+        null
+    }
+
+    /** El EPUB de [book] ya está en [destination]. */
+    fun isIn(book: BookEntity, destination: BookDestination): Boolean = when (destination) {
+        BookDestination.Private -> book.storageLocation == StorageLocation.PRIVATE
+        is BookDestination.ExternalFolder -> {
+            val uri = book.fileUri.toUri()
+            book.storageLocation == StorageLocation.EXTERNAL && uri.authority == destination.treeUri.authority &&
+                DocumentsContract.getTreeDocumentId(uri) == DocumentsContract.getTreeDocumentId(destination.treeUri)
+        }
+    }
+
     /** Guarda una miniatura JPEG de la portada. Devuelve su ruta, o null si no se pudo escribir. */
     fun saveCover(contentHash: String, cover: Bitmap): String? {
         val (width, height) = fitWithin(cover.width, cover.height, COVER_MAX_WIDTH, COVER_MAX_HEIGHT)
@@ -57,14 +94,17 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
      */
     fun delete(book: BookEntity, alsoExternal: Boolean): Boolean {
         book.coverPath?.let { File(it).delete() }
-        val uri = book.fileUri.toUri()
-        return when (book.storageLocation) {
-            StorageLocation.PRIVATE -> {
-                val file = File(requireNotNull(uri.path))
-                file.delete() || !file.exists()
-            }
-            StorageLocation.EXTERNAL -> !alsoExternal || deleteDocument(uri)
+        if (book.storageLocation == StorageLocation.EXTERNAL && !alsoExternal) return true
+        return deleteEpub(StoredBook(book.fileUri.toUri(), book.storageLocation))
+    }
+
+    /** Devuelve false si no se pudo borrar. */
+    fun deleteEpub(stored: StoredBook): Boolean = when (stored.location) {
+        StorageLocation.PRIVATE -> {
+            val file = File(requireNotNull(stored.uri.path))
+            file.delete() || !file.exists()
         }
+        StorageLocation.EXTERNAL -> deleteDocument(stored.uri)
     }
 
     private fun storePrivately(source: File, contentHash: String): StoredBook? = try {

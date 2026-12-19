@@ -2,7 +2,6 @@ package io.github.guscoria.metanoiaatril.data.book
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookDao
@@ -11,7 +10,6 @@ import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -65,7 +63,7 @@ class BookImporter @Inject constructor(
     private val storageSettings: StorageSettings,
 ) {
     suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
-        val fileName = displayName(uri)
+        val fileName = bookFiles.displayName(uri) ?: uri.lastPathSegment ?: uri.toString()
         val temp = File.createTempFile("import", ".epub", context.cacheDir)
         try {
             importVia(temp, uri, fileName)
@@ -81,7 +79,7 @@ class BookImporter @Inject constructor(
     }
 
     private suspend fun importVia(temp: File, uri: Uri, fileName: String): ImportResult {
-        val contentHash = copyToTemp(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
+        val contentHash = bookFiles.copyAndHash(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) return ImportResult.Duplicate(fileName, known.title)
 
@@ -136,30 +134,6 @@ class BookImporter @Inject constructor(
         } finally {
             publication.close()
         }
-    }
-
-    /** Copia el origen al temporal y devuelve su SHA-256, o null si no se pudo leer. */
-    private fun copyToTemp(uri: Uri, temp: File): String? = try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            temp.outputStream().use { output -> ContentHasher.copyAndHash(input, output) }
-        }
-    } catch (e: IOException) {
-        Log.w(TAG, "No se pudo leer $uri", e)
-        null
-    } catch (e: SecurityException) {
-        Log.w(TAG, "Sin permiso para leer $uri", e)
-        null
-    }
-
-    private fun displayName(uri: Uri): String {
-        val queried = try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0) else null
-            }
-        } catch (e: SecurityException) {
-            null
-        }
-        return queried ?: uri.lastPathSegment ?: uri.toString()
     }
 
     private companion object {

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -27,6 +28,10 @@ interface BookDao {
     /** Reimportación: la ficha conservada vuelve con el archivo nuevo. Las notas siguen suspendidas (RF-NOT-018). */
     @Update
     suspend fun update(book: BookEntity)
+
+    /** El archivo cambió de sitio; lo demás no se toca (RF-IMP-002). */
+    @Query("UPDATE books SET file_uri = :fileUri, storage_location = :location WHERE id = :id")
+    suspend fun updateFile(id: Long, fileUri: String, location: StorageLocation)
 
     /** Saca el libro de la biblioteca y suspende la asociación de sus notas, también las de la papelera (RF-NOT-017). */
     @Transaction
