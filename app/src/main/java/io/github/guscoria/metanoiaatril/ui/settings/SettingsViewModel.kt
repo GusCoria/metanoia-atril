@@ -24,6 +24,14 @@ class SettingsViewModel @Inject constructor(
     val theme: StateFlow<ReaderTheme?> = readerSettings.settings.map { it.theme }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** null hasta leer el guardado. */
+    val touchSounds: StateFlow<Boolean?> = readerSettings.settings.map { it.touchSounds }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun setTouchSounds(enabled: Boolean) {
+        viewModelScope.launch { readerSettings.update { it.copy(touchSounds = enabled) } }
+    }
+
     val destination: StateFlow<BookDestination?> = storageSettings.destination
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 

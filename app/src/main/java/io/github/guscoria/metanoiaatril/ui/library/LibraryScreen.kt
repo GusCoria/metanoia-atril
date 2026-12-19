@@ -67,6 +67,7 @@ import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
@@ -229,11 +230,19 @@ fun LibraryScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            (importState as? ImportState.InProgress)?.let { ImportProgress(it, R.string.import_in_progress) }
-                ?: folderProgress?.let { ImportProgress(it, R.string.folder_in_progress) }
+            val importing = importState as? ImportState.InProgress
+            val progress = importing ?: folderProgress
+            val progressText = if (importing != null) R.string.import_in_progress else R.string.folder_in_progress
+            // Con libros, el avance va arriba y se puede seguir usando la biblioteca.
+            if (progress != null && !books.isNullOrEmpty()) ImportProgress(progress, progressText)
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                emptyList<BookEntity>() -> EmptyLibrary(onImport, importOptions)
+                emptyList<BookEntity>() -> if (progress != null) {
+                    val text = stringResource(progressText, progress.current, progress.total)
+                    BirdMessage(R.drawable.ave_pelicano, 190.dp, stringResource(R.string.import_bringing), text) { ProgressBar(progress) }
+                } else {
+                    EmptyLibrary(onImport, importOptions)
+                }
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
                     FilterRow(
@@ -287,7 +296,7 @@ fun LibraryScreen(
     }
     (importState as? ImportState.AskingSimilar)?.let { SimilarBookDialog(it.similar, onAnswer = viewModel::answerSimilar) }
     (importState as? ImportState.Finished)?.let { finished ->
-        ImportResultsDialog(finished.results, onDismiss = viewModel::dismissImportResults)
+        ImportResultsDialog(finished.results, onPickAnother = onPickFiles, onDismiss = viewModel::dismissImportResults)
     }
     books?.find { it.id == optionsId }?.let { book ->
         BookOptionsSheet(
@@ -381,10 +390,24 @@ private fun NoMatches(filters: LibraryFilters, emptyCollection: Boolean, onClear
 
 @Composable
 private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(4.dp))
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Bird(R.drawable.ave_pelicano, 56.dp)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(8.dp))
+            ProgressBar(state)
+        }
+    }
+}
+
+@Composable
+private fun ProgressBar(state: ImportState.InProgress) {
+    val modifier = Modifier.fillMaxWidth().height(8.dp)
+    // Con un solo libro no hay avance que medir.
+    if (state.total > 1) {
+        LinearProgressIndicator(progress = { state.current.toFloat() / state.total }, modifier)
+    } else {
+        LinearProgressIndicator(modifier)
     }
 }
 

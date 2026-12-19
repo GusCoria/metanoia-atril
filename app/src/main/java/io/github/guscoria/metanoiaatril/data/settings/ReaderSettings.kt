@@ -50,6 +50,8 @@ data class ReaderSettings(
     val volumeKeys: Boolean = false,
     /** Mover la barra de progreso del pie manteniéndola pulsada. */
     val progressScrubbing: Boolean = false,
+    /** Clic de Android al tocar botones; vale para toda la app, como el tema. */
+    val touchSounds: Boolean = true,
     // Voz (RF-TTS-002, RF-TTS-006)
     val ttsSpeed: Double = 1.0,
     val ttsPitch: Double = 1.0,

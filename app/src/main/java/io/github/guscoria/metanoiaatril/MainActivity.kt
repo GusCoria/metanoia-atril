@@ -9,6 +9,8 @@ import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -67,9 +69,13 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
             // Tema global (docs/08). Hasta leer el guardado (milisegundos) sigue la pantalla de arranque,
             // para no parpadear con otro color.
             val settings by readerSettings.settings.collectAsStateWithLifecycle(initialValue = null)
-            val theme = settings?.theme ?: return@setContent
+            val current = settings ?: return@setContent
+            val theme = current.theme
             WindowAppearance(theme.palette)
-            SideEffect { themeReady = true }
+            SideEffect {
+                themeReady = true
+                setTouchSounds(current.touchSounds)
+            }
             MetanoiaAtrilTheme(theme) {
                 AtrilNavigation(
                     pendingImport = pendingImport,
@@ -100,6 +106,13 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
         if (volumeKeyHandler != null && keyCode.isVolumeKey()) true else super.onKeyUp(keyCode, event)
 
     private fun Int.isVolumeKey() = this == KeyEvent.KEYCODE_VOLUME_DOWN || this == KeyEvent.KEYCODE_VOLUME_UP
+
+    // shortcut: indicador experimental de Compose, que lo retirará. Pasar entonces a SoundEffectOnInteraction, que hoy no
+    // alcanza los diálogos, menús ni hojas.
+    @OptIn(ExperimentalFoundationApi::class)
+    private fun setTouchSounds(enabled: Boolean) {
+        ComposeFoundationFlags.isInteractionSoundEffectOnClickEnabled = enabled
+    }
 
     /** Sin primer fotograma, Android mantiene la pantalla de arranque. */
     private fun keepSplashUntilThemeIsReady() {

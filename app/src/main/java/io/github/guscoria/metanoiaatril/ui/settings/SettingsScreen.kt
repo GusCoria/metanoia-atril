@@ -16,12 +16,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -49,6 +51,7 @@ import io.github.guscoria.metanoiaatril.ui.theme.label
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
+    val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
     var showStorageDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -56,6 +59,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SettingsEntry(R.drawable.ic_settings, R.string.settings_appearance, theme?.let { stringResource(it.label) }, onOpenAppearance)
             SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
+            touchSounds?.let { SoundsEntry(it, viewModel::setTouchSounds) }
         }
     }
 
@@ -82,6 +86,25 @@ private fun SettingsEntry(@DrawableRes icon: Int, @StringRes title: Int, value: 
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+    }
+}
+
+@Composable
+private fun SoundsEntry(enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_sound), contentDescription = null)
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.settings_touch_sounds), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.settings_touch_sounds_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 

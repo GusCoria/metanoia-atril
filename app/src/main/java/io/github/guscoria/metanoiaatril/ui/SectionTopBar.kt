@@ -55,12 +55,7 @@ internal fun BirdMessage(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painterResource(bird),
-            contentDescription = null,
-            modifier = Modifier.width(birdWidth),
-            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
-        )
+        Bird(bird, birdWidth)
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         if (body != null) {
@@ -75,4 +70,15 @@ internal fun BirdMessage(
         Spacer(Modifier.height(16.dp))
         action()
     }
+}
+
+/** Un ave con los colores del tema. Es un adorno: los lectores de pantalla no la anuncian. */
+@Composable
+internal fun Bird(@DrawableRes bird: Int, width: Dp) {
+    Image(
+        painterResource(bird),
+        contentDescription = null,
+        modifier = Modifier.width(width),
+        colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
+    )
 }

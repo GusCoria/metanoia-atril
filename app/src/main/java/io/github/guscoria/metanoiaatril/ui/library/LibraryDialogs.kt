@@ -3,12 +3,17 @@ package io.github.guscoria.metanoiaatril.ui.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,10 +23,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.R
@@ -34,26 +42,64 @@ import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
+import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
 import io.github.guscoria.metanoiaatril.ui.settings.folderLabel
 
-/** Resultado de cada archivo importado (RF-IMP-001). */
+/** Resultado de cada archivo importado (RF-IMP-001). Si solo era uno y falló, lo cuenta la urraca. */
 @Composable
-fun ImportResultsDialog(results: List<ImportResult>, onDismiss: () -> Unit) {
+fun ImportResultsDialog(results: List<ImportResult>, onPickAnother: () -> Unit, onDismiss: () -> Unit) {
+    val failed = results.singleOrNull() as? ImportResult.Failed
+    if (failed != null) {
+        // Si falla la carpeta de destino o es un error nuestro, otro archivo no lo arregla.
+        val fileProblem = failed.reason in setOf(ImportFailure.UNREADABLE, ImportFailure.NOT_EPUB, ImportFailure.DAMAGED)
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.import_failed_title), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+            text = {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Bird(R.drawable.ave_urraca, 150.dp)
+                    Text(failed.fileName, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    Text(resultMessage(failed), Modifier.padding(top = 4.dp), textAlign = TextAlign.Center)
+                }
+            },
+            confirmButton = {
+                if (fileProblem) {
+                    Button(onClick = {
+                        onDismiss()
+                        onPickAnother()
+                    }) { Text(stringResource(R.string.import_pick_another)) }
+                }
+            },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        )
+        return
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_results_title)) },
         text = {
             LazyColumn {
                 items(results) { result ->
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        Text(result.fileName, style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            resultMessage(result),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (result is ImportResult.Failed) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val colors = MaterialTheme.colorScheme
+                        val (icon, name) = when (result) {
+                            is ImportResult.Imported -> R.drawable.ic_check to result.title
+                            is ImportResult.Restored -> R.drawable.ic_check to result.title
+                            is ImportResult.FileReplaced -> R.drawable.ic_check to result.title
+                            is ImportResult.Duplicate -> R.drawable.ic_book to result.existingTitle
+                            is ImportResult.Similar, is ImportResult.Skipped -> R.drawable.ic_book to result.fileName
+                            is ImportResult.Failed -> R.drawable.ic_close to result.fileName
+                        }
+                        Icon(painterResource(icon), contentDescription = null, tint = if (result is ImportResult.Failed) colors.error else colors.onSurface)
+                        Column(Modifier.padding(start = 16.dp)) {
+                            Text(name, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+                            Text(
+                                resultMessage(result),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (result is ImportResult.Failed) colors.error else colors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -64,13 +110,13 @@ fun ImportResultsDialog(results: List<ImportResult>, onDismiss: () -> Unit) {
 
 @Composable
 private fun resultMessage(result: ImportResult): String = when (result) {
-    is ImportResult.Imported -> stringResource(R.string.import_result_imported, result.title)
-    is ImportResult.Restored -> stringResource(R.string.import_result_restored, result.title)
-    is ImportResult.FileReplaced -> stringResource(R.string.import_result_file_replaced, result.title)
+    is ImportResult.Imported -> stringResource(R.string.import_result_imported)
+    is ImportResult.Restored -> stringResource(R.string.import_result_restored)
+    is ImportResult.FileReplaced -> stringResource(R.string.import_result_file_replaced)
     // Se resuelve antes de mostrar los resultados; si no, sería un libro sin añadir.
     is ImportResult.Similar -> stringResource(R.string.import_result_skipped, result.existing.title)
     is ImportResult.Skipped -> stringResource(R.string.import_result_skipped, result.existingTitle)
-    is ImportResult.Duplicate -> stringResource(R.string.import_result_duplicate, result.existingTitle)
+    is ImportResult.Duplicate -> stringResource(R.string.import_result_duplicate)
     is ImportResult.Failed -> stringResource(
         when (result.reason) {
             ImportFailure.UNREADABLE -> R.string.import_failure_unreadable

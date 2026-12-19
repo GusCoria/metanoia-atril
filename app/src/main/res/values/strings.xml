@@ -124,16 +124,19 @@
 
     <!-- Importación -->
     <string name="import_in_progress">Importando %1$d de %2$d…</string>
+    <string name="import_bringing">Trayendo tus libros</string>
+    <string name="import_failed_title">No se pudo importar</string>
+    <string name="import_pick_another">Elegir otro archivo</string>
     <string name="import_results_title">Resultado de la importación</string>
-    <string name="import_result_imported">Importado: %1$s</string>
-    <string name="import_result_restored">«%1$s» vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
-    <string name="import_result_file_replaced">«%1$s» ya estaba en tu biblioteca, pero faltaba su archivo: se ha repuesto.</string>
+    <string name="import_result_imported">Importado</string>
+    <string name="import_result_restored">Vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
+    <string name="import_result_file_replaced">Ya estaba en tu biblioteca, pero faltaba su archivo: se ha repuesto.</string>
     <string name="import_result_skipped">No se añadió: ya tienes «%1$s».</string>
     <string name="similar_title">Ya tienes un libro parecido</string>
     <string name="similar_book">%1$s (%2$s)</string>
     <string name="similar_detail">«%1$s» parece otra edición de %2$s.\n\nSi lo añades, los dos quedarán en tu biblioteca, cada uno con su progreso y sus notas.</string>
     <string name="similar_add">Añadir como otro libro</string>
-    <string name="import_result_duplicate">Ya está en tu biblioteca como «%1$s». Se conservó el existente.</string>
+    <string name="import_result_duplicate">Ya está en tu biblioteca. Se conservó el existente.</string>
     <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
     <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>
     <string name="import_failure_damaged">El EPUB está dañado y no se puede abrir. El archivo original no se modificó.</string>
@@ -144,6 +147,8 @@
     <string name="settings_title">Ajustes</string>
     <string name="settings_appearance">Aspecto</string>
     <string name="settings_storage">Ubicación de los libros</string>
+    <string name="settings_touch_sounds">Sonidos al tocar</string>
+    <string name="settings_touch_sounds_detail">El clic de los botones. No afecta a la lectura en voz alta.</string>
     <string name="settings_themes_atril">Temas de Atril</string>
     <string name="settings_themes_more">Más temas</string>
 
@@ -158,8 +163,10 @@
     <string name="storage_scope_note">Los libros que ya tienes no se mueven. Para mover uno, mantenlo pulsado en la biblioteca.</string>
 
     <!-- Lector -->
+    <string name="reader_error_unavailable_title">No encuentro este libro</string>
+    <string name="reader_error_damaged_title">No se puede abrir este libro</string>
     <string name="reader_error_not_found">Este libro ya no está en la biblioteca.</string>
-    <string name="reader_error_unavailable">No se puede acceder al archivo del libro. Si estaba en una carpeta externa, comprueba que siga disponible.</string>
+    <string name="reader_error_unavailable">El archivo se movió, se borró o su carpeta no está disponible. Tus notas siguen guardadas. Si vuelves a importar el mismo archivo, seguirás donde ibas.</string>
     <string name="reader_error_damaged">El EPUB está dañado y no se puede abrir.</string>
 
     <!-- Controles del lector -->

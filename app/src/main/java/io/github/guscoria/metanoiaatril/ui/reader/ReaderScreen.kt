@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
@@ -520,23 +521,12 @@ private fun ReaderTopBar(
 
 @Composable
 private fun ReaderErrorMessage(reason: ReaderError, onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(
-                when (reason) {
-                    ReaderError.BOOK_NOT_FOUND -> R.string.reader_error_not_found
-                    ReaderError.FILE_UNAVAILABLE -> R.string.reader_error_unavailable
-                    ReaderError.DAMAGED -> R.string.reader_error_damaged
-                },
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
+    val (title, body) = when (reason) {
+        ReaderError.BOOK_NOT_FOUND -> R.string.reader_error_not_found to null
+        ReaderError.FILE_UNAVAILABLE -> R.string.reader_error_unavailable_title to R.string.reader_error_unavailable
+        ReaderError.DAMAGED -> R.string.reader_error_damaged_title to R.string.reader_error_damaged
+    }
+    BirdMessage(R.drawable.ave_carpintero, 200.dp, stringResource(title), body?.let { stringResource(it) }) {
         Button(onClick = onBack) { Text(stringResource(R.string.action_back)) }
     }
 }
