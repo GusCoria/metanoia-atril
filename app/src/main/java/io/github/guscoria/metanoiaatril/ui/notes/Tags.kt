@@ -88,7 +88,7 @@ internal fun TagsSheet(tags: List<TagWithCount>, onSelect: (Long) -> Unit, onDel
         Text(
             stringResource(R.string.tags_title),
             Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
         )
         if (tags.isEmpty()) {
             Text(

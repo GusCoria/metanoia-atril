@@ -198,6 +198,14 @@ class TrashViewModel @Inject constructor(private val notes: NoteRepository, book
         viewModelScope.launch { notes.purgeExpired() }
     }
 
+    fun restore(id: String) {
+        viewModelScope.launch { notes.restore(listOf(id)) }
+    }
+
+    fun deleteForever(id: String) {
+        viewModelScope.launch { notes.deleteForever(listOf(id)) }
+    }
+
     fun emptyTrash() {
         viewModelScope.launch { notes.emptyTrash() }
     }

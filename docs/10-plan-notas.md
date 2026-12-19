@@ -94,7 +94,7 @@ Implementada como está descrita arriba, con estos detalles:
 
 **Asociación con libro y capítulo (2026-12-17, aprobada por el usuario):**
 - Base de datos, **versión 7**: las columnas de libro, capítulo, cita y página son la **ubicación original** y no cambian nunca. Las nuevas `linked_*` guardan la **asociación actual** (RF-NOT-006). La migración copia la original en la actual en las notas existentes.
-- En el detalle: "Asociar a un libro" (nota sin libro) o "Cambiar libro o capítulo" y "Quitar libro". Se elige el libro de la biblioteca y después un capítulo de su índice, o "Sin capítulo". Una nota nueva de Mis notas se asocia así (RF-NOT-004).
+- En el menú ⋮ del detalle (desde el 2026-12-18): "Asociar a un libro" (nota sin libro) o "Cambiar libro o capítulo" y "Quitar libro". Se elige el libro de la biblioteca y después un capítulo de su índice, o "Sin capítulo". Una nota nueva de Mis notas se asocia así (RF-NOT-004).
 - Asociada a otro libro o a ninguno, el detalle muestra "Original: libro · capítulo" y la ficha deja de mostrar la página.
 - "Ir al capítulo" si se eligió un capítulo; "Ir a la página" si sigue en su libro original. Abrir el libro así mueve su última posición, como ya hacía "Ir a la página".
 - Cambiar la asociación no cambia la fecha de modificación (RF-NOT-010 solo la liga al título y al texto).
@@ -107,7 +107,7 @@ Etapa 2 completa.
 
 ### 3a. Papelera: implementada
 Como pide RF-NOT-019:
-- Icono de papelera en Mis notas. Lista de la eliminada más reciente a la más antigua, con "Se eliminará definitivamente: fecha", sin cuenta atrás.
+- Papelera en el menú ⋮ de Mis notas (desde el 2026-12-18; antes, un icono). Lista de la eliminada más reciente a la más antigua, con "Se eliminará definitivamente: fecha", sin cuenta atrás.
 - Al abrir una nota de la papelera, solo se lee: no se editan ni el texto ni el título, ni la asociación. Tiene "Restaurar" y "Eliminar".
 - "Vaciar" pide confirmación. **Decisión propia:** eliminar una sola nota también la pide, porque es definitivo.
 - Al restaurar vuelve con su asociación: eliminar no la toca.

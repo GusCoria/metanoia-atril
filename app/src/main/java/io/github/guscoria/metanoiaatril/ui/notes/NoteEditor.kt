@@ -15,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,7 +26,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.note.BlockType
@@ -44,6 +42,14 @@ class NoteEditorState {
         internal set
     var canRedo by mutableStateOf(false)
         internal set
+
+    /** Pone el cursor al final y abre el teclado. */
+    fun edit() {
+        val editor = view ?: return
+        editor.requestFocus()
+        editor.setSelection(editor.length())
+        editor.context.getSystemService(InputMethodManager::class.java).showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
+    }
 }
 
 /**
@@ -70,6 +76,7 @@ fun NoteEditor(
                 background = null
                 setPadding(0, 0, 0, 0)
                 setTextColor(colors.onSurface.toArgb())
+                textCursorDrawable?.setTint(colors.primary.toArgb())
                 setHintTextColor(colors.onSurfaceVariant.toArgb())
                 this.hint = hint
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
@@ -109,9 +116,9 @@ fun NoteEditor(
 /** Barra de formato (RF-NOT-009). Va fuera del texto para que siga a mano con el teclado abierto. */
 @Composable
 fun FormatBar(state: NoteEditorState, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxWidth(), tonalElevation = 3.dp) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         // Con desplazamiento: en pantallas estrechas o con letra grande no caben todos.
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             StyleButton(state, InlineStyle.BOLD, R.string.format_bold) { Text("B", fontWeight = FontWeight.Bold) }
             StyleButton(state, InlineStyle.ITALIC, R.string.format_italic) { Text("I", fontStyle = FontStyle.Italic) }
             StyleButton(state, InlineStyle.UNDERLINE, R.string.format_underline) { Text("U", textDecoration = TextDecoration.Underline) }

@@ -92,7 +92,16 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 - Con letra muy grande (menos de unas 30 letras por renglón) deja de justificar, porque se abrían huecos. Al bajarla o girar vuelve a justificar. El ajuste «Justificado» no cambia.
 - Se hace al servir cada página, sin tocar el archivo ni la numeración. Los libros de maquetación fija no cambian.
 
-**Pendiente:** bloque 3, fichas y detalle de las notas, papelera; bloque 4, importar (pelícano y urraca) y libro que no está (carpintero).
+**Bloque 3, notas, hecho:**
+- Fichas con el libro arriba, la cita, página y fecha, y «Mi texto» debajo de una línea. «Por libro»: una cabecera por libro y las citas separadas por líneas, en una columna.
+- La papelera pasa de la cabecera al menú ⋮ de Mis notas, porque la maqueta solo deja tres iconos.
+- Detalle: una cita recién guardada muestra solo la cita y «Añadir un texto». El título automático, que la repite, sale con el lápiz (Editar). La barra de formato aparece con el texto.
+- «Cambiar libro o capítulo», «Quitar libro» y «Asociar a un libro» pasan al menú ⋮ del detalle. «Ir a la página» y «Etiquetas» siguen a la vista.
+- Selección: filas con casilla y título. Conserva «Quitar etiquetas», que la maqueta no tiene.
+- Papelera: «Restaurar» y «Eliminar» en cada nota y «Vaciar la papelera» abajo. Los borrados definitivos siguen pidiendo confirmación.
+- Las fechas de las notas salen siempre en español, como el resto de los textos.
+
+**Pendiente:** bloque 4, importar (pelícano y urraca) y libro que no está (carpintero).
 
 **Siguen en pie** las diferencias de la tabla «Cambios sobre la maqueta».
 

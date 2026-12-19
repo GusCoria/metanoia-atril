@@ -1,19 +1,25 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,11 +35,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TRASH_DAYS
-import io.github.guscoria.metanoiaatril.data.note.purgeAt
 
 /** Papelera de notas (RF-NOT-019): de la eliminada más reciente a la más antigua, con la fecha de borrado definitivo. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,6 +57,15 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
             confirm = stringResource(R.string.trash_delete_forever),
             onConfirm = viewModel::deleteSelectedForever,
             onDismiss = { confirmDeleteSelected = false },
+        )
+    }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    deleting?.let { id ->
+        ConfirmDialog(
+            text = stringResource(R.string.trash_delete_one_confirm),
+            confirm = stringResource(R.string.trash_delete_forever),
+            onConfirm = { viewModel.deleteForever(id) },
+            onDismiss = { deleting = null },
         )
     }
     var confirmEmpty by rememberSaveable { mutableStateOf(false) }
@@ -75,10 +92,14 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
                     }
                 },
-                actions = {
-                    if (count > 0) TextButton(onClick = { confirmEmpty = true }) { Text(stringResource(R.string.trash_empty)) }
-                },
             )
+        },
+        bottomBar = {
+            if (count > 0 && selection.isEmpty()) {
+                OutlinedButton(onClick = { confirmEmpty = true }, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                    Text(stringResource(R.string.trash_empty_button))
+                }
+            }
         },
     ) { padding ->
         when (val current = cards) {
@@ -98,30 +119,50 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
                 )
             }
             else -> LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
+                columns = StaggeredGridCells.Fixed(1),
                 modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(12.dp),
-                verticalItemSpacing = 12.dp,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item(span = StaggeredGridItemSpan.FullLine) {
+                    Text(
+                        stringResource(R.string.trash_empty_body, TRASH_DAYS),
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 items(current, key = { it.note.id }) { card ->
-                    NoteCardView(
-                        card,
-                        onClick = { if (selection.isEmpty()) onOpenNote(card.note.id) else viewModel.toggleSelection(card.note.id) },
-                        selected = card.note.id in selection,
-                        onLongClick = { viewModel.toggleSelection(card.note.id) },
-                    ) {
-                        card.note.purgeAt()?.let {
-                            Text(
-                                stringResource(R.string.trash_purge_on, noteDate(it)),
-                                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    val id = card.note.id
+                    if (selection.isNotEmpty()) {
+                        SelectRow(card, id in selection) { viewModel.toggleSelection(id) }
+                    } else {
+                        TrashRow(
+                            card.note,
+                            onOpen = { onOpenNote(id) },
+                            onSelect = { viewModel.toggleSelection(id) },
+                            onRestore = { viewModel.restore(id) },
+                            onDelete = { deleting = id },
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TrashRow(note: NoteEntity, onOpen: () -> Unit, onSelect: () -> Unit, onRestore: () -> Unit, onDelete: () -> Unit) {
+    Column(Modifier.combinedClickable(onClick = onOpen, onLongClick = onSelect, onLongClickLabel = stringResource(R.string.notes_select))) {
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+            Text(note.listTitle, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            (note.content.takeIf(String::isNotBlank)?.let(NoteMarkdown::plainText) ?: note.quote?.let { "«${it.trim()}»" })?.let {
+                Text(it, Modifier.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            PurgeDate(note)
+        }
+        Row(Modifier.padding(horizontal = 4.dp)) {
+            TextButton(onClick = onRestore) { Text(stringResource(R.string.trash_restore)) }
+            TextButton(onClick = onDelete) { Text(stringResource(R.string.trash_delete_forever)) }
         }
     }
 }

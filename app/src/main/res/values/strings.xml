@@ -306,9 +306,9 @@
         <item quantity="other">%1$d notas eliminadas</item>
     </plurals>
     <plurals name="notes_selected">
-        <item quantity="one">%1$d seleccionada</item>
-        <item quantity="many">%1$d seleccionadas</item>
-        <item quantity="other">%1$d seleccionadas</item>
+        <item quantity="one">%1$d nota</item>
+        <item quantity="many">%1$d notas</item>
+        <item quantity="other">%1$d notas</item>
     </plurals>
     <string name="notes_select">Seleccionar</string>
     <string name="notes_selection_close">Terminar la selección</string>
@@ -321,14 +321,18 @@
     <string name="tags_none_in_selection">Las notas elegidas no tienen etiquetas.</string>
     <string name="notes_my_text">Mi texto</string>
     <string name="notes_new">Nueva nota</string>
+    <string name="notes_new_short">Nota</string>
+    <string name="notes_add_text">Añadir un texto</string>
+    <string name="notes_edit">Editar</string>
     <string name="trash_title">Papelera</string>
     <string name="trash_empty">Vaciar</string>
+    <string name="trash_empty_button">Vaciar la papelera</string>
     <string name="trash_restore">Restaurar</string>
     <string name="trash_delete_forever">Eliminar</string>
     <string name="trash_delete_one_confirm">La nota se eliminará definitivamente.</string>
-    <string name="trash_purge_on">Se eliminará definitivamente: %1$s</string>
+    <string name="trash_purge_on">Se eliminará el %1$s</string>
     <string name="trash_empty_title">La papelera está vacía</string>
-    <string name="trash_empty_body">Las notas eliminadas se guardan aquí %1$d días.</string>
+    <string name="trash_empty_body">Las notas se guardan aquí %1$d días.</string>
     <plurals name="trash_empty_confirm">
         <item quantity="one">Se eliminará definitivamente %1$d nota.</item>
         <item quantity="many">Se eliminarán definitivamente %1$d notas.</item>
