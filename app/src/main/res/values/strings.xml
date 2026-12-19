@@ -18,6 +18,7 @@
     <string name="library_restart_confirm">Empezar de nuevo</string>
     <string name="library_delete">Eliminar de la biblioteca</string>
     <string name="library_delete_detail">«%1$s» saldrá de la biblioteca y de sus colecciones.\n\nTus notas se conservan. Si vuelves a importar el mismo archivo, recuperarás el progreso y los resaltados.</string>
+    <string name="library_delete_keeps_notes">Tus notas se conservan</string>
     <string name="library_delete_external">Borrar también el archivo de la carpeta</string>
     <string name="library_delete_confirm">Eliminar</string>
     <string name="library_delete_file_failed">El libro se eliminó, pero no se pudo borrar su archivo.</string>
@@ -30,6 +31,25 @@
     <string name="move_already_there">El archivo ya está en ese sitio.</string>
     <string name="move_source_unavailable">No se movió: el archivo del libro no se puede leer o ha cambiado.</string>
     <string name="move_destination_failed">No se pudo guardar en ese sitio. El libro sigue donde estaba.</string>
+    <string name="import_pick_files">Elegir archivos…</string>
+    <string name="folder_search">Buscar libros nuevos</string>
+    <string name="folder_in_progress">Revisando tu carpeta: %1$d de %2$d…</string>
+    <string name="folder_unavailable">No se puede leer tu carpeta de libros. Vuelve a elegirla en Ajustes.</string>
+    <string name="folder_nothing_new">No hay libros nuevos en tu carpeta.</string>
+    <plurals name="folder_found">
+        <item quantity="one">Hay %1$d libro en tu carpeta que no está en la biblioteca.</item>
+        <item quantity="many">Hay %1$d libros en tu carpeta que no están en la biblioteca.</item>
+        <item quantity="other">Hay %1$d libros en tu carpeta que no están en la biblioteca.</item>
+    </plurals>
+    <plurals name="folder_unreadable">
+        <item quantity="one">%1$d archivo no se pudo leer como EPUB.</item>
+        <item quantity="many">%1$d archivos no se pudieron leer como EPUB.</item>
+        <item quantity="other">%1$d archivos no se pudieron leer como EPUB.</item>
+    </plurals>
+    <string name="folder_similar">Parecido a uno que ya tienes</string>
+    <string name="folder_deleted">Lo eliminaste de la biblioteca</string>
+    <string name="folder_add">Añadir (%1$d)</string>
+    <string name="folder_add_none">No añadir ninguno</string>
     <string name="recover_title">Recuperar notas</string>
     <string name="recover_menu">Recuperar notas (%1$d)</string>
     <plurals name="recover_detail">
@@ -46,7 +66,6 @@
     <string name="library_favorite_remove">Quitar de favoritos</string>
     <string name="library_filter_favorites">Favoritos</string>
     <string name="collections_title">Colecciones</string>
-    <string name="collections_choose">Colecciones…</string>
     <string name="collections_new">Nueva colección</string>
     <string name="collections_add">Añadir colección</string>
     <string name="collections_name">Nombre</string>
@@ -57,7 +76,8 @@
     <string name="collections_options">Opciones de %1$s</string>
     <string name="collections_empty_title">Aún no hay colecciones</string>
     <string name="collections_empty_body">Agrupa tus libros como quieras.</string>
-    <string name="collections_no_books">Esta colección no tiene libros. Para añadir uno, mantenlo pulsado en la biblioteca y toca «Colecciones…».</string>
+    <string name="collections_no_books_title">Esta colección no tiene libros</string>
+    <string name="collections_no_books">Para añadir un libro, mantenlo pulsado en la biblioteca y toca «Colecciones».</string>
     <plurals name="collections_books">
         <item quantity="one">%1$d libro</item>
         <item quantity="many">%1$d libros</item>
@@ -69,7 +89,18 @@
     <string name="note_title_dialog">Nueva nota</string>
     <string name="note_title_optional">Título (opcional)</string>
     <string name="note_title_skip">Omitir</string>
-    <string name="library_sort">Ordenar</string>
+    <string name="library_sort_and_filter">Ordenar y filtrar</string>
+    <string name="library_sort_by">Ordenar por</string>
+    <string name="library_filter_state">Estado</string>
+    <string name="library_filter_all">Todos</string>
+    <string name="library_filter_all_publishers">Todas</string>
+    <plurals name="library_filter_show">
+        <item quantity="one">Ver %1$d libro</item>
+        <item quantity="many">Ver %1$d libros</item>
+        <item quantity="other">Ver %1$d libros</item>
+    </plurals>
+    <string name="library_search_empty">Nada con «%1$s»</string>
+    <string name="library_search_empty_hint">Prueba con el autor o con otra palabra.</string>
     <string name="library_sort_added">Fecha de incorporación</string>
     <string name="library_sort_title">Título</string>
     <string name="library_sort_author">Autor</string>
@@ -81,8 +112,6 @@
     <string name="library_filter_finished">Terminados</string>
     <string name="library_filter_empty">Ningún libro coincide.</string>
     <string name="library_filter_clear_all">Quitar filtros</string>
-    <string name="library_filters">Filtros</string>
-    <string name="library_filters_count">Filtros (%1$d)</string>
     <string name="library_filter_remove">Quitar el filtro %1$s</string>
     <string name="library_filter_authors">Autor</string>
     <string name="library_filter_languages">Idioma</string>
@@ -113,6 +142,7 @@
 
     <!-- Ajustes generales -->
     <string name="settings_title">Ajustes</string>
+    <string name="settings_appearance">Aspecto</string>
     <string name="settings_storage">Ubicación de los libros</string>
     <string name="settings_themes_atril">Temas de Atril</string>
     <string name="settings_themes_more">Más temas</string>
@@ -122,10 +152,10 @@
     <string name="storage_private">Almacenamiento privado de la app</string>
     <string name="storage_private_detail">Solo Atril puede ver los archivos.</string>
     <string name="storage_external">Carpeta que elijas</string>
-    <string name="storage_external_detail">Los EPUB quedan visibles en esa carpeta.</string>
+    <string name="storage_external_detail">Lo que importes se guarda ahí, y Atril te ofrece añadir los EPUB que tú dejes.</string>
     <string name="storage_external_current">Carpeta actual: %1$s</string>
     <string name="storage_choose_folder">Elegir carpeta…</string>
-    <string name="storage_scope_note">Se aplica a los libros que importes a partir de ahora.</string>
+    <string name="storage_scope_note">Los libros que ya tienes no se mueven. Para mover uno, mantenlo pulsado en la biblioteca.</string>
 
     <!-- Lector -->
     <string name="reader_error_not_found">Este libro ya no está en la biblioteca.</string>

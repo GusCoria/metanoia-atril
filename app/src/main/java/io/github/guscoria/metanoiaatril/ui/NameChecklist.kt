@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,13 +28,18 @@ import io.github.guscoria.metanoiaatril.R
 
 /** Nombre con casilla, para elegir etiquetas o colecciones. */
 @Composable
-internal fun NameCheckRow(name: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun NameCheckRow(name: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null, Modifier.padding(12.dp))
-        Text(name, style = MaterialTheme.typography.bodyLarge)
+        Column {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 

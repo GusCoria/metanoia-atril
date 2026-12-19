@@ -74,6 +74,17 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         null
     }
 
+    /**
+     * [uri] visto desde la carpeta [destination], si está dentro de ella y la app puede leerlo; si no, null.
+     * Así, importar un archivo que ya está en la carpeta de libros no crea una segunda copia.
+     */
+    fun inside(uri: Uri, destination: BookDestination): StoredBook? {
+        if (destination !is BookDestination.ExternalFolder || uri.authority != destination.treeUri.authority) return null
+        if (!DocumentsContract.isDocumentUri(context, uri)) return null
+        val document = DocumentsContract.buildDocumentUriUsingTree(destination.treeUri, DocumentsContract.getDocumentId(uri))
+        return StoredBook(document, StorageLocation.EXTERNAL).takeIf { isReadable(document) }
+    }
+
     /** El EPUB de [book] ya está en [destination]. */
     fun isIn(book: BookEntity, destination: BookDestination): Boolean = when (destination) {
         BookDestination.Private -> book.storageLocation == StorageLocation.PRIVATE

@@ -1,45 +1,36 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,12 +39,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ColumnMode
@@ -82,79 +72,44 @@ fun ReaderSettingsPanel(
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     voice: VoicePanelBook,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
     /** En horizontal: panel lateral de toda la altura (S-6). */
     side: Boolean = false,
 ) {
     // Estado local (no saveable): el panel siempre vuelve a abrir en Texto.
     var tab by remember { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
-    // Altura de la ventana real (no de la pantalla): correcto también en ventana múltiple.
-    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * PANEL_MAX_HEIGHT_FRACTION).toDp() }
-    Surface(
-        modifier = if (side) {
-            modifier.fillMaxHeight().fillMaxWidth(SIDE_PANEL_WIDTH_FRACTION).widthIn(max = 560.dp)
-        } else {
-            modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight)
-        },
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = 3.dp,
-        shadowElevation = 12.dp,
-    ) {
-        Column {
-            DragHandle(onDismiss)
-            PrimaryTabRow(selectedTabIndex = tab) {
-                SettingsTab.entries.forEach { entry ->
-                    Tab(selected = tab == entry.ordinal, onClick = { tab = entry.ordinal }, text = { Text(stringResource(entry.label)) })
-                }
-            }
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                when (SettingsTab.entries[tab]) {
-                    SettingsTab.TEXT -> TextSettings(settings, onChange)
-                    SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
-                    SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
-                    SettingsTab.VOICE -> VoiceSettings(settings, voice, onChange)
-                }
-            }
-        }
-    }
-}
-
-/** Asa para cerrar deslizando hacia abajo, más un botón explícito (accesible sin gestos). */
-@Composable
-private fun DragHandle(onDismiss: () -> Unit) {
-    val threshold = with(LocalDensity.current) { DISMISS_DRAG.toPx() }
-    var dragged by remember { mutableFloatStateOf(0f) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onVerticalDrag = { _, amount -> dragged += amount },
-                    onDragEnd = { if (dragged > threshold) onDismiss() },
+    ReaderSheet(onDismiss, PANEL_MAX_HEIGHT_FRACTION, side) {
+        val tabs = @Composable {
+            SettingsTab.entries.forEach { entry ->
+                Tab(
+                    selected = tab == entry.ordinal,
+                    onClick = { tab = entry.ordinal },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = { Text(stringResource(entry.label), maxLines = 1) },
                 )
             }
-            .padding(top = 8.dp),
-    ) {
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .size(width = 32.dp, height = 4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-        )
-        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.CenterEnd)) {
-            Text(stringResource(R.string.action_close))
+        }
+        val accent = MaterialTheme.colorScheme.primary
+        // Con letra grande no caben las cuatro a lo ancho: se deslizan en lugar de cortarse.
+        if (LocalDensity.current.fontScale > 1.3f) {
+            SecondaryScrollableTabRow(tab, containerColor = Color.Transparent, contentColor = accent, edgePadding = 0.dp, tabs = tabs)
+        } else {
+            SecondaryTabRow(tab, containerColor = Color.Transparent, contentColor = accent, tabs = tabs)
+        }
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (SettingsTab.entries[tab]) {
+                SettingsTab.TEXT -> TextSettings(settings, onChange)
+                SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
+                SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
+                SettingsTab.VOICE -> VoiceSettings(settings, voice, onChange)
+            }
         }
     }
 }
 
 private const val PANEL_MAX_HEIGHT_FRACTION = 0.45f
-private const val SIDE_PANEL_WIDTH_FRACTION = 0.5f
-private val DISMISS_DRAG = 48.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -203,11 +158,20 @@ private fun LayoutSettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Rea
 @Composable
 private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit) {
     Label(R.string.settings_theme)
-    // En fila para no alejar los demás ajustes; empieza en el tema elegido.
-    val themes = rememberLazyListState(initialFirstVisibleItemIndex = s.theme.ordinal)
+    // De cuatro en cuatro, como en la maqueta; deslizando salen los demás, sin alejar los otros ajustes. Empieza en el elegido.
+    val groups = ReaderTheme.entries.chunked(4)
+    val themes = rememberLazyListState(initialFirstVisibleItemIndex = s.theme.ordinal / 4)
     LazyRow(Modifier.selectableGroup(), state = themes, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(ReaderTheme.entries) { theme ->
-            ThemeCard(theme, selected = s.theme == theme, onClick = { onChange { it.copy(theme = theme) } }, Modifier.width(144.dp))
+        items(groups) { group ->
+            Column(Modifier.fillParentMaxWidth(0.92f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                group.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { theme ->
+                            ThemeCard(theme, selected = s.theme == theme, onClick = { onChange { it.copy(theme = theme) } }, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
         }
     }
     Label(R.string.settings_reading_mode)
@@ -227,6 +191,7 @@ private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Re
 }
 
 /** Deslizador que aplica el valor al soltarlo: cada cambio repagina el libro, no conviene hacerlo en cada fotograma. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingSlider(
     @StringRes label: Int,
@@ -236,6 +201,7 @@ internal fun SettingSlider(
     onCommit: (Double) -> Unit,
 ) {
     var current by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    val interaction = remember { MutableInteractionSource() }
     Column {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
@@ -246,6 +212,9 @@ internal fun SettingSlider(
             onValueChange = { current = it },
             onValueChangeFinished = { onCommit(current.toDouble()) },
             valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+            interactionSource = interaction,
+            thumb = { SliderDefaults.Thumb(interaction, thumbSize = DpSize(6.dp, 26.dp)) },
+            track = { SliderDefaults.Track(it, Modifier.height(5.dp), drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
         )
     }
 }
@@ -280,6 +249,7 @@ private fun <T> Choice(
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 enabled = enabled,
+                icon = {},
             ) { Text(stringResource(label(option))) }
         }
     }
@@ -287,7 +257,12 @@ private fun <T> Choice(
 
 @Composable
 private fun Label(@StringRes text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+    Text(
+        stringResource(text),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 @Composable

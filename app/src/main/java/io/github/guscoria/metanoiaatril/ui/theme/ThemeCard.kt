@@ -53,14 +53,13 @@ fun ThemeCard(theme: ReaderTheme, selected: Boolean, onClick: () -> Unit, modifi
             Text(
                 stringResource(theme.label),
                 style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
 }
 
-private val ReaderTheme.label: Int
+internal val ReaderTheme.label: Int
     get() = when (this) {
         ReaderTheme.INK -> R.string.theme_ink
         ReaderTheme.INK_NIGHT -> R.string.theme_ink_night

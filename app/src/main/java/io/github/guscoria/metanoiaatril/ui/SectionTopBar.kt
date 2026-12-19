@@ -1,0 +1,78 @@
+package io.github.guscoria.metanoiaatril.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+
+/** Cabecera de las pestañas: título grande con un filete doble debajo (docs/diseno/atril-aves.html). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SectionTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+    Column {
+        TopAppBar(title = { Text(title, style = MaterialTheme.typography.headlineMedium) }, actions = actions)
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Pantalla sin contenido: un ave, qué pasa y, si hace falta, qué hacer. */
+@Composable
+internal fun BirdMessage(
+    @DrawableRes bird: Int,
+    birdWidth: Dp,
+    title: String,
+    body: String?,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {},
+) {
+    Column(
+        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(
+            painterResource(bird),
+            contentDescription = null,
+            modifier = Modifier.width(birdWidth),
+            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        if (body != null) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        action()
+    }
+}

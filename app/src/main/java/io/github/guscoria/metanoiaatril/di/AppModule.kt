@@ -14,6 +14,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.CollectionDao
+import io.github.guscoria.metanoiaatril.data.db.FolderFileDao
 import io.github.guscoria.metanoiaatril.data.db.NoteDao
 import io.github.guscoria.metanoiaatril.data.db.TagDao
 import io.github.guscoria.metanoiaatril.data.db.HighlightDao
@@ -55,6 +56,9 @@ object AppModule {
 
     @Provides
     fun provideCollectionDao(database: AtrilDatabase): CollectionDao = database.collectionDao()
+
+    @Provides
+    fun provideFolderFileDao(database: AtrilDatabase): FolderFileDao = database.folderFileDao()
 
     @Provides
     @Singleton

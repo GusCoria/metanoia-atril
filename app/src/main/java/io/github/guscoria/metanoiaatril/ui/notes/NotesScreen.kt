@@ -1,103 +1,101 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.HorizontalDivider
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
-import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.material3.CardDefaults
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
-import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.purgeAt
 import io.github.guscoria.metanoiaatril.data.note.quotation
+import io.github.guscoria.metanoiaatril.ui.BirdMessage
+import io.github.guscoria.metanoiaatril.ui.SearchBar
+import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
-import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+import kotlinx.coroutines.launch
 
 /** Mis notas: fichas de la más reciente a la más antigua (docs/10, etapa 1). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -160,6 +158,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
         val result = snackbar.showSnackbar(tagDeleted, undo, duration = SnackbarDuration.Long)
         viewModel.onDeletedTagNoticeClosed(undo = result == SnackbarResult.ActionPerformed)
     }
+    val empty = cards?.isEmpty() == true && tagFilter == null && query.isBlank()
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -183,9 +182,8 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                 }
             } else if (searching) {
                 SearchBar(query, stringResource(R.string.notes_search_hint), viewModel::onQueryChange, onClose = closeSearch)
-            } else TopAppBar(
-                title = { Text(stringResource(R.string.notes_title)) },
-                actions = {
+            } else {
+                SectionTopBar(stringResource(R.string.notes_title)) {
                     IconButton(onClick = { searching = true }) {
                         Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.notes_search))
                     }
@@ -200,14 +198,17 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                         viewModel::showByBook,
                         onExport = { export(visible) }.takeIf { visible.isNotEmpty() },
                     )
-                },
-            )
+                }
+            }
         },
         floatingActionButton = {
-            if (selection.isEmpty()) ExtendedFloatingActionButton(
+            // Sin notas, el botón va junto a la explicación.
+            if (selection.isEmpty() && !empty) ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.notes_new)) },
-                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.notes_new)) },
                 onClick = { viewModel.createNote(onNewNote) },
+                containerColor = MaterialTheme.colorScheme.primary,
             )
         },
     ) { padding ->
@@ -228,7 +229,13 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     },
                 )
             }
-            NoteGrid(cards, filtered = filterName != null || query.isNotBlank(), byBook, selection, viewModel::toggleSelection, onOpenNote)
+            if (empty) {
+                BirdMessage(R.drawable.ave_halcon, 180.dp, stringResource(R.string.notes_empty_title), stringResource(R.string.notes_empty_body)) {
+                    Button(onClick = { viewModel.createNote(onNewNote) }) { Text(stringResource(R.string.notes_new)) }
+                }
+            } else {
+                NoteGrid(cards, byBook, selection, viewModel::toggleSelection, onOpenNote)
+            }
         }
     }
 }
@@ -269,7 +276,6 @@ private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit, onExport: (()
 @Composable
 private fun NoteGrid(
     cards: List<NoteCard>?,
-    filtered: Boolean,
     byBook: Boolean,
     selection: Set<String>,
     onToggle: (String) -> Unit,
@@ -279,16 +285,7 @@ private fun NoteGrid(
     val open = { id: String -> if (selection.isEmpty()) onOpenNote(id) else onToggle(id) }
     when (val current = cards) {
         null -> Unit
-        emptyList<NoteCard>() -> if (filtered) {
-            Text(
-                stringResource(R.string.notes_no_match),
-                Modifier.padding(24.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            EmptyNotes(Modifier)
-        }
+        emptyList<NoteCard>() -> BirdMessage(R.drawable.ave_carpintero, 200.dp, stringResource(R.string.notes_no_match), body = null)
         // Al cambiar de vista se empieza desde arriba.
         else -> key(byBook) { LazyVerticalStaggeredGrid(
             // Una columna en el teléfono; más en tableta u horizontal.
@@ -404,32 +401,6 @@ internal fun NoteCardView(
         TagChips(card.tags.map { it.name }, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
         NoteFooter(card.note, Modifier.padding(12.dp))
         extra()
-    }
-}
-
-@Composable
-private fun EmptyNotes(modifier: Modifier) {
-    Column(
-        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painterResource(R.drawable.ave_halcon),
-            contentDescription = null,
-            modifier = Modifier.width(120.dp),
-            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.notes_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.notes_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

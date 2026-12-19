@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -63,6 +66,7 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashScreen
 import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
+import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 
@@ -73,6 +77,8 @@ sealed interface Route {
     data object Notes : Route
 
     data object Settings : Route
+
+    data object Appearance : Route
 
     data object Trash : Route
 
@@ -87,7 +93,7 @@ sealed interface Route {
 
 /** Pestañas de la barra inferior (docs/10). Marcadores se añadirá en la Fase 6. */
 private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
-    LIBRARY(Route.Library, R.drawable.ic_book_open, R.string.library_title),
+    LIBRARY(Route.Library, R.drawable.ic_book, R.string.library_title),
     NOTES(Route.Notes, R.drawable.ic_note, R.string.notes_tab),
     SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
 }
@@ -96,6 +102,7 @@ internal fun Route.key(): String = when (this) {
     Route.Library -> "library"
     Route.Notes -> "notes"
     Route.Settings -> "settings"
+    Route.Appearance -> "appearance"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
@@ -107,6 +114,7 @@ internal fun routeOf(key: String): Route {
     return when (parts[0]) {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
+        "appearance" -> Route.Appearance
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
@@ -140,7 +148,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
 
     // La barra solo acompaña a las pantallas principales; el lector y el detalle de una nota ocupan todo.
     val tab = Tab.entries.firstOrNull { listOf(it.route) == backStack.toList() }
-    // Atrás desde Notas o Ajustes vuelve a la Biblioteca antes de salir.
+    // Atrás desde las demás pestañas vuelve a la Biblioteca antes de salir.
     BackHandler(enabled = tab != null && tab != Tab.LIBRARY) { backStack.showOnly(Route.Library) }
     val rail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= RAIL_MIN_WIDTH
 
@@ -153,6 +161,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                         onClick = { backStack.showOnly(it.route) },
                         icon = { Icon(painterResource(it.icon), contentDescription = null) },
                         label = { Text(stringResource(it.label)) },
+                        colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
                     )
                 }
             }
@@ -176,6 +185,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                             onClick = { backStack.showOnly(it.route) },
                             icon = { Icon(painterResource(it.icon), contentDescription = null) },
                             label = { Text(stringResource(it.label)) },
+                            colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
                         )
                     }
                 }
@@ -234,7 +244,10 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                 )
             }
             entry<Route.Settings> {
-                SettingsScreen(hiltViewModel<SettingsViewModel>())
+                SettingsScreen(hiltViewModel<SettingsViewModel>(), onOpenAppearance = dropUnlessResumed { backStack.add(Route.Appearance) })
+            }
+            entry<Route.Appearance> {
+                AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { backStack.removeLastOrNull() })
             }
             entry<Route.Note> { route ->
                 NoteScreen(

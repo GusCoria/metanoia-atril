@@ -1,11 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -25,17 +24,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -47,46 +44,33 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
-import io.github.guscoria.metanoiaatril.data.book.LibrarySort
-import io.github.guscoria.metanoiaatril.data.book.SortField
+import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
-import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
-import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * Biblioteca en cuadrícula o lista (RF-BIB-001), con orden elegible (RF-BIB-003), búsqueda (RF-BIB-004)
@@ -128,6 +112,9 @@ fun LibraryScreen(
     }
     val shelf by viewModel.shelf.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
+    /** Libro cuya hoja de opciones está abierta. */
+    var optionsId by rememberSaveable { mutableStateOf<Long?>(null) }
+
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
     var confirming by remember { mutableStateOf<BookEntity?>(null) }
 
@@ -171,23 +158,47 @@ fun LibraryScreen(
     val pickBooks = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.import(uris)
     }
-    val onImport = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) }
+    val onPickFiles = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) }
+    val hasFolder by viewModel.hasFolder.collectAsStateWithLifecycle()
+    val folderProgress by viewModel.folderProgress.collectAsStateWithLifecycle()
+    val folderFindings by viewModel.folderFindings.collectAsStateWithLifecycle()
+    // Al abrir la app y al volver a la biblioteca (docs/11, V-2).
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.searchFolder(manual = false) }
+    // Con una carpeta de libros, "Importar" ofrece también buscar en ella.
+    var importMenu by remember { mutableStateOf(false) }
+    val onImport = { if (hasFolder) importMenu = true else onPickFiles() }
+    val importOptions: @Composable () -> Unit = {
+        DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.folder_search)) },
+                onClick = {
+                    importMenu = false
+                    viewModel.searchFolder(manual = true)
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.import_pick_files)) },
+                onClick = {
+                    importMenu = false
+                    onPickFiles()
+                },
+            )
+        }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (searching) {
                 SearchBar(filters.query, stringResource(R.string.library_search_hint), viewModel::setQuery, onClose = closeSearch)
-            } else TopAppBar(
-                title = { Text(stringResource(R.string.library_title)) },
-                actions = {
+            } else {
+                SectionTopBar(stringResource(R.string.library_title)) {
                     if (!books.isNullOrEmpty()) {
                         IconButton(onClick = { searching = true }) {
                             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.library_search))
                         }
-                        sort?.let { SortMenu(it, viewModel::setSort) }
-                        IconButton(onClick = onOpenCollections) {
-                            Icon(painterResource(R.drawable.ic_collections), contentDescription = stringResource(R.string.collections_title))
+                        IconButton(onClick = { filterSheet = true }) {
+                            Icon(painterResource(R.drawable.ic_filter), contentDescription = stringResource(R.string.library_sort_and_filter))
                         }
                     }
                     grid?.let { isGrid ->
@@ -198,50 +209,54 @@ fun LibraryScreen(
                             )
                         }
                     }
-                },
-            )
+                }
+            }
         },
         floatingActionButton = {
             // Con la biblioteca vacía, el botón va junto a la explicación.
             if (!books.isNullOrEmpty()) {
-                ExtendedFloatingActionButton(onClick = onImport, containerColor = MaterialTheme.colorScheme.primary) {
-                    Text(stringResource(R.string.library_import))
+                Box {
+                    ExtendedFloatingActionButton(
+                        text = { Text(stringResource(R.string.library_import)) },
+                        // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
+                        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.library_import)) },
+                        onClick = onImport,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                    )
+                    importOptions()
                 }
             }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            (importState as? ImportState.InProgress)?.let { ImportProgress(it) }
+            (importState as? ImportState.InProgress)?.let { ImportProgress(it, R.string.import_in_progress) }
+                ?: folderProgress?.let { ImportProgress(it, R.string.folder_in_progress) }
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                emptyList<BookEntity>() -> EmptyLibrary(onImport)
+                emptyList<BookEntity>() -> EmptyLibrary(onImport, importOptions)
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
                     FilterRow(
                         filters = filters,
-                        collectionName = openCollection?.name,
-                        onCloseCollection = { viewModel.closeCollection() },
-                        onOpenSheet = { filterSheet = true },
+                        collections = collections.orEmpty(),
+                        onShowAll = viewModel::showAll,
+                        onToggleCollection = viewModel::toggleCollection,
                         onToggleFavorites = viewModel::toggleFavorites,
                         onToggleState = viewModel::toggleFilter,
                         onToggle = onToggleFacet,
+                        onOpenCollections = onOpenCollections,
                     )
                     val visible = shelf
                     when {
                         visible == null -> Unit
-                        visible.isEmpty() -> NoMatches(emptyCollection = openCollection?.books?.isEmpty() == true, viewModel::clearFilters)
+                        visible.isEmpty() -> NoMatches(filters, emptyCollection = openCollection?.books?.isEmpty() == true, viewModel::clearFilters)
                         else -> grid?.let {
                             BookCollection(
                                 visible,
                                 it,
+                                arrangement = filters to sort,
                                 onOpenBook,
-                                onChangeState = { book -> confirming = book },
-                                onToggleFavorite = { book -> viewModel.setFavorite(book.id, !book.favorite) },
-                                onChooseCollections = { book -> choosingCollections = book.id },
-                                suspendedCount = { book -> suspendedNotes[book.contentHash]?.size ?: 0 },
-                                onRecoverNotes = { book -> viewModel.askToRecoverNotes(book.id) },
-                                onMove = { book -> movingId = book.id },
-                                onDelete = { book -> deletingId = book.id },
+                                onOptions = { optionsId = it.id },
                             )
                         }
                     }
@@ -251,11 +266,42 @@ fun LibraryScreen(
     }
 
     if (filterSheet) {
-        facets?.let { FilterSheet(it, filters, onToggleFacet, onDismiss = { filterSheet = false }) }
+        val currentFacets = facets
+        val currentSort = sort
+        if (currentFacets != null && currentSort != null) {
+            FilterSheet(
+                currentFacets,
+                currentSort,
+                filters,
+                count = shelf.orEmpty().size,
+                onSort = viewModel::setSort,
+                onToggleState = viewModel::toggleFilter,
+                onToggle = onToggleFacet,
+                onDismiss = { filterSheet = false },
+            )
+        }
+    }
+    // Una pregunta a la vez: espera a que terminen las de la importación.
+    if (importState == ImportState.Idle && recovering.isEmpty()) {
+        folderFindings?.let { FolderBooksDialog(it, onConfirm = viewModel::addFromFolder, onPostpone = viewModel::postponeFolder) }
     }
     (importState as? ImportState.AskingSimilar)?.let { SimilarBookDialog(it.similar, onAnswer = viewModel::answerSimilar) }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onDismiss = viewModel::dismissImportResults)
+    }
+    books?.find { it.id == optionsId }?.let { book ->
+        BookOptionsSheet(
+            book,
+            collectionNames = collections.orEmpty().filter { group -> group.books.any { it.id == book.id } }.map { it.name },
+            suspendedCount = suspendedNotes[book.contentHash]?.size ?: 0,
+            onToggleFavorite = { viewModel.setFavorite(book.id, !book.favorite) },
+            onChooseCollections = { choosingCollections = book.id },
+            onChangeState = { confirming = book },
+            onRecoverNotes = { viewModel.askToRecoverNotes(book.id) },
+            onMove = { movingId = book.id },
+            onDelete = { deletingId = book.id },
+            onDismiss = { optionsId = null },
+        )
     }
     books?.find { it.id == choosingCollections }?.let { book ->
         CollectionPickerDialog(
@@ -310,217 +356,87 @@ fun LibraryScreen(
     }
 }
 
-/** Botón "Ordenar": tocar el criterio elegido invierte el sentido (O-1). */
-@Composable
-private fun SortMenu(sort: LibrarySort, onSort: (LibrarySort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.library_sort))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SortField.entries.forEach { field ->
-                val chosen = field == sort.field
-                val direction = stringResource(if (sort.ascending) R.string.library_sort_ascending else R.string.library_sort_descending)
-                DropdownMenuItem(
-                    text = { Text(stringResource(field.label)) },
-                    trailingIcon = if (chosen) {
-                        { Icon(painterResource(if (sort.ascending) R.drawable.ic_arrow_upward else R.drawable.ic_arrow_downward), contentDescription = null) }
-                    } else {
-                        null
-                    },
-                    onClick = {
-                        open = false
-                        onSort(if (chosen) sort.copy(ascending = !sort.ascending) else LibrarySort(field, ascending = field.ascendingFirst))
-                    },
-                    modifier = Modifier.semantics {
-                        selected = chosen
-                        if (chosen) stateDescription = direction
-                    },
-                )
-            }
-        }
-    }
-}
-
-private val SortField.label
-    get() = when (this) {
-        SortField.ADDED -> R.string.library_sort_added
-        SortField.TITLE -> R.string.library_sort_title
-        SortField.AUTHOR -> R.string.library_sort_author
-        SortField.LAST_READ -> R.string.library_sort_last_read
-    }
-
-/** Al elegir un criterio nuevo: A→Z para textos y lo más reciente primero para fechas. */
-private val SortField.ascendingFirst get() = this == SortField.TITLE || this == SortField.AUTHOR
-
 /** Ningún libro pasa la búsqueda y los filtros (B-7), o la colección abierta aún no tiene libros. */
 @Composable
-private fun NoMatches(emptyCollection: Boolean, onClear: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            stringResource(if (emptyCollection) R.string.collections_no_books else R.string.library_filter_empty),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onClear) { Text(stringResource(R.string.library_filter_clear_all)) }
+private fun NoMatches(filters: LibraryFilters, emptyCollection: Boolean, onClear: () -> Unit) {
+    // Solo se busca: el texto se borra desde su campo.
+    val searchOnly = !filters.any && filters.query.isNotBlank()
+    BirdMessage(
+        if (emptyCollection) R.drawable.ave_tejedor else R.drawable.ave_carpintero,
+        200.dp,
+        title = when {
+            emptyCollection -> stringResource(R.string.collections_no_books_title)
+            filters.query.isNotBlank() -> stringResource(R.string.library_search_empty, filters.query.trim())
+            else -> stringResource(R.string.library_filter_empty)
+        },
+        body = when {
+            emptyCollection -> stringResource(R.string.collections_no_books)
+            searchOnly -> stringResource(R.string.library_search_empty_hint)
+            else -> null
+        },
+    ) {
+        if (!searchOnly) TextButton(onClick = onClear) { Text(stringResource(R.string.library_filter_clear_all)) }
     }
 }
 
 @Composable
-private fun ImportProgress(state: ImportState.InProgress) {
+private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.import_in_progress, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun EmptyLibrary(onImport: () -> Unit) {
-    Column(
-        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painterResource(R.drawable.ave_cuervo),
-            contentDescription = null,
-            modifier = Modifier.width(170.dp),
-            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.library_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.library_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onImport) { Text(stringResource(R.string.library_import)) }
+private fun EmptyLibrary(onImport: () -> Unit, importOptions: @Composable () -> Unit) {
+    BirdMessage(R.drawable.ave_cuervo, 200.dp, stringResource(R.string.library_empty_title), stringResource(R.string.library_empty_body)) {
+        Box {
+            Button(onClick = onImport) { Text(stringResource(R.string.library_import)) }
+            importOptions()
+        }
     }
 }
 
-/** Lista y cuadrícula comparten contenedor: la lista es una cuadrícula de una columna. */
+/** Lista y cuadrícula comparten contenedor: la lista es una cuadrícula de una columna. Mantener pulsado abre las opciones. */
 @Composable
 private fun BookCollection(
     books: List<BookEntity>,
     grid: Boolean,
+    arrangement: Any,
     onOpenBook: (Long) -> Unit,
-    onChangeState: (BookEntity) -> Unit,
-    onToggleFavorite: (BookEntity) -> Unit,
-    onChooseCollections: (BookEntity) -> Unit,
-    suspendedCount: (BookEntity) -> Int,
-    onRecoverNotes: (BookEntity) -> Unit,
-    onMove: (BookEntity) -> Unit,
-    onDelete: (BookEntity) -> Unit,
+    onOptions: (BookEntity) -> Unit,
 ) {
+    val state = rememberLazyGridState()
+    // Con otros filtros u otro orden se vuelve arriba; si no, la lista seguiría al libro que estaba el primero.
+    var shown by remember { mutableStateOf(arrangement) }
+    LaunchedEffect(books) {
+        if (shown != arrangement) {
+            shown = arrangement
+            state.scrollToItem(0)
+        }
+    }
     val side = if (grid) 16.dp else 0.dp
     LazyVerticalGrid(
         // Adaptable: tres portadas por fila en un teléfono y más en tableta u horizontal.
         columns = if (grid) GridCells.Adaptive(minSize = 104.dp) else GridCells.Fixed(1),
         modifier = Modifier.fillMaxSize(),
-        // Margen inferior para que el botón flotante no tape el último libro.
-        contentPadding = PaddingValues(start = side, end = side, bottom = 88.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 0.dp),
-        verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 0.dp),
+        state = state,
+        // Arriba, sitio para la sombra de las portadas; abajo, para que el botón flotante no tape el último libro.
+        contentPadding = PaddingValues(start = side, end = side, top = 4.dp, bottom = 88.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (grid) 14.dp else 0.dp),
+        verticalArrangement = Arrangement.spacedBy(if (grid) 18.dp else 0.dp),
     ) {
         items(books, key = { it.id }) { book ->
-            BookWithMenu(
-                book,
-                onClick = { onOpenBook(book.id) },
-                onChangeState = { onChangeState(book) },
-                onToggleFavorite = { onToggleFavorite(book) },
-                onChooseCollections = { onChooseCollections(book) },
-                suspendedCount = suspendedCount(book),
-                onRecoverNotes = { onRecoverNotes(book) },
-                onMove = { onMove(book) },
-                onDelete = { onDelete(book) },
+            Box(
+                Modifier.combinedClickable(
+                    onClick = { onOpenBook(book.id) },
+                    onLongClick = { onOptions(book) },
+                    onLongClickLabel = stringResource(R.string.library_book_options),
+                ),
             ) {
-                if (grid) {
-                    BookCell(book)
-                } else {
-                    BookRow(book)
-                    HorizontalDivider()
-                }
+                if (grid) BookCell(book) else BookRow(book)
             }
-        }
-    }
-}
-
-/** Tocar abre el libro; mantenerlo pulsado muestra su menú. */
-@Composable
-private fun BookWithMenu(
-    book: BookEntity,
-    onClick: () -> Unit,
-    onChangeState: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onChooseCollections: () -> Unit,
-    suspendedCount: Int,
-    onRecoverNotes: () -> Unit,
-    onMove: () -> Unit,
-    onDelete: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Column(
-            Modifier.combinedClickable(
-                onClick = onClick,
-                onLongClick = { open = true },
-                onLongClickLabel = stringResource(R.string.library_book_options),
-            ),
-        ) { content() }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(if (book.finishedAt == null) R.string.library_mark_finished else R.string.library_restart)) },
-                onClick = {
-                    open = false
-                    onChangeState()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(if (book.favorite) R.string.library_favorite_remove else R.string.library_favorite_add)) },
-                onClick = {
-                    open = false
-                    onToggleFavorite()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.collections_choose)) },
-                onClick = {
-                    open = false
-                    onChooseCollections()
-                },
-            )
-            if (suspendedCount > 0) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.recover_menu, suspendedCount)) },
-                    onClick = {
-                        open = false
-                        onRecoverNotes()
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.move_title)) },
-                onClick = {
-                    open = false
-                    onMove()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_delete)) },
-                onClick = {
-                    open = false
-                    onDelete()
-                },
-            )
         }
     }
 }
@@ -531,8 +447,8 @@ private fun BookCell(book: BookEntity) {
         Box {
             val finished = book.finishedAt != null
             val border = if (finished) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, COVER_SHAPE) else Modifier
-            Cover(book, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(border))
-            if (finished || book.isStarted) StateBadge(book, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            Cover(book, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(border), large = true)
+            if (finished || book.isStarted) StateBadge(book, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 7.dp))
             if (book.favorite) {
                 // Mismo fondo que el porcentaje, para que se lea sobre cualquier portada (F-2).
                 Surface(Modifier.align(Alignment.TopEnd).padding(6.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
@@ -542,12 +458,12 @@ private fun BookCell(book: BookEntity) {
         }
         Text(
             book.title,
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = Newsreader),
+            style = MaterialTheme.typography.titleMedium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
-        Authors(book, style = MaterialTheme.typography.bodySmall)
+        Authors(book)
     }
 }
 
@@ -556,8 +472,8 @@ private fun BookCell(book: BookEntity) {
 private fun StateBadge(book: BookEntity, modifier: Modifier) {
     val finished = book.finishedAt != null
     val color = if (finished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    Surface(modifier, shape = RoundedCornerShape(8.dp), color = color) {
-        Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(modifier, shape = RoundedCornerShape(6.dp), color = color) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 painterResource(if (finished) R.drawable.ic_book_finished else R.drawable.ic_book_open),
                 contentDescription = null,
@@ -565,7 +481,8 @@ private fun StateBadge(book: BookEntity, modifier: Modifier) {
             )
             Text(
                 if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
@@ -582,31 +499,20 @@ private fun BookRow(book: BookEntity) {
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(book, Modifier.size(width = 48.dp, height = 72.dp))
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    book.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (book.favorite) FavoriteIcon(Modifier.padding(start = 6.dp).size(16.dp))
-            }
+        Cover(book, Modifier.size(width = 58.dp, height = 87.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Authors(book)
-            if (finished) {
-                StateBadge(book, Modifier.padding(top = 4.dp))
-            } else if (book.isStarted) {
+            if (finished || book.isStarted) {
                 Text(
-                    stringResource(R.string.library_progress, book.percent),
-                    style = MaterialTheme.typography.labelMedium,
+                    if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
+        if (book.favorite) FavoriteIcon(Modifier.size(24.dp))
     }
 }
 
@@ -621,29 +527,14 @@ private fun FavoriteIcon(modifier: Modifier) {
 }
 
 @Composable
-private fun Authors(book: BookEntity, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+private fun Authors(book: BookEntity) {
     Text(
         book.authors ?: stringResource(R.string.library_no_author),
-        style = style,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-@Composable
-internal fun Cover(book: BookEntity, modifier: Modifier) {
-    val cover by produceState<ImageBitmap?>(null, book.coverPath) {
-        value = book.coverPath?.let { path ->
-            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
-        }
-    }
-    val clipped = modifier.clip(COVER_SHAPE)
-    cover?.let {
-        Image(it, stringResource(R.string.library_cover_description, book.title), clipped, contentScale = ContentScale.Crop)
-    } ?: Box(clipped.background(MaterialTheme.colorScheme.surfaceVariant)) // Sin portada: no se inventa una (RF-IMP-003).
-}
-
-private val COVER_SHAPE = RoundedCornerShape(4.dp)
-
-private val BookEntity.percent get() = (progression * 100).roundToInt()
+internal val BookEntity.percent get() = (progression * 100).roundToInt()

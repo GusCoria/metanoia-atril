@@ -14,6 +14,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE deleted_at IS NULL ORDER BY finished_at IS NOT NULL, last_read_at DESC, added_at DESC")
     fun observeAll(): Flow<List<BookEntity>>
 
+    /** Todos, también los eliminados. */
+    @Query("SELECT * FROM books")
+    suspend fun getAll(): List<BookEntity>
+
     /** null si no existe o se eliminó de la biblioteca. */
     @Query("SELECT * FROM books WHERE id = :id AND deleted_at IS NULL")
     suspend fun get(id: Long): BookEntity?

@@ -1,10 +1,12 @@
 package io.github.guscoria.metanoiaatril.ui.settings
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,6 +15,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,45 +41,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
+import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: ubicación de los libros (RF-IMP-002) y tema. Los de lectura siguen en el panel «Aa». */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Ajustes generales: aspecto y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
     var showStorageDialog by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.settings_title)) })
-        },
-    ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 144.dp),
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { showStorageDialog = true }.padding(vertical = 12.dp),
-                ) {
-                    Text(stringResource(R.string.settings_storage), style = MaterialTheme.typography.bodyLarge)
-                    destination?.let {
-                        Text(
-                            it.summary(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            val (own, more) = ReaderTheme.entries.partition { it < ReaderTheme.LIGHT }
-            themes(R.string.settings_themes_atril, own, theme, viewModel::setTheme)
-            themes(R.string.settings_themes_more, more, theme, viewModel::setTheme)
+    Scaffold(topBar = { SectionTopBar(stringResource(R.string.settings_title)) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            SettingsEntry(R.drawable.ic_settings, R.string.settings_appearance, theme?.let { stringResource(it.label) }, onOpenAppearance)
+            SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
         }
     }
 
@@ -85,6 +66,52 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 onSelect = viewModel::setDestination,
                 onDismiss = { showStorageDialog = false },
             )
+        }
+    }
+}
+
+@Composable
+private fun SettingsEntry(@DrawableRes icon: Int, @StringRes title: Int, value: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null)
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+    }
+}
+
+/** Ajustes > Aspecto: los temas con su paleta. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val theme by viewModel.theme.collectAsStateWithLifecycle()
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_appearance)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 144.dp),
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val (own, more) = ReaderTheme.entries.partition { it < ReaderTheme.LIGHT }
+            themes(R.string.settings_themes_atril, own, theme, viewModel::setTheme)
+            themes(R.string.settings_themes_more, more, theme, viewModel::setTheme)
         }
     }
 }

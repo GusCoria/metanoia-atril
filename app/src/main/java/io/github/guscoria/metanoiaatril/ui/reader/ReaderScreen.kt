@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -28,11 +29,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,17 +58,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
@@ -77,6 +83,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
+import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
 import org.readium.r2.shared.publication.Link
 
@@ -134,8 +142,20 @@ private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
     LaunchedEffect(Unit) {
         onClosed(snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed)
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = FOOTER_HEIGHT)) {
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    // En horizontal no hay sitio para el ave sin tapar el texto.
+    val showBird = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 480.dp
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = footerHeight())) {
+        Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (showBird) {
+                Image(
+                    painterResource(R.drawable.ave_cuervo),
+                    contentDescription = null,
+                    modifier = Modifier.width(140.dp),
+                    colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
+                )
+            }
+            SnackbarHost(snackbar) { ReaderSnackbar(it) }
+        }
     }
 }
 
@@ -180,6 +200,13 @@ private fun ReaderContent(
     // controles. Solo cuando está fijo se le reserva espacio: si apareciera y desapareciera reservándolo, el área de
     // texto cambiaría de tamaño y el libro se repaginaría.
     val footerPinned = !settings.distractionFree
+    val positions by state.positions.collectAsStateWithLifecycle()
+    val pages = remember(state.toc, positions) {
+        tocPages(state.toc.map { it.link.url().removeFragment() }, positions.map { it.locator.href.removeFragment() })
+    }
+    val currentEntry = currentTocEntry(pages, progress.bookPage)
+    // Parte del libro en la que se está, como en la maqueta: el capítulo ya sale en el pie.
+    val section = state.toc.take(currentEntry + 1).lastOrNull { it.depth == 0 }?.title
     Box(Modifier.fillMaxSize().background(Color(palette.background))) {
         // Márgenes en los cuatro lados (D-LEC-3, RF-LECT-007) sumados a las barras del sistema. Se usan los insets
         // "ignorando visibilidad" para que ocultar las barras no cambie el área de texto ni repagine el libro.
@@ -191,12 +218,14 @@ private fun ReaderContent(
                     start = settings.marginLeftDp.dp,
                     top = settings.marginTopDp.dp,
                     end = settings.marginRightDp.dp,
-                    bottom = settings.marginBottomDp.dp + if (footerPinned) FOOTER_HEIGHT else 0.dp,
+                    bottom = settings.marginBottomDp.dp + if (footerPinned) footerHeight() else 0.dp,
                 ),
         )
         AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
             ReaderTopBar(
                 title = state.title,
+                authors = state.authors,
+                section = section,
                 background = Color(palette.background),
                 content = Color(palette.text),
                 onBack = onBack,
@@ -208,7 +237,6 @@ private fun ReaderContent(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            val positions by state.positions.collectAsStateWithLifecycle()
             ReaderFooter(
                 progress,
                 showChapter = !settings.scroll,
@@ -225,7 +253,7 @@ private fun ReaderContent(
             controlsVisible && picking == null && !showSettings && !showToc && !selecting && tappedHighlight == null,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
-            modifier = bottomOverlay.padding(bottom = FOOTER_HEIGHT + 12.dp),
+            modifier = bottomOverlay.padding(bottom = footerHeight() + 12.dp),
         ) {
             ReaderBottomBar(
                 listen = listen,
@@ -234,7 +262,7 @@ private fun ReaderContent(
                 onSettings = { showSettings = true },
             )
         }
-        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = FOOTER_HEIGHT + 12.dp)) }
+        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + 12.dp)) }
         if (showSettings || showToc) {
             // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
             Box(
@@ -250,15 +278,17 @@ private fun ReaderContent(
             showToc,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
-            modifier = bottomOverlay,
+            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             TocPanel(
                 entries = state.toc,
+                pages = pages,
+                current = currentEntry,
                 onSelect = {
                     showToc = false
                     onChapter(it)
                 },
-                modifier = Modifier.padding(12.dp),
+                onDismiss = { showToc = false },
             )
         }
         // En horizontal, abajo apenas cabe: va a la derecha, con toda la altura (S-6).
@@ -276,9 +306,6 @@ private fun ReaderContent(
                 voice = state.voice,
                 onDismiss = { showSettings = false },
                 side = side,
-                modifier = Modifier
-                    .windowInsetsPadding(if (side) WindowInsets.systemBarsIgnoringVisibility else WindowInsets.navigationBarsIgnoringVisibility)
-                    .padding(12.dp),
             )
         }
     }
@@ -325,13 +352,13 @@ private fun ReaderFooter(
     }
     val percent = (progress.totalProgression * 100).roundToInt().coerceIn(0, 100)
     val muted = content.copy(alpha = 0.65f)
-    val style = MaterialTheme.typography.labelSmall
+    val style = MaterialTheme.typography.labelMedium
     val description = stringResource(R.string.reader_progress_description, percent)
     val bar = @Composable {
         LinearProgressIndicator(
             progress = { scrub ?: progress.totalProgression.toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(if (scrub == null) 2.dp else 8.dp).semantics { contentDescription = description },
-            color = content,
+            color = MaterialTheme.colorScheme.primary,
             trackColor = content.copy(alpha = 0.15f),
             drawStopIndicator = {},
             gapSize = 0.dp,
@@ -347,7 +374,7 @@ private fun ReaderFooter(
             .then(scrubbing)
             .background(background)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-            .height(FOOTER_HEIGHT)
+            .height(footerHeight())
             .padding(horizontal = FOOTER_PADDING),
         verticalArrangement = Arrangement.Center,
     ) {
@@ -395,7 +422,10 @@ private fun ReaderFooter(
     }
 }
 
-internal val FOOTER_HEIGHT = 32.dp
+/** Alto del pie. Crece con el tamaño de letra del sistema: si no, se cortaba el texto. */
+@Composable
+internal fun footerHeight(): Dp = with(LocalDensity.current) { maxOf(32.dp, MaterialTheme.typography.labelMedium.lineHeight.toDp() + 12.dp) }
+
 private val FOOTER_PADDING = 16.dp
 
 /** Espacio sobre el pie que también responde al mover la barra, que es muy fina. */
@@ -405,7 +435,7 @@ private val SCRUB_TOUCH_MARGIN = 20.dp
 @Composable
 private fun ScrubPreview(chapter: String?, page: Int, pages: Int, percent: Int) {
     Popup(alignment = Alignment.BottomCenter, offset = with(LocalDensity.current) { IntOffset(0, -SCRUB_PREVIEW_OFFSET.roundToPx()) }) {
-        Surface(shape = RoundedCornerShape(16.dp), tonalElevation = 3.dp, shadowElevation = 12.dp) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 chapter?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Text(
@@ -451,33 +481,40 @@ private fun WindowBehavior(settings: ReaderSettings, systemBarsVisible: Boolean)
     }
 }
 
+/** Cabecera del lector: título y, debajo, autor y [section] en cursiva sobre un filete. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderTopBar(
     title: String,
+    authors: String?,
+    section: String?,
     background: Color,
     content: Color,
     onBack: () -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(background)
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), tint = content)
+    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), tint = content)
+            }
+            Text(
+                title,
+                modifier = Modifier.weight(1f).padding(start = 8.dp, end = 12.dp),
+                color = content,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            title,
-            modifier = Modifier.weight(1f),
-            color = content,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val muted = content.copy(alpha = 0.65f)
+        val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = Newsreader, fontStyle = FontStyle.Italic)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(authors.orEmpty(), Modifier.weight(1f), color = muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            section?.let {
+                Text(it, Modifier.weight(1f), color = muted, style = style, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), color = content.copy(alpha = 0.2f))
     }
 }
 

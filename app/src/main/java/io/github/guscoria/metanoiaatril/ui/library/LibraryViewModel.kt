@@ -1,15 +1,19 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.book.BookFolder
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookMover
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.CollectionRepository
 import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
+import io.github.guscoria.metanoiaatril.data.book.FolderBook
+import io.github.guscoria.metanoiaatril.data.book.FolderFindings
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.LibraryFacets
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
@@ -24,8 +28,10 @@ import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
+import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,6 +63,8 @@ class LibraryViewModel @Inject constructor(
     private val collectionRepository: CollectionRepository,
     private val noteRepository: NoteRepository,
     private val mover: BookMover,
+    private val folder: BookFolder,
+    storageSettings: StorageSettings,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -107,6 +115,12 @@ class LibraryViewModel @Inject constructor(
     fun openCollection(id: String) {
         _filters.value = LibraryFilters(collection = id)
     }
+
+    /** Añade la colección a los demás filtros, o la quita. */
+    fun toggleCollection(id: String) = _filters.update { it.copy(collection = if (it.collection == id) null else id) }
+
+    /** "Todos": quita los filtros, pero no lo que se está buscando. */
+    fun showAll() = _filters.update { LibraryFilters(query = it.query) }
 
     fun closeCollection() = _filters.update { it.copy(collection = null) }
 
@@ -167,13 +181,66 @@ class LibraryViewModel @Inject constructor(
     // Las importaciones se encadenan: una nueva petición (p. ej. desde Compartir) espera a la anterior.
     private val importMutex = Mutex()
 
-    fun import(uris: List<Uri>) {
+    /** Hay una carpeta de libros elegida en Ajustes. */
+    val hasFolder: StateFlow<Boolean> = storageSettings.destination.map { it is BookDestination.ExternalFolder }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private val _folderProgress = MutableStateFlow<ImportState.InProgress?>(null)
+
+    /** Mientras se leen archivos nuevos de la carpeta. */
+    val folderProgress: StateFlow<ImportState.InProgress?> = _folderProgress.asStateFlow()
+
+    private val _folderFindings = MutableStateFlow<FolderFindings?>(null)
+
+    /** Libros de la carpeta que esperan la decisión del usuario (docs/11, V-3). */
+    val folderFindings: StateFlow<FolderFindings?> = _folderFindings.asStateFlow()
+
+    private var searchJob: Job? = null
+    private var manualSearch = false
+
+    /** Busca libros nuevos en la carpeta (V-2). Si no es [manual], solo avisa cuando hay algo que decidir. */
+    fun searchFolder(manual: Boolean) {
+        if (manual) manualSearch = true
+        if (searchJob?.isActive == true) return
+        if (!manual && (importMutex.isLocked || _folderFindings.value != null)) return
+        searchJob = viewModelScope.launch {
+            try {
+                val readable = folder.refresh { current, total -> _folderProgress.value = ImportState.InProgress(current, total) }
+                // Puede haberse pedido a mano mientras tanto.
+                val asked = manualSearch
+                if (!readable) {
+                    if (asked) _notice.value = R.string.folder_unavailable
+                    return@launch
+                }
+                val findings = folder.findings(asked)
+                if (asked || findings.books.isNotEmpty()) _folderFindings.value = findings
+            } finally {
+                manualSearch = false
+                _folderProgress.value = null
+            }
+        }
+    }
+
+    /** Añade los elegidos sin copiarlos; los demás no se vuelven a ofrecer solos (V-4). */
+    fun addFromFolder(chosen: List<FolderBook>, rejected: List<FolderBook>) {
+        _folderFindings.value = null
+        viewModelScope.launch { folder.dismiss(rejected) }
+        // Los parecidos ya se avisaron en la lista: no se pregunta dos veces.
+        import(chosen.map { it.file.uri.toUri() }, allowSimilar = true)
+    }
+
+    fun postponeFolder() {
+        _folderFindings.value?.let { folder.postpone(it.books) }
+        _folderFindings.value = null
+    }
+
+    fun import(uris: List<Uri>, allowSimilar: Boolean = false) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             importMutex.withLock {
                 val results = uris.mapIndexed { index, uri ->
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
-                    importer.import(uri)
+                    importer.import(uri, allowSimilar)
                 }
                 _importState.value = ImportState.Finished(results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it })
             }

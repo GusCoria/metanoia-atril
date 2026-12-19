@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.FolderBook
+import io.github.guscoria.metanoiaatril.data.book.FolderFindings
 import io.github.guscoria.metanoiaatril.data.book.ImportFailure
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
@@ -76,6 +78,63 @@ private fun resultMessage(result: ImportResult): String = when (result) {
             ImportFailure.DAMAGED -> R.string.import_failure_damaged
             ImportFailure.DESTINATION_UNAVAILABLE -> R.string.import_failure_destination
             ImportFailure.UNEXPECTED -> R.string.import_failure_unexpected
+        },
+    )
+}
+
+/** Libros de la carpeta que no están en la biblioteca; nada se añade sin confirmar (docs/11, V-3 a V-5). */
+@Composable
+fun FolderBooksDialog(
+    findings: FolderFindings,
+    onConfirm: (chosen: List<FolderBook>, rejected: List<FolderBook>) -> Unit,
+    onPostpone: () -> Unit,
+) {
+    val books = findings.books
+    /** Huellas cuya casilla cambió el usuario respecto a la sugerencia. */
+    var changed by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val (chosen, rejected) = books.partition { it.suggested != (it.file.hash in changed) }
+    AlertDialog(
+        onDismissRequest = onPostpone,
+        title = { Text(stringResource(R.string.folder_search)) },
+        text = {
+            Column {
+                Text(
+                    if (books.isEmpty()) stringResource(R.string.folder_nothing_new)
+                    else pluralStringResource(R.plurals.folder_found, books.size, books.size),
+                )
+                if (findings.unreadable > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.folder_unreadable, findings.unreadable, findings.unreadable),
+                        Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
+                    items(books, key = { it.file.hash }) { book ->
+                        val hash = book.file.hash
+                        val detail = when {
+                            book.deleted -> stringResource(R.string.folder_deleted)
+                            book.similar -> stringResource(R.string.folder_similar)
+                            else -> book.file.authors
+                        }
+                        NameCheckRow(book.file.title.orEmpty(), book in chosen, detail) {
+                            changed = if (hash in changed) changed - hash else changed + hash
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (books.isEmpty()) {
+                TextButton(onClick = onPostpone) { Text(stringResource(R.string.action_close)) }
+            } else {
+                TextButton(onClick = { onConfirm(chosen, rejected) }) {
+                    Text(if (chosen.isEmpty()) stringResource(R.string.folder_add_none) else stringResource(R.string.folder_add, chosen.size))
+                }
+            }
+        },
+        dismissButton = {
+            if (books.isNotEmpty()) TextButton(onClick = onPostpone) { Text(stringResource(R.string.recover_later)) }
         },
     )
 }

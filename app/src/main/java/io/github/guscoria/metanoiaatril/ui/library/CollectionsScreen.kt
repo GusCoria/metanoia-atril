@@ -1,12 +1,9 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -45,11 +40,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
@@ -57,9 +50,9 @@ import io.github.guscoria.metanoiaatril.data.book.COLLECTION_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.note.tagKey
+import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
 import io.github.guscoria.metanoiaatril.ui.NewNameField
-import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 
 /** Crear, renombrar y eliminar colecciones (RF-BIB-006); tocar una la abre en la biblioteca (docs/11, C-2 y C-3). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,9 +87,13 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onBack: () -> Unit, onOpe
         floatingActionButton = {
             // Sin colecciones, el botón va junto a la explicación.
             if (!collections.isNullOrEmpty()) {
-                ExtendedFloatingActionButton(onClick = { creating = true }, containerColor = MaterialTheme.colorScheme.primary) {
-                    Text(stringResource(R.string.collections_new))
-                }
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.collections_new)) },
+                    // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.collections_new)) },
+                    onClick = { creating = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                )
             }
         },
     ) { padding ->
@@ -148,12 +145,12 @@ private fun CollectionRow(collection: CollectionWithBooks, onOpen: () -> Unit, o
     ListItem(
         modifier = Modifier.clickable(onClick = onOpen),
         leadingContent = {
-            val size = Modifier.size(width = 40.dp, height = 60.dp)
+            val size = Modifier.size(width = 58.dp, height = 87.dp)
             collection.books.firstOrNull()?.let { Cover(it, size) } ?: Box(size, contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_collections), contentDescription = null)
             }
         },
-        headlineContent = { Text(collection.name) },
+        headlineContent = { Text(collection.name, style = MaterialTheme.typography.titleLarge) },
         supportingContent = { Text(pluralStringResource(R.plurals.collections_books, count, count)) },
         trailingContent = {
             Box {
@@ -186,30 +183,13 @@ private fun CollectionRow(collection: CollectionWithBooks, onOpen: () -> Unit, o
 
 @Composable
 private fun EmptyCollections(modifier: Modifier, onCreate: () -> Unit) {
-    Column(
-        // Con desplazamiento: en horizontal o con letra grande no cabe entero.
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Image(
-            painterResource(R.drawable.ave_tejedor),
-            contentDescription = null,
-            modifier = Modifier.width(180.dp),
-            colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.collections_empty_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.collections_empty_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onCreate) { Text(stringResource(R.string.collections_new)) }
-    }
+    BirdMessage(
+        R.drawable.ave_tejedor,
+        200.dp,
+        stringResource(R.string.collections_empty_title),
+        stringResource(R.string.collections_empty_body),
+        modifier,
+    ) { Button(onClick = onCreate) { Text(stringResource(R.string.collections_new)) } }
 }
 
 /** Nombre de una colección nueva o existente; no deja guardar uno de [taken] (C-4). */

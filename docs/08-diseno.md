@@ -66,6 +66,36 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 - Quien ya hubiera cambiado algún ajuste conserva su tema: la app los guarda todos juntos.
 - El arranque oscuro requiere Android 12 o superior. En Android 10 y 11 la ventana inicial siempre es clara.
 
+## Ajuste a la maqueta (2026-12-18)
+El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó pantalla por pantalla, por bloques.
+
+**Bloque 1, hecho:**
+- Cabecera de las pestañas con título grande y filete doble; iconos de la barra inferior como en la maqueta.
+- Portadas encuadernadas: lomo, canto y sombra. Sin portada: tela lisa con el título y filete dorado, sin dibujo (RF-IMP-003).
+- Chips: Todos, Favoritos y las colecciones. «Ordenar y filtrar» en una sola hoja; sustituye al menú de orden y al chip «Filtros».
+- Opciones del libro en una hoja con iconos, en lugar de un menú.
+- Colecciones: se quita de la barra inferior (petición del usuario) y se abre desde el último chip.
+- Ajustes: lista con iconos y los temas en «Aspecto». Solo salen los apartados que ya existen.
+- Búsqueda sin resultados con el carpintero; Notas vacía con su botón.
+
+**Bloque 2, lector, hecho:**
+- Cabecera con autor y parte del libro en cursiva; línea de progreso en el color de acento.
+- Índice con línea de puntos, página y capítulo actual marcado; se abre por él. Si varias entradas comparten archivo, solo la primera lleva página: dónde empiezan las demás no se sabe.
+- Índice, «Aa» y selección como hojas pegadas abajo. El botón «Cerrar» pasa a ser el asa (tocarla o deslizarla). «Aa» sigue ocupando el 45 % como máximo.
+- Temas de «Aa» de cuatro en cuatro; los demás salen deslizando. Los deslizadores conservan el valor, que la maqueta no muestra.
+- Al escuchar, la fila de la maqueta con el botón grande de pausa; debajo siguen Índice, Nueva nota, Elegir frase y «Aa», que la maqueta no tiene.
+- Avisos con el halcón; «Libro terminado» con el cuervo, que puede tapar unos segundos el final de una página llena. En horizontal no sale.
+- La frase escuchada es más intensa que en la maqueta: Readium pinta el color sobre el texto, y va unido a los resaltados (docs/10, N-20).
+
+**Texto del lector (peticiones del usuario, 2026-12-18), en `epub/PageFit.kt`:**
+- En horizontal el texto llena el ancho. ReadiumCSS lo limitaba a 40 letras por renglón. Quedan el margen elegido y el hueco de la cámara.
+- Con letra muy grande (menos de unas 30 letras por renglón) deja de justificar, porque se abrían huecos. Al bajarla o girar vuelve a justificar. El ajuste «Justificado» no cambia.
+- Se hace al servir cada página, sin tocar el archivo ni la numeración. Los libros de maquetación fija no cambian.
+
+**Pendiente:** bloque 3, fichas y detalle de las notas, papelera; bloque 4, importar (pelícano y urraca) y libro que no está (carpintero).
+
+**Siguen en pie** las diferencias de la tabla «Cambios sobre la maqueta».
+
 **Pendiente de decidir:**
 1. En qué fase entran las estadísticas, y si se abren desde un icono en la biblioteca.
 2. Si la voz suma a la meta de tiempo.

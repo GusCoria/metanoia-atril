@@ -62,7 +62,8 @@ enum class ImportFailure {
 
 /**
  * Importa EPUB de uno en uno. El archivo de origen nunca se modifica: se copia a un temporal,
- * se valida con Readium y solo entonces se guarda en su destino y se registra.
+ * se valida con Readium y solo entonces se guarda en su destino y se registra. Si ya está en la carpeta de libros,
+ * se registra donde está, sin copiarlo (docs/11, V-3).
  */
 @Singleton
 class BookImporter @Inject constructor(
@@ -90,12 +91,15 @@ class BookImporter @Inject constructor(
     }
 
     private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
+        suspend fun store(contentHash: String): StoredBook? {
+            val destination = storageSettings.destination.first()
+            return bookFiles.inside(uri, destination) ?: bookFiles.store(temp, fileName, contentHash, destination)
+        }
         val contentHash = bookFiles.copyAndHash(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) {
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
-            val stored = bookFiles.store(temp, fileName, contentHash, storageSettings.destination.first())
-                ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
+            val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
             return ImportResult.FileReplaced(fileName, known.title)
         }
@@ -122,8 +126,7 @@ class BookImporter @Inject constructor(
                 bookDao.observeAll().first().find { it.isSameWork(title, authors) }
                     ?.let { return ImportResult.Similar(fileName, uri, it) }
             }
-            val stored = bookFiles.store(temp, fileName, contentHash, storageSettings.destination.first())
-                ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
+            val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
             val coverPath = publication.cover()?.let { bookFiles.saveCover(contentHash, it) }
             val now = System.currentTimeMillis()

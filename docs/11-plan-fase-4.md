@@ -13,7 +13,7 @@ Hoja de ruta (`03 §8`): colecciones, filtros, duplicados, eliminación y reimpo
 | 5b | Cambiar la ubicación del archivo de un libro | RF-IMP-002 | Hecha (2026-12-18) |
 | 6 | Duplicados: avisar de otra edición y reponer un archivo perdido | parte de RF-IMP-005 | Hecha (2026-12-18), versión reducida |
 | — | «Sustituir» por otra edición y recuperar anotaciones | resto de RF-IMP-005 | Aplazada por decisión del usuario (2026-12-18); propuesta D-4 a D-9 |
-| 7 | **Carpeta vinculada:** leer los EPUB de una carpeta sin copiarlos | Nueva (no está en la especificación; aprobada por el usuario el 2026-12-18) | Propuesta (decisiones V-1..V-8 por aprobar) |
+| 7 | **Carpeta vinculada:** leer los EPUB de una carpeta sin copiarlos | Nueva (no está en la especificación; aprobada por el usuario el 2026-12-18) | Hecha (2026-12-18) |
 
 **Propuesta de orden:** de menor a mayor riesgo. Las etapas 1 a 4 no cambian datos existentes. La 5 y la 6 tocan notas y resaltados, y cada una tendrá su propio plan antes de empezar.
 
@@ -125,7 +125,7 @@ Aprobadas F-1..F-5 e implementadas como están descritas.
 | # | Tema | Decisión |
 |---|---|---|
 | C-1 | **Asignar** | Mantener pulsado el libro → «Colecciones…»: lista con casillas y campo «Nueva colección». Cada cambio se guarda al momento. |
-| C-2 | **Administrar** | Pantalla «Colecciones», abierta desde la barra de la biblioteca, con el número de libros de cada una. El menú ⋮ permite cambiar el nombre o eliminar. |
+| C-2 | **Administrar** | Pantalla «Colecciones», abierta desde el último chip de la biblioteca, con el número de libros de cada una. El menú ⋮ permite cambiar el nombre o eliminar. |
 | C-3 | **Ver una colección** | Al tocarla se abre la biblioteca filtrada por ella, y se combina con los demás filtros. |
 | C-4 | **Nombres** | No se repiten, sin distinguir mayúsculas. En orden alfabético. |
 | C-5 | **Eliminar** | Sin confirmación y con «Deshacer». |
@@ -268,7 +268,7 @@ El usuario eligió la **versión reducida: D-1 a D-3, sin «Sustituir»**. D-4 a
 **Verificación:** prueba unitaria nueva (`LibraryOrderTest`); todas las unitarias pasan; lint sin errores. Las instrumentadas no se repitieron. En el emulador, con tres EPUB de prueba: importar dos ediciones a la vez, añadir una y cancelar la otra, girar con la pregunta abierta, el mismo archivo, el archivo perdido y un libro eliminado que vuelve.
 **Sin probar:** recibir otra edición por Compartir o Abrir con, TalkBack y un teléfono real.
 
-## Etapa 7: decisiones por aprobar (2026-12-18)
+## Etapa 7: decisiones aprobadas (2026-12-18)
 | # | Tema | Propuesta |
 |---|---|---|
 | V-1 | **Una sola carpeta** | No hay un ajuste nuevo: la «Carpeta que elijas» de Ajustes → Ubicación pasa a ser la carpeta de libros. Lo que importes se guarda ahí y lo que dejes ahí aparece en Atril. |
@@ -282,3 +282,19 @@ El usuario eligió la **versión reducida: D-1 a D-3, sin «Sustituir»**. D-4 a
 
 **Datos:** una tabla nueva (base de datos v14) con los archivos ya vistos: ubicación, tamaño, fecha, huella y si se descartó. Así solo se leen enteros los archivos nuevos o cambiados.
 **Riesgos por comprobar primero:** cuánto tarda en una carpeta con cientos de libros, y cómo se comportan Drive y la tarjeta SD. Se empezará midiendo la búsqueda.
+
+### Resultado (2026-12-18)
+Implementadas V-1 a V-8. Concreciones:
+- Con una carpeta elegida, «Importar» ofrece «Buscar libros nuevos» y «Elegir archivos…». Sin carpeta, funciona como antes.
+- La búsqueda automática se hace cada vez que se muestra la biblioteca. «Ahora no» evita que vuelva a preguntar por esos libros hasta reiniciar la app.
+- Los `.epub` que no se pueden leer se cuentan en el aviso, pero por sí solos no lo abren.
+- Importar a mano un archivo que ya está en la carpeta lo registra donde está, sin duplicarlo.
+- Al cambiar de carpeta se olvida qué libros se descartaron en la anterior.
+
+**Barra inferior:** «Colecciones» fue una pestaña durante unas horas; el usuario pidió quitarla al pasar las colecciones a los chips de la biblioteca (`08-diseno.md`).
+
+**Código:** `BookFolder` (búsqueda), `FolderFileEntity` y `FolderFileDao` (base de datos v14), `BookFiles.inside`, `LibraryViewModel.searchFolder`, `FolderBooksDialog`.
+
+**Verificación:** pruebas unitarias nuevas (`BookFolderTest`); todas las unitarias y las 25 instrumentadas pasan; lint sin errores. La migración 13 → 14 no cambió ninguna tabla existente. En el emulador, 300 EPUB de 1 MB: unos 10 s la primera búsqueda y unos 2 s las siguientes. También: añadir una parte, subcarpetas, archivo dañado, archivo renombrado y movido, libro eliminado, otra edición, copia idéntica, giro, carpeta borrada y el recorrido de Colecciones.
+**Sin probar:** Drive, tarjeta SD, TalkBack, un teléfono real (será más lento que el emulador).
+**Limitación conocida:** cambiar de pestaña durante una importación la interrumpe, porque la biblioteca se cierra. Pasa con Notas y Ajustes. Los libros de la carpeta que falten se vuelven a ofrecer; los elegidos a mano hay que importarlos otra vez.

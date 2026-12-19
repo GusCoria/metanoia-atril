@@ -7,19 +7,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -35,17 +32,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
-import org.readium.r2.shared.publication.Link
 
 /** Controles de la lectura en voz alta que ve la pantalla. */
 data class ListenControls(
@@ -80,25 +75,33 @@ fun ReaderBottomBar(
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { listen.onListen() }
     val context = LocalContext.current
     FloatingCard(modifier) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (listen.state != ListenState.INACTIVE) {
-                Row {
-                    BarButton(R.drawable.ic_pick, R.string.tts_pick) { listen.onPick(SentencePick.LISTEN) }
+        Column(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val listening = listen.state != ListenState.INACTIVE
+            if (listening) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BarButton(R.drawable.ic_stop, R.string.tts_stop, listen.onStop)
                     BarButton(R.drawable.ic_skip_previous, R.string.tts_previous, listen.onPrevious)
-                    if (listen.state == ListenState.PLAYING) {
-                        BarButton(R.drawable.ic_pause, R.string.tts_pause, listen.onListen)
-                    } else {
-                        BarButton(R.drawable.ic_play, R.string.tts_resume, listen.onListen)
+                    val playing = listen.state == ListenState.PLAYING
+                    FilledIconButton(onClick = listen.onListen, modifier = Modifier.size(52.dp)) {
+                        Icon(
+                            painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                            contentDescription = stringResource(if (playing) R.string.tts_pause else R.string.tts_resume),
+                        )
                     }
                     BarButton(R.drawable.ic_skip_next, R.string.tts_next, listen.onNext)
                     SleepTimerMenu(listen)
-                    BarButton(R.drawable.ic_stop, R.string.tts_stop, listen.onStop)
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onToc != null) BarButton(R.drawable.ic_toc, R.string.reader_toc, onToc)
                 BarButton(R.drawable.ic_note, R.string.notes_new, onNewNote)
-                if (listen.state == ListenState.INACTIVE) {
+                if (listening) {
+                    BarButton(R.drawable.ic_pick, R.string.tts_pick) { listen.onPick(SentencePick.LISTEN) }
+                } else {
                     BarButton(R.drawable.ic_headphones, R.string.tts_listen) {
                         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -109,12 +112,8 @@ fun ReaderBottomBar(
                 }
                 // "Aa" es un icono tipográfico: el lector de pantalla anuncia su función, no las letras.
                 val settingsLabel = stringResource(R.string.reader_settings)
-                TextButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsLabel }) {
-                    Text(
-                        stringResource(R.string.reader_settings_short),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsLabel }) {
+                    Text(stringResource(R.string.reader_settings_short), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -206,43 +205,14 @@ fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifie
     }
 }
 
-/** Índice del libro (RF-LECT-002): capítulos y secciones, con sangría según su nivel. */
 @Composable
-fun TocPanel(entries: List<TocEntry>, onSelect: (Link) -> Unit, modifier: Modifier = Modifier) {
-    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * TOC_MAX_HEIGHT_FRACTION).toDp() }
-    FloatingCard(modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight)) {
-        Column {
-            Text(
-                stringResource(R.string.reader_toc),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
-            )
-            LazyColumn {
-                items(entries) { entry ->
-                    Text(
-                        entry.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(entry.link) }
-                            .padding(start = 20.dp + 16.dp * entry.depth, end = 20.dp, top = 12.dp, bottom = 12.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FloatingCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(24.dp), tonalElevation = 3.dp, shadowElevation = 12.dp, content = content)
+internal fun FloatingCard(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp, content = content)
 }
 
 @Composable
 private fun BarButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(painterResource(icon), contentDescription = stringResource(label)) }
 }
-
-private const val TOC_MAX_HEIGHT_FRACTION = 0.6f
 
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60)

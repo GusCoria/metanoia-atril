@@ -1,22 +1,5 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.animation.core.MutableTransitionState
-import android.graphics.RectF
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -24,33 +7,51 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.RectF
 import android.os.Build
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,40 +60,46 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.guscoria.metanoiaatril.R
-import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
-import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
-import androidx.compose.foundation.layout.height
-import androidx.annotation.ColorInt
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
+import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
+import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -236,47 +243,51 @@ private class SheetAction(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @Composable () -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = if (onTop) RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        tonalElevation = 3.dp,
-        shadowElevation = 12.dp,
-    ) {
+    val corners = if (onTop) RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    // En dos filas, como en la maqueta; en horizontal taparía media página.
+    val window = LocalWindowInfo.current.containerSize
+    val columns = if (window.width > window.height) actions.size else minOf(actions.size, 3)
+    Surface(Modifier.fillMaxWidth(), shape = corners, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
         val bars = if (onTop) WindowInsets.statusBarsIgnoringVisibility else WindowInsets.navigationBarsIgnoringVisibility
-        Column(Modifier.windowInsetsPadding(bars).padding(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                actions.forEach { action ->
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clickable(role = Role.Button, onClick = action.onClick)
-                            .padding(vertical = 12.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box {
-                            Icon(painterResource(action.icon), contentDescription = null)
-                            action.tint?.let { color ->
-                                Box(
-                                    Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .offset(x = 4.dp, y = 2.dp)
-                                        .size(10.dp)
-                                        .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                                        .background(Color(color), CircleShape),
-                                )
-                            }
-                        }
-                        Text(
-                            stringResource(action.label),
-                            Modifier.padding(top = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+        Column(Modifier.windowInsetsPadding(bars).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            actions.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { action -> SheetButton(action, Modifier.weight(1f)) }
+                    // Para que la última fila conserve las columnas.
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
             colors()
         }
+    }
+}
+
+@Composable
+private fun SheetButton(action: SheetAction, modifier: Modifier) {
+    Column(
+        modifier.clickable(role = Role.Button, onClick = action.onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            Icon(painterResource(action.icon), contentDescription = null)
+            action.tint?.let { color ->
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 4.dp, y = 2.dp)
+                        .size(10.dp)
+                        .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                        .background(Color(color), CircleShape),
+                )
+            }
+        }
+        Text(
+            stringResource(action.label),
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -296,7 +307,7 @@ internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = 
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClickLabel = names[index]) { onPick(color) }
                     .semantics { contentDescription = names[index] }
-                    .padding(6.dp)
+                    .padding(3.dp)
                     .border(3.dp, ring, CircleShape)
                     .padding(5.dp)
                     .background(Color(color), CircleShape),
@@ -343,26 +354,39 @@ private fun ReaderNoticeBar(
             else -> Unit
         }
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = FOOTER_HEIGHT)) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = footerHeight())) {
         SnackbarHost(host, Modifier.align(Alignment.BottomCenter)) { data ->
-            Snackbar(
-                Modifier.padding(12.dp),
-                action = data.visuals.actionLabel?.let { label ->
-                    { TextButton(onClick = data::performAction) { Text(label, color = MaterialTheme.colorScheme.inversePrimary) } }
-                },
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (notice is ReaderNotice.NoteSaved) {
-                        val colors = MaterialTheme.colorScheme
-                        Image(
-                            painterResource(R.drawable.ave_halcon),
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 12.dp).size(40.dp),
-                            // Sobre el fondo oscuro del aviso, el ave va en el color del texto.
-                            colorFilter = ColorFilter.colorMatrix(duotone(dark = colors.inverseOnSurface, light = colors.inverseSurface)),
-                        )
-                    }
-                    Text(data.visuals.message)
+            ReaderSnackbar(data, bird = R.drawable.ave_halcon.takeIf { notice is ReaderNotice.NoteSaved })
+        }
+    }
+}
+
+/** Aviso del lector, con un [bird] delante si lo lleva. */
+@Composable
+internal fun ReaderSnackbar(data: SnackbarData, @DrawableRes bird: Int? = null) {
+    val colors = MaterialTheme.colorScheme
+    // No es el Snackbar de Material: recorta lo que pase de un renglón de alto, y el ave lo pasa.
+    Surface(
+        Modifier.padding(12.dp).widthIn(max = 600.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = colors.inverseSurface,
+        contentColor = colors.inverseOnSurface,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            bird?.let {
+                Image(
+                    painterResource(it),
+                    contentDescription = null,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp, end = 12.dp).size(56.dp),
+                    // Sobre el fondo contrario del aviso, el ave va en el color del texto.
+                    colorFilter = ColorFilter.colorMatrix(duotone(dark = colors.inverseOnSurface, light = colors.inverseSurface)),
+                )
+            }
+            Text(data.visuals.message, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge)
+            data.visuals.actionLabel?.let { label ->
+                TextButton(onClick = data::performAction) {
+                    Text(label, color = colors.inverseOnSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
                 }
             }
         }

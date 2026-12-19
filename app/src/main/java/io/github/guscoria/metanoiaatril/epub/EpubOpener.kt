@@ -56,7 +56,9 @@ class EpubOpener @Inject constructor(@ApplicationContext context: Context) {
                 else -> EpubOpenResult.Unreadable(error.message)
             }
         }
-        val publication = publicationOpener.open(asset, allowUserInteraction = false).getOrElse { error ->
+        // El onCreatePublication del constructor no sirve: Readium 3.4.0 no lo llama y ejecuta este dos veces.
+        val opened = publicationOpener.open(asset, allowUserInteraction = false, onCreatePublication = { fitPagesToScreen() })
+        val publication = opened.getOrElse { error ->
             asset.close()
             return when (error) {
                 is PublicationOpener.OpenError.FormatNotSupported -> EpubOpenResult.NotEpub

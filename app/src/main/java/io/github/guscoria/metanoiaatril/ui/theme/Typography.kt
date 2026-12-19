@@ -19,6 +19,7 @@ val Newsreader = FontFamily(
 // titleSmall se queda con la del sistema: Material la usa en las pestañas y los ajustes en sus etiquetas.
 internal val AtrilTypography = Typography().run {
     copy(
+        headlineMedium = headlineMedium.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
         headlineSmall = headlineSmall.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
         titleLarge = titleLarge.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
         titleMedium = titleMedium.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),

@@ -55,6 +55,7 @@ sealed interface ReaderUiState {
 
     data class Ready(
         val title: String,
+        val authors: String?,
         val centerTaps: Flow<Unit>,
         val settingsGestures: Flow<Unit>,
         val progress: StateFlow<ReadingProgress>,
@@ -426,6 +427,7 @@ class ReaderViewModel @AssistedInject constructor(
                 viewModelScope.launch { highlightRepository.observeForBook(book.contentHash).collect { openBook.highlights.value = it } }
                 _state.value = ReaderUiState.Ready(
                     title = book.title,
+                    authors = book.authors,
                     centerTaps = openBook.centerTaps,
                     settingsGestures = openBook.settingsGestures,
                     progress = openBook.progress,
