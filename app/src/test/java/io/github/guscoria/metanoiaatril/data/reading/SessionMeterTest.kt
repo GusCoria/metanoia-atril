@@ -176,6 +176,50 @@ class SessionMeterTest {
         assertEquals(ReadingClock(1, pages = 0, paused = false), meter.clock())
     }
 
+    @Test
+    fun `con inicio manual no cuenta nada hasta empezar`() {
+        meter.arm(manual = true)
+        meter.resume()
+        meter.onMoved(1)
+        minutes(3)
+        meter.onMoved(2)
+        meter.onScreenTurned()
+        assertEquals(ReadingClock(0, pages = 0, paused = false, waiting = true), meter.clock())
+        assertTrue(saved.isEmpty())
+        meter.togglePause()
+        minutes(2)
+        meter.onMoved(3)
+        assertEquals(ReadingClock(2, pages = 1, paused = false), meter.clock())
+        // Una vez empezado, pasar de página reanuda como en automático.
+        meter.togglePause()
+        meter.onMoved(4)
+        assertEquals(false, meter.clock().paused)
+    }
+
+    @Test
+    fun `la voz no reanuda sola una pausa y volver a empezarla si`() {
+        val voice = SessionMeter(elapsed = { now }, wallClock = { START + now }, resumesOnTurn = false) { saved[it.startedAt] = it }
+        voice.arm(manual = false)
+        voice.resume()
+        voice.onMoved(1)
+        minutes(1)
+        voice.togglePause()
+        minutes(1)
+        voice.onMoved(2)
+        assertEquals(ReadingClock(1, pages = 0, paused = true), voice.clock())
+        voice.suspend()
+        voice.arm(manual = false)
+        voice.resume()
+        minutes(1)
+        assertEquals(ReadingClock(2, pages = 0, paused = false), voice.clock())
+    }
+
+    @Test
+    fun `desde una hora el tiempo se escribe en horas`() {
+        val times = listOf(0, 59, 60, 65, 119, 120, 605).map { ReadingClock(it, pages = 0, paused = false).time }
+        assertEquals(listOf("0 min", "59 min", "1 h", "1 h 05", "1 h 59", "2 h", "10 h 05"), times)
+    }
+
     private companion object {
         const val START = 1_000_000L
     }

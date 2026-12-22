@@ -113,6 +113,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
         is ReaderUiState.Ready -> settings?.let {
             val listenState by viewModel.listenState.collectAsStateWithLifecycle()
             val sleepLimit by viewModel.sleepLimit.collectAsStateWithLifecycle()
+            val listeningMeter by viewModel.listeningMeter.collectAsStateWithLifecycle()
             val hasMark by viewModel.hasMark.collectAsStateWithLifecycle()
             ReaderContent(
                 state = current,
@@ -129,6 +130,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
                     onPick = viewModel::pickSentence,
                     onGoToMark = viewModel::goToMark.takeIf { hasMark },
                 ),
+                listeningMeter = listeningMeter,
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
                 onNewNote = { viewModel.createChapterNote(onNewNote) },
@@ -179,6 +181,7 @@ private fun ReaderContent(
     settings: ReaderSettings,
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     listen: ListenControls,
+    listeningMeter: SessionMeter?,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
     onNewNote: () -> Unit,
@@ -254,7 +257,8 @@ private fun ReaderContent(
         ) {
             ReaderFooter(
                 progress,
-                meter = state.readingMeter,
+                meter = listeningMeter ?: state.readingMeter,
+                listening = listeningMeter != null,
                 showChapter = !settings.scroll,
                 background = Color(palette.background),
                 content = Color(palette.text),
@@ -336,6 +340,7 @@ private fun ReaderContent(
 private fun ReaderFooter(
     progress: ReadingProgress,
     meter: SessionMeter,
+    listening: Boolean,
     showChapter: Boolean,
     background: Color,
     content: Color,
@@ -425,7 +430,7 @@ private fun ReaderFooter(
                     Text(" " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages), color = muted, style = style, maxLines = 1)
                 }
             }
-            ReadingClockButton(meter, progress, muted)
+            ReadingClockButton(meter, listening, progress, muted)
             Text(
                 stringResource(R.string.reader_progress_percent, percent),
                 color = muted,
@@ -440,9 +445,9 @@ private fun ReaderFooter(
     }
 }
 
-/** Cronómetro de esta sesión (docs/08, M-19). Un toque lo pausa y otro lo reanuda. */
+/** Cronómetro de esta sesión, leída o escuchada (docs/08, M-19 a M-22). Un toque lo pausa y otro lo reanuda. */
 @Composable
-private fun ReadingClockButton(meter: SessionMeter, progress: ReadingProgress, muted: Color) {
+private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress: ReadingProgress, muted: Color) {
     var clock by remember(meter) { mutableStateOf(meter.clock()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Con [progress] como clave se actualiza al pasar de página; entre páginas, cada segundo y solo a la vista.
@@ -455,16 +460,29 @@ private fun ReadingClockButton(meter: SessionMeter, progress: ReadingProgress, m
         }
     }
     val accent = MaterialTheme.colorScheme.primary
-    val color = if (clock.paused) accent else muted
-    val label = stringResource(R.string.reader_clock)
-    val status = stringResource(if (clock.paused) R.string.reader_clock_paused else R.string.reader_clock_running)
+    val stopped = clock.paused || clock.waiting
+    val color = if (stopped) accent else muted
+    val label = stringResource(if (listening) R.string.reader_clock_listening else R.string.reader_clock)
+    val status = stringResource(
+        when {
+            clock.waiting -> R.string.reader_clock_waiting
+            clock.paused -> R.string.reader_clock_paused
+            else -> R.string.reader_clock_running
+        },
+    )
     Row(
         Modifier
             .padding(start = 4.dp)
             .clip(CircleShape)
-            .background(if (clock.paused) accent.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (stopped) accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(
-                onClickLabel = stringResource(if (clock.paused) R.string.reader_clock_resume else R.string.reader_clock_pause),
+                onClickLabel = stringResource(
+                    when {
+                        clock.waiting -> R.string.reader_clock_start
+                        clock.paused -> R.string.reader_clock_resume
+                        else -> R.string.reader_clock_pause
+                    },
+                ),
                 role = Role.Button,
             ) {
                 meter.togglePause()
@@ -476,17 +494,24 @@ private fun ReadingClockButton(meter: SessionMeter, progress: ReadingProgress, m
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
-            painterResource(if (clock.paused) R.drawable.ic_pause else R.drawable.ic_timer),
+            painterResource(
+                when {
+                    clock.waiting -> R.drawable.ic_play
+                    clock.paused -> R.drawable.ic_pause
+                    listening -> R.drawable.ic_headphones
+                    else -> R.drawable.ic_timer
+                },
+            ),
             contentDescription = label,
             tint = color,
             modifier = Modifier.size(13.dp),
         )
         Text(
             // Con la letra del sistema muy grande no cabe todo: la página del libro importa más que las de la sesión.
-            if (LocalDensity.current.fontScale > 1.5f) {
-                stringResource(R.string.reader_clock_minutes, clock.minutes)
-            } else {
-                pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.minutes, clock.pages)
+            when {
+                clock.waiting -> stringResource(R.string.reader_clock_start)
+                LocalDensity.current.fontScale > 1.5f -> clock.time
+                else -> pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
             },
             color = color,
             style = MaterialTheme.typography.labelMedium,

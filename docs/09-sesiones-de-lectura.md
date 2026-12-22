@@ -14,7 +14,8 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 - Se lee mientras el lector está en primer plano con la pantalla encendida. Si la voz suena, cuenta como escuchado, nunca como las dos cosas. Con la voz en pausa y el libro a la vista, cuenta como leído.
 - El tiempo fuera de la app no cuenta. Al volver antes de diez minutos sigue la misma sesión; después, empieza otra. Girar la pantalla no la parte.
 - Cronómetro (confirmado, `08`, M-19): se pausa tocando el tiempo del pie; lo reanuda otro toque o pasar de página. A los diez minutos en la misma página se enseña en pausa y se descuentan esos minutos, así que la cifra baja a la última contada. Volver a abrir el libro empieza otra sesión.
-- Aprobado y sin programar (`08`, M-20 a M-22): inicio automático o manual, cronómetro de la voz en el pie y paso a horas.
+- Inicio automático o manual, cronómetro de la voz en el pie y paso a horas: `08`, M-20 a M-22. En Manual, lo anterior a «Empezar» no se guarda.
+- La página que mueve la voz no cuenta como leída, aunque llegue justo después de pausarla (corregido el 2026-12-22: podía sumar una de más).
 - Los saltos (índice, marca, barra de progreso, enlaces internos) no suman páginas. Volver atrás y repetir páginas no las cuenta dos veces.
 - Una sesión que pasa de medianoche pertenece entera al día en que empezó.
 

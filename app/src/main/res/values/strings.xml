@@ -104,6 +104,7 @@
     <string name="collections_cover_adjust">Ajustar portada</string>
     <string name="collections_cover_adjust_hint">Mueve la imagen con un dedo y amplíala con dos. Lo que queda en el marco será la portada.</string>
     <string name="collections_delete_keeps_books">Sus libros siguen en la biblioteca</string>
+    <string name="collections_count_pinned">%1$s, fijada</string>
     <string name="collections_pin">Fijar en la biblioteca</string>
     <string name="collections_pin_detail">Sale como filtro junto a Favoritos</string>
     <string name="collections_unpin">Dejar de fijar</string>
@@ -200,6 +201,17 @@
     <!-- Ajustes generales -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_appearance">Aspecto</string>
+    <string name="settings_reading">Lectura</string>
+    <string name="settings_reading_detail">Cómo empieza el cronómetro</string>
+    <string name="settings_clock">Cronómetro</string>
+    <string name="settings_clock_reading">Al abrir un libro</string>
+    <string name="settings_clock_listening">Al leer con voz</string>
+    <string name="settings_clock_auto">Automático</string>
+    <string name="settings_clock_manual">Manual</string>
+    <string name="settings_clock_reading_auto">Empieza a contar en cuanto se abre.</string>
+    <string name="settings_clock_listening_auto">Empieza a contar en cuanto suena.</string>
+    <string name="settings_clock_manual_detail">No cuenta hasta que toques «Empezar» en el pie del lector.</string>
+    <string name="settings_clock_note">Lo que no se cuenta tampoco entra en las estadísticas ni en las metas.</string>
     <string name="settings_storage">Ubicación de los libros</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>
     <string name="settings_touch_sounds_detail">El clic de los botones. No afecta a la lectura en voz alta.</string>
@@ -233,12 +245,14 @@
     <string name="reader_chapter_pages">%1$d/%2$d</string>
     <string name="reader_progress_percent">%1$d %%</string>
     <plurals name="reader_clock_session">
-        <item quantity="one">%1$d min · %2$d pág.</item>
-        <item quantity="many">%1$d min · %2$d págs.</item>
-        <item quantity="other">%1$d min · %2$d págs.</item>
+        <item quantity="one">%1$s · %2$d pág.</item>
+        <item quantity="many">%1$s · %2$d págs.</item>
+        <item quantity="other">%1$s · %2$d págs.</item>
     </plurals>
-    <string name="reader_clock_minutes">%1$d min</string>
     <string name="reader_clock">Cronómetro de esta sesión</string>
+    <string name="reader_clock_listening">Cronómetro de lo escuchado</string>
+    <string name="reader_clock_start">Empezar</string>
+    <string name="reader_clock_waiting">Sin empezar</string>
     <string name="reader_clock_running">En marcha</string>
     <string name="reader_clock_paused">En pausa</string>
     <string name="reader_clock_pause">Pausar</string>

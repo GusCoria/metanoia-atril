@@ -52,6 +52,9 @@ data class ReaderSettings(
     val progressScrubbing: Boolean = false,
     /** Clic de Android al tocar botones; vale para toda la app, como el tema. */
     val touchSounds: Boolean = true,
+    /** Inicio manual del cronómetro, al abrir un libro y al escucharlo (docs/08, M-20). */
+    val readingClockManual: Boolean = false,
+    val listeningClockManual: Boolean = false,
     // Voz (RF-TTS-002, RF-TTS-006)
     val ttsSpeed: Double = 1.0,
     val ttsPitch: Double = 1.0,

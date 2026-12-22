@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -52,6 +54,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -197,7 +201,10 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onOpen: (String) -> Unit)
 @Composable
 private fun CollectionCell(collection: CollectionWithBooks) {
     Column {
-        CollectionCover(collection, Modifier.fillMaxWidth().aspectRatio(2f / 3f), large = true)
+        Box {
+            CollectionCover(collection, Modifier.fillMaxWidth().aspectRatio(2f / 3f), large = true)
+            if (collection.pinned) PinnedBadge(Modifier.align(Alignment.TopEnd).padding(5.dp))
+        }
         Text(
             collection.name,
             style = MaterialTheme.typography.titleMedium,
@@ -217,14 +224,33 @@ private fun CollectionRow(collection: CollectionWithBooks) {
             Text(collection.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             BookCount(collection)
         }
+        if (collection.pinned) Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Fijada en la biblioteca (docs/08, M-23). Solo informa; TalkBack lo lee en [BookCount]. */
+@Composable
+private fun PinnedBadge(modifier: Modifier) {
+    Box(
+        modifier
+            .size(30.dp)
+            .background(MaterialTheme.colorScheme.surface, CircleShape)
+            .padding(2.dp)
+            .background(MaterialTheme.colorScheme.primary, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_pin), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
     }
 }
 
 @Composable
 internal fun BookCount(collection: CollectionWithBooks) {
     val count = collection.books.size
+    val text = pluralStringResource(R.plurals.collections_books, count, count)
+    val spoken = if (collection.pinned) stringResource(R.string.collections_count_pinned, text) else text
     Text(
-        pluralStringResource(R.plurals.collections_books, count, count),
+        text,
+        modifier = Modifier.semantics { contentDescription = spoken },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

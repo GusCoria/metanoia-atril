@@ -98,3 +98,12 @@ Colecciones a juego, encuadre, colecciones en la barra y fijadas (`11`). Comprob
 El 34 y el 35 pasaron en el teléfono.
 34. Cronómetro en el pie del lector: tiempo y páginas de esta sesión. Tocarlo lo pausa (se resalta) y otro toque lo reanuda. En pausa, ir a un capítulo desde el índice no lo reanuda; pasar de página sí.
 35. Con la voz sonando, el tiempo no avanza. En modo sin distracciones, sale y se oculta con los controles.
+
+## Cambios del APK 0.3.7 (pasaron, usuario, 2026-12-22; falta el 40)
+Cronómetro y colecciones fijadas (`08`, M-20 a M-23). Sustituye al punto 35: ahora la voz tiene su propio cronómetro.
+36. Ajustes › Lectura: «Al abrir un libro» en Manual. Al abrir uno, el pie dice «Empezar»; pasar de página no lo pone en marcha. Al tocarlo, cuenta.
+37. Poner la voz: el pie cambia a unos audífonos con el tiempo escuchado. Al pausarla o detenerla vuelve el de lectura, donde estaba.
+38. Con la voz sonando, tocar el tiempo: se pausa, y sigue en pausa aunque la voz pase de página. Otro toque lo reanuda.
+39. «Al leer con voz» en Manual: al darle a escuchar, el pie dice «Empezar».
+40. **Pendiente.** Leer o escuchar una hora seguida: «1 h» y después «1 h 01».
+41. Colecciones: las fijadas llevan un alfiler, en cuadrícula sobre la portada y en lista a la derecha.

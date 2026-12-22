@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,12 +45,14 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
+import io.github.guscoria.metanoiaatril.ui.reader.Choice
+import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, cronómetro de lectura y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, onOpenReading: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
@@ -58,6 +61,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit) {
     Scaffold(topBar = { SectionTopBar(stringResource(R.string.settings_title)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SettingsEntry(R.drawable.ic_settings, R.string.settings_appearance, theme?.let { stringResource(it.label) }, onOpenAppearance)
+            SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
             touchSounds?.let { SoundsEntry(it, viewModel::setTouchSounds) }
         }
@@ -109,22 +113,10 @@ private fun SoundsEntry(enabled: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 /** Ajustes > Aspecto: los temas con su paleta. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_appearance)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Scaffold(topBar = { SubscreenTopBar(R.string.settings_appearance, onBack) }) { padding ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 144.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -137,6 +129,54 @@ fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             themes(R.string.settings_themes_more, more, theme, viewModel::setTheme)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) {
+    TopAppBar(
+        title = { Text(stringResource(title)) },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+            }
+        },
+    )
+}
+
+/** Ajustes > Lectura: si el cronómetro empieza solo o espera a «Empezar» (docs/08, M-20). */
+@Composable
+fun ReadingSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val reading by viewModel.readingClockManual.collectAsStateWithLifecycle()
+    val listening by viewModel.listeningClockManual.collectAsStateWithLifecycle()
+    Scaffold(topBar = { SubscreenTopBar(R.string.settings_reading, onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            Text(
+                stringResource(R.string.settings_clock),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+            )
+            reading?.let { ClockStart(R.string.settings_clock_reading, R.string.settings_clock_reading_auto, it, viewModel::setReadingClockManual) }
+            listening?.let {
+                ClockStart(R.string.settings_clock_listening, R.string.settings_clock_listening_auto, it, viewModel::setListeningClockManual)
+            }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            Detail(R.string.settings_clock_note)
+        }
+    }
+}
+
+@Composable
+private fun ClockStart(@StringRes title: Int, @StringRes autoDetail: Int, manual: Boolean, onChange: (Boolean) -> Unit) {
+    Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
+    Choice(
+        options = listOf(false, true),
+        selected = manual,
+        label = { if (it) R.string.settings_clock_manual else R.string.settings_clock_auto },
+        onSelect = onChange,
+    )
+    Detail(if (manual) R.string.settings_clock_manual_detail else autoDetail)
 }
 
 private fun LazyGridScope.themes(@StringRes title: Int, themes: List<ReaderTheme>, selected: ReaderTheme?, onSelect: (ReaderTheme) -> Unit) {

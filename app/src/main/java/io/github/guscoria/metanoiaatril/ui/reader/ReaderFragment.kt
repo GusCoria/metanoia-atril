@@ -139,7 +139,7 @@ class ReaderFragment : Fragment() {
             override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
                 val previous = book.progress.value
                 // Con otro total, es que se repaginó o cambió el capítulo: de eso se entera por la página del libro.
-                if (previous.chapterPages == totalPages && previous.chapterPage?.let { abs(it - pageIndex - 1) } == 1) {
+                if (!movedByVoice() && previous.chapterPages == totalPages && previous.chapterPage?.let { abs(it - pageIndex - 1) } == 1) {
                     book.readingMeter.onScreenTurned()
                 }
                 book.progress.update { it.copy(chapterPage = pageIndex + 1, chapterPages = totalPages) }
@@ -323,6 +323,7 @@ class ReaderFragment : Fragment() {
                                 chapterTitle = locator.title ?: it.chapterTitle,
                             )
                         }
+                        if (movedByVoice()) book.readingMeter.onJump()
                         book.readingMeter.onMoved(locator.locations.position)
                         if (book.savesPosition) repository.savePosition(book.bookId, locator)
                     }
@@ -420,6 +421,11 @@ class ReaderFragment : Fragment() {
     /** Durante un salto desde el índice, la voz aún va por el párrafo antiguo: no debe arrastrar la página de vuelta. */
     private var jumping = false
 
+    /** Cuándo pidió la voz su última página: llega con retraso, también recién pausada, y no es una página leída. */
+    private var followedAt = 0L
+
+    private fun movedByVoice() = SystemClock.uptimeMillis() - followedAt < FOLLOW_INTERVAL_MS
+
     /** RF-LECT-002. Si se está escuchando el libro, la voz va también al punto elegido. */
     private suspend fun jumpTo(navigator: EpubNavigatorFragment, book: OpenBook, target: Locator) {
         jumping = true
@@ -486,7 +492,12 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 .distinctUntilChanged()
-                .collect { locator -> if (locator != null && !jumping) navigator.go(locator, false) }
+                .collect { locator -> 
+                    if (locator != null && !jumping) {
+                        followedAt = SystemClock.uptimeMillis()
+                        navigator.go(locator, false)
+                    }
+                }
         }
     }
 

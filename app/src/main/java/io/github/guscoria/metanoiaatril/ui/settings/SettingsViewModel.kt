@@ -32,6 +32,21 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { readerSettings.update { it.copy(touchSounds = enabled) } }
     }
 
+    /** null hasta leer los guardados. */
+    val readingClockManual: StateFlow<Boolean?> = readerSettings.settings.map { it.readingClockManual }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    val listeningClockManual: StateFlow<Boolean?> = readerSettings.settings.map { it.listeningClockManual }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun setReadingClockManual(manual: Boolean) {
+        viewModelScope.launch { readerSettings.update { it.copy(readingClockManual = manual) } }
+    }
+
+    fun setListeningClockManual(manual: Boolean) {
+        viewModelScope.launch { readerSettings.update { it.copy(listeningClockManual = manual) } }
+    }
+
     val destination: StateFlow<BookDestination?> = storageSettings.destination
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 

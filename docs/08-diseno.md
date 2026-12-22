@@ -152,7 +152,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
 
 ## Cronómetro, colecciones fijadas y letras (2026-12-22)
-**Diseño aprobado por el usuario; sin programar.** Está dibujado en `diseno/atril-aves.html` con el estado «Aprobada».
+**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-24 y M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
 
 | # | Tema | Decisión |
 |---|---|---|
@@ -162,6 +162,8 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-23 | **Colecciones fijadas** | Un alfiler sobre la portada y, en la lista, a la derecha. Solo informa; se fija donde siempre (`11`, T-3). TalkBack dice «fijada». |
 | M-24 | **Letra del lector** | Ajustes › Letra: sugeridas (las cinco de hoy y Newsreader) y «Tus letras», con «Importar letra» (TTF u OTF), muestra antes de añadir, nombre y alfiler. El lector enseña «Del libro» y las fijadas. Al actualizar quedan fijadas las cinco de hoy; una importada, también. Para eliminar la que está en uso, antes se elige otra. Retoma lo aplazado de RF-LECT-006. |
 | M-25 | **Letra de la app** | Opción para cambiar la tipografía de toda la app, aparte de la del libro, con las letras que ya trae. **El usuario dirá después cuáles quedan por defecto.** Usar también las importadas es una idea para más adelante, no aprobada. Detalles propuestos por mí: entra en Ajustes › Letra y empieza en «De Atril», la combinación de hoy. |
+
+**Reglas que faltaban (usuario, 2026-12-22):** en Manual, una vez tocado «Empezar», pasar de página reanuda una pausa como en Automático. La pausa del cronómetro de la voz solo la quita otro toque, y es independiente de la de lectura. Con la voz en pausa se enseña el de lectura. Empezar la voz de nuevo tras detenerla aplica otra vez el ajuste.
 
 **Orden:** M-20 a M-23 ahora, con lo pequeño. M-24 después de las voces fijadas (M-7), porque funciona igual. M-25 no tiene momento fijado; propuesta: junto a M-24.
 

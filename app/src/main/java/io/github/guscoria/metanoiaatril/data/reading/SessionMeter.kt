@@ -6,7 +6,25 @@ import kotlin.math.abs
 data class SessionProgress(val startedAt: Long, val durationMs: Long, val pages: Int)
 
 /** Lo que enseña el cronómetro del lector. [paused] vale tanto para la pausa a mano como para la de los diez minutos. */
-data class ReadingClock(val minutes: Int, val pages: Int, val paused: Boolean)
+data class ReadingClock(
+    val minutes: Int,
+    val pages: Int,
+    val paused: Boolean,
+    /** Inicio manual: espera a «Empezar» (docs/08, M-20). */
+    val waiting: Boolean = false,
+) {
+    /** «12 min», «1 h», «1 h 05» (docs/08, M-22). */
+    val time: String
+        get() {
+            val hours = minutes / 60
+            val rest = minutes % 60
+            return when {
+                hours == 0 -> "$minutes min"
+                rest == 0 -> "$hours h"
+                else -> "$hours h ${rest.toString().padStart(2, '0')}"
+            }
+        }
+}
 
 /**
  * Mide una sesión de lectura o de escucha (docs/09). No usa un cronómetro: suma el tiempo entre un cambio de página y
@@ -15,7 +33,8 @@ data class ReadingClock(val minutes: Int, val pages: Int, val paused: Boolean)
  * Un hueco de [IDLE_LIMIT_MS] o más no cuenta y empieza una sesión nueva: tanto si se dejó la misma página a la vista
  * como si se volvió más tarde a la app. Un hueco menor fuera de la app tampoco cuenta, pero continúa la sesión.
  *
- * También se pausa a mano ([togglePause]); pasar de página la reanuda, por si se olvidó (docs/08, M-19).
+ * También se pausa a mano ([togglePause]); pasar de página la reanuda, por si se olvidó (docs/08, M-19), salvo si
+ * [resumesOnTurn] es false: la voz pasa las páginas sola.
  *
  * Debe usarse desde un solo hilo.
  */
@@ -23,6 +42,7 @@ class SessionMeter(
     /** Reloj que no salta si cambia la hora del dispositivo. */
     private val elapsed: () -> Long,
     private val wallClock: () -> Long,
+    private val resumesOnTurn: Boolean = true,
     private val save: (SessionProgress) -> Unit,
 ) {
     private var session: SessionProgress? = null
@@ -32,6 +52,7 @@ class SessionMeter(
     /** Se está leyendo o escuchando, aunque el usuario haya pausado el cronómetro. */
     private var active = false
     private var paused = false
+    private var waiting = false
 
     private var page: Int? = null
 
@@ -39,9 +60,15 @@ class SessionMeter(
     private var furthest = 0
     private var jumped = false
 
+    /** Se abre el libro o empieza la voz: con inicio [manual] no se cuenta nada hasta [togglePause]. */
+    fun arm(manual: Boolean) {
+        waiting = manual
+        paused = false
+    }
+
     fun resume() {
         active = true
-        if (!paused) start()
+        if (!paused && !waiting) start()
     }
 
     fun suspend() {
@@ -49,9 +76,10 @@ class SessionMeter(
         stop()
     }
 
-    /** Pausa a mano o reanuda. Si ya se había parado por los diez minutos, reanuda con una sesión nueva. */
+    /** Empieza, pausa a mano o reanuda. Si ya se había parado por los diez minutos, reanuda con una sesión nueva. */
     fun togglePause() {
-        if (paused) {
+        if (paused || waiting) {
+            waiting = false
             unpause()
         } else if (isIdle()) {
             countTime()
@@ -63,14 +91,14 @@ class SessionMeter(
 
     /** Se pasó de pantalla dentro del capítulo: puede no cambiar la página del libro, que es de tamaño fijo. */
     fun onScreenTurned() {
-        if (active && !jumped) unpause()
+        if (resumesOnTurn && active && !waiting && !jumped) unpause()
     }
 
     fun clock(): ReadingClock {
         val idle = isIdle()
         val current = if (running && !idle) elapsed() - lastActivity else 0L
         val minutes = ((session?.durationMs ?: 0L) + current) / 60_000L
-        return ReadingClock(minutes.toInt(), session?.pages ?: 0, paused || idle)
+        return ReadingClock(minutes.toInt(), session?.pages ?: 0, paused || idle, waiting)
     }
 
     private fun isIdle() = running && elapsed() - lastActivity >= IDLE_LIMIT_MS

@@ -68,6 +68,7 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
+import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 
@@ -80,6 +81,9 @@ sealed interface Route {
     data object Settings : Route
 
     data object Appearance : Route
+
+    /** Ajustes > Lectura. */
+    data object ReadingSettings : Route
 
     data object Trash : Route
 
@@ -108,6 +112,7 @@ internal fun Route.key(): String = when (this) {
     Route.Notes -> "notes"
     Route.Settings -> "settings"
     Route.Appearance -> "appearance"
+    Route.ReadingSettings -> "reading"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
@@ -121,6 +126,7 @@ internal fun routeOf(key: String): Route {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
         "appearance" -> Route.Appearance
+        "reading" -> Route.ReadingSettings
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
@@ -276,7 +282,14 @@ private fun Screens(
                 )
             }
             entry<Route.Settings> {
-                SettingsScreen(hiltViewModel<SettingsViewModel>(), onOpenAppearance = dropUnlessResumed { open(Route.Appearance) })
+                SettingsScreen(
+                    hiltViewModel<SettingsViewModel>(),
+                    onOpenAppearance = dropUnlessResumed { open(Route.Appearance) },
+                    onOpenReading = dropUnlessResumed { open(Route.ReadingSettings) },
+                )
+            }
+            entry<Route.ReadingSettings> {
+                ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Appearance> {
                 AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })

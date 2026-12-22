@@ -235,7 +235,7 @@ private fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes de
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> Choice(
+internal fun <T> Choice(
     options: List<T>,
     selected: T,
     label: (T) -> Int,

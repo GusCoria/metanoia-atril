@@ -45,7 +45,7 @@ import org.readium.r2.shared.util.getOrElse
 import androidx.media3.common.AudioAttributes as Media3AudioAttributes
 
 /** Lectura en voz alta en curso de un libro. */
-class TtsSession(val bookId: Long, val navigator: AndroidTtsNavigator)
+class TtsSession(val bookId: Long, val navigator: AndroidTtsNavigator, val listeningMeter: SessionMeter?)
 
 /** Motivo por el que no se puede leer en voz alta, para informar al usuario (RF-TTS-002). */
 enum class TtsProblem { NO_VOICE, ENGINE, UNSUPPORTED_BOOK }
@@ -173,12 +173,15 @@ class TtsController @Inject constructor(
         }
         sessionJob?.cancel()
         listeningMeter?.suspend()
+        val newListening = replaced?.bookId != bookId
         if (listeningBookId != bookId) {
             listeningMeter = repository.getBook(bookId)?.let { readingLog.meter(it.contentHash, SessionKind.LISTEN) }
             listeningBookId = bookId
         }
+        // Saltar a otra frase no es empezar de nuevo: conserva la pausa a mano.
+        if (newListening) listeningMeter?.arm(settingsRepository.settings.first().listeningClockManual)
         listeningMeter?.onJump()
-        _session.value = TtsSession(bookId, navigator)
+        _session.value = TtsSession(bookId, navigator, listeningMeter)
         replaced?.navigator?.close()
         // La app está en primer plano; Media3 promueve el servicio a primer plano al empezar a sonar.
         context.startService(Intent(context, TtsMediaService::class.java))

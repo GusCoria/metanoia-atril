@@ -22,7 +22,7 @@ class ReadingLog @Inject constructor(
     private val writes = Mutex()
 
     fun meter(bookHash: String, kind: SessionKind) =
-        SessionMeter(SystemClock::elapsedRealtime, System::currentTimeMillis) { progress ->
+        SessionMeter(SystemClock::elapsedRealtime, System::currentTimeMillis, resumesOnTurn = kind == SessionKind.READ) { progress ->
             val session = ReadingSessionEntity(bookHash, kind, progress.startedAt, progress.durationMs, progress.pages)
             // UNDISPATCHED: se ponen en cola en el orden de llegada, y un valor antiguo no pisa a uno nuevo.
             applicationScope.launch(start = CoroutineStart.UNDISPATCHED) { writes.withLock { dao.save(session) } }

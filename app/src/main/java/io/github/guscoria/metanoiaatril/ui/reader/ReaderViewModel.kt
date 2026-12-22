@@ -172,6 +172,17 @@ class ReaderViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
 
+    /** Mide lo escuchado mientras suena la voz; null si no suena, y entonces se enseña el de lectura (docs/08, M-21). */
+    val listeningMeter: StateFlow<SessionMeter?> = ttsController.session
+        .flatMapLatest { session ->
+            if (session?.bookId != bookId) {
+                flowOf(null)
+            } else {
+                session.navigator.playback.map { playback -> session.listeningMeter.takeIf { playback.playWhenReady } }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val positions = MutableStateFlow<List<BookPosition>>(emptyList())
 
     /** El libro de este lector; no se busca en [ReaderSession], que puede tener ya el de otro lector que se está abriendo. */
@@ -425,6 +436,7 @@ class ReaderViewModel @AssistedInject constructor(
         val note = noteId?.let { noteRepository.getNote(it) }
         // Desde una nota: a su capítulo si el usuario eligió uno; si no, a su cita, o al inicio de su capítulo si no tiene.
         val start = note?.takeIf { it.linkedChapterHref == null }?.locatorJson ?: book.locatorJson
+        val settings = settingsRepository.settings.first()
         when (val result = epubOpener.open(book.fileUri.toUri())) {
             is EpubOpenResult.Success -> {
                 publication = result.publication
@@ -434,8 +446,8 @@ class ReaderViewModel @AssistedInject constructor(
                     initialLocator = note?.linkedChapterHref?.let { href -> result.publication.chapterStart(href) }
                         ?: start?.let { repository.parseLocator(bookId, it) }
                             ?.let { if (note != null && note.quote == null) it.resourceStart() else it },
-                    initialPreferences = settingsRepository.settings.first().toEpubPreferences(),
-                    readingMeter = readingLog.meter(book.contentHash, SessionKind.READ),
+                    initialPreferences = settings.toEpubPreferences(),
+                    readingMeter = readingLog.meter(book.contentHash, SessionKind.READ).apply { arm(settings.readingClockManual) },
                     savesPosition = note == null,
                 )
                 this.openBook = openBook

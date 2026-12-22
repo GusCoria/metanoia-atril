@@ -518,5 +518,5 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 - Tus datos, copiados antes y restaurados después (md5 comprobado).
 
 ### Sugerencias (no pedidas; no aprobadas, no se hicieron)
-- Una marca de chincheta en las colecciones fijadas, en la pestaña Colecciones. **Pedida por el usuario el 2026-12-22**; diseño aprobado, sin programar (`08`, M-23).
+- Una marca de chincheta en las colecciones fijadas, en la pestaña Colecciones. **Pedida por el usuario el 2026-12-22**; hecha en la 0.3.7 (`08`, M-23).
 - Las opciones de la colección (nombre, portada, fijar) también dentro de su pantalla.
