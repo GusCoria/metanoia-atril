@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,11 +27,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
@@ -57,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -64,10 +68,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,14 +86,19 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.compose.AndroidFragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Link
 
 @Composable
@@ -242,6 +254,7 @@ private fun ReaderContent(
         ) {
             ReaderFooter(
                 progress,
+                meter = state.readingMeter,
                 showChapter = !settings.scroll,
                 background = Color(palette.background),
                 content = Color(palette.text),
@@ -322,6 +335,7 @@ private fun ReaderContent(
 @Composable
 private fun ReaderFooter(
     progress: ReadingProgress,
+    meter: SessionMeter,
     showChapter: Boolean,
     background: Color,
     content: Color,
@@ -411,6 +425,7 @@ private fun ReaderFooter(
                     Text(" " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages), color = muted, style = style, maxLines = 1)
                 }
             }
+            ReadingClockButton(meter, progress, muted)
             Text(
                 stringResource(R.string.reader_progress_percent, percent),
                 color = muted,
@@ -422,6 +437,61 @@ private fun ReaderFooter(
             Spacer(Modifier.height(4.dp))
             bar()
         }
+    }
+}
+
+/** Cronómetro de esta sesión (docs/08, M-19). Un toque lo pausa y otro lo reanuda. */
+@Composable
+private fun ReadingClockButton(meter: SessionMeter, progress: ReadingProgress, muted: Color) {
+    var clock by remember(meter) { mutableStateOf(meter.clock()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Con [progress] como clave se actualiza al pasar de página; entre páginas, cada segundo y solo a la vista.
+    LaunchedEffect(meter, progress, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                clock = meter.clock()
+                delay(1_000)
+            }
+        }
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    val color = if (clock.paused) accent else muted
+    val label = stringResource(R.string.reader_clock)
+    val status = stringResource(if (clock.paused) R.string.reader_clock_paused else R.string.reader_clock_running)
+    Row(
+        Modifier
+            .padding(start = 4.dp)
+            .clip(CircleShape)
+            .background(if (clock.paused) accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(
+                onClickLabel = stringResource(if (clock.paused) R.string.reader_clock_resume else R.string.reader_clock_pause),
+                role = Role.Button,
+            ) {
+                meter.togglePause()
+                clock = meter.clock()
+            }
+            .semantics { stateDescription = status }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painterResource(if (clock.paused) R.drawable.ic_pause else R.drawable.ic_timer),
+            contentDescription = label,
+            tint = color,
+            modifier = Modifier.size(13.dp),
+        )
+        Text(
+            // Con la letra del sistema muy grande no cabe todo: la página del libro importa más que las de la sesión.
+            if (LocalDensity.current.fontScale > 1.5f) {
+                stringResource(R.string.reader_clock_minutes, clock.minutes)
+            } else {
+                pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.minutes, clock.pages)
+            },
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+        )
     }
 }
 

@@ -232,6 +232,17 @@
     <string name="reader_book_page_unknown_total">Pág. %1$d</string>
     <string name="reader_chapter_pages">%1$d/%2$d</string>
     <string name="reader_progress_percent">%1$d %%</string>
+    <plurals name="reader_clock_session">
+        <item quantity="one">%1$d min · %2$d pág.</item>
+        <item quantity="many">%1$d min · %2$d págs.</item>
+        <item quantity="other">%1$d min · %2$d págs.</item>
+    </plurals>
+    <string name="reader_clock_minutes">%1$d min</string>
+    <string name="reader_clock">Cronómetro de esta sesión</string>
+    <string name="reader_clock_running">En marcha</string>
+    <string name="reader_clock_paused">En pausa</string>
+    <string name="reader_clock_pause">Pausar</string>
+    <string name="reader_clock_resume">Reanudar</string>
     <string name="reader_progress_description">Progreso del libro: %1$d %%</string>
 
     <!-- Índice (RF-LECT-002) -->

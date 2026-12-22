@@ -107,6 +107,75 @@ class SessionMeterTest {
         assertTrue(saved.isEmpty())
     }
 
+    @Test
+    fun `pausado a mano no cuenta y otro toque sigue la misma sesion`() {
+        meter.resume()
+        meter.onMoved(1)
+        minutes(3)
+        meter.togglePause()
+        minutes(5)
+        assertEquals(ReadingClock(3, pages = 0, paused = true), meter.clock())
+        meter.togglePause()
+        minutes(2)
+        assertEquals(ReadingClock(5, pages = 0, paused = false), meter.clock())
+        meter.suspend()
+        assertEquals(SessionProgress(START, 5 * 60_000L, pages = 0), saved.values.single())
+    }
+
+    @Test
+    fun `pasar de pagina reanuda y cuenta esa pagina`() {
+        meter.resume()
+        meter.onMoved(18)
+        minutes(1)
+        meter.togglePause()
+        minutes(1)
+        meter.onMoved(18) // Se repagina: sigue en la misma.
+        assertTrue(meter.clock().paused)
+        meter.onMoved(19)
+        assertEquals(ReadingClock(1, pages = 1, paused = false), meter.clock())
+    }
+
+    @Test
+    fun `saltar no reanuda pero pasar de pantalla si`() {
+        meter.resume()
+        meter.onMoved(18)
+        minutes(1)
+        meter.togglePause()
+        meter.onJump()
+        meter.onScreenTurned()
+        meter.onMoved(20)
+        meter.onMoved(300) // Enlace interno, sin aviso.
+        assertTrue(meter.clock().paused)
+        meter.onScreenTurned()
+        assertEquals(false, meter.clock().paused)
+    }
+
+    @Test
+    fun `la pausa a mano sobrevive a la voz y a salir de la app`() {
+        meter.resume()
+        meter.onMoved(1)
+        minutes(1)
+        meter.togglePause()
+        meter.suspend()
+        meter.onMoved(2) // La pasa la voz.
+        meter.resume()
+        minutes(1)
+        assertEquals(ReadingClock(1, pages = 0, paused = true), meter.clock())
+    }
+
+    @Test
+    fun `a los diez minutos se enseña en pausa y un toque empieza otra sesion`() {
+        meter.resume()
+        meter.onMoved(1)
+        minutes(3)
+        meter.onMoved(2)
+        minutes(10)
+        assertEquals(ReadingClock(3, pages = 1, paused = true), meter.clock())
+        meter.togglePause()
+        minutes(1)
+        assertEquals(ReadingClock(1, pages = 0, paused = false), meter.clock())
+    }
+
     private companion object {
         const val START = 1_000_000L
     }

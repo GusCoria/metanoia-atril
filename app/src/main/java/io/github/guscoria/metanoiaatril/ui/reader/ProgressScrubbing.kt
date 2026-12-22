@@ -31,7 +31,8 @@ internal fun Modifier.progressScrubbing(
     val haptics = LocalHapticFeedback.current
     return pointerInput(key) {
         awaitEachGesture {
-            val down = awaitFirstDown()
+            // El toque en el cronómetro ya viene consumido, pero mantenerlo pulsado también debe mover la barra.
+            val down = awaitFirstDown(requireUnconsumed = false)
             if (!isHeld(down)) return@awaitEachGesture
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             onMove(start().coerceIn(0f, 1f))

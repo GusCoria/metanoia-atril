@@ -22,6 +22,7 @@ import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
+import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
@@ -59,6 +60,7 @@ sealed interface ReaderUiState {
         val centerTaps: Flow<Unit>,
         val settingsGestures: Flow<Unit>,
         val progress: StateFlow<ReadingProgress>,
+        val readingMeter: SessionMeter,
         /** Páginas del libro, para ir a cualquiera desde la barra de progreso; vacía hasta que Readium las calcula. */
         val positions: StateFlow<List<BookPosition>>,
         val picking: StateFlow<SentencePick?>,
@@ -445,6 +447,7 @@ class ReaderViewModel @AssistedInject constructor(
                     centerTaps = openBook.centerTaps,
                     settingsGestures = openBook.settingsGestures,
                     progress = openBook.progress,
+                    readingMeter = openBook.readingMeter,
                     positions = positions,
                     picking = openBook.picking,
                     selecting = openBook.selecting,

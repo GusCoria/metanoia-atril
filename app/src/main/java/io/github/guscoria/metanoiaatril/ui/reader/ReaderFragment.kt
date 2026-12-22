@@ -137,6 +137,11 @@ class ReaderFragment : Fragment() {
         initialPreferences = book.preferences,
         paginationListener = object : EpubNavigatorFragment.PaginationListener {
             override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                val previous = book.progress.value
+                // Con otro total, es que se repaginó o cambió el capítulo: de eso se entera por la página del libro.
+                if (previous.chapterPages == totalPages && previous.chapterPage?.let { abs(it - pageIndex - 1) } == 1) {
+                    book.readingMeter.onScreenTurned()
+                }
                 book.progress.update { it.copy(chapterPage = pageIndex + 1, chapterPages = totalPages) }
             }
         },

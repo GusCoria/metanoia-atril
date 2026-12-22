@@ -1,6 +1,6 @@
 # Registro de sesiones de lectura (2026-12-17)
 
-Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, aprobado: `08-diseno.md`). De momento **solo se guardan**; no hay pantallas. No salen del dispositivo. El cronómetro del lector llega antes de la Fase 7; el resumen y las metas, en la Fase 9 (`08`, M-18 y M-19).
+Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, aprobado: `08-diseno.md`). No salen del dispositivo. El cronómetro del pie del lector ya enseña la sesión en curso; el resumen y las metas, en la Fase 9 (`08`, M-18 y M-19).
 
 ## Reglas confirmadas por el usuario
 | Regla | Cómo queda |
@@ -13,6 +13,8 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 ## Detalles (propuestas aplicadas, revisables)
 - Se lee mientras el lector está en primer plano con la pantalla encendida. Si la voz suena, cuenta como escuchado, nunca como las dos cosas. Con la voz en pausa y el libro a la vista, cuenta como leído.
 - El tiempo fuera de la app no cuenta. Al volver antes de diez minutos sigue la misma sesión; después, empieza otra. Girar la pantalla no la parte.
+- Cronómetro (confirmado, `08`, M-19): se pausa tocando el tiempo del pie; lo reanuda otro toque o pasar de página. A los diez minutos en la misma página se enseña en pausa y se descuentan esos minutos, así que la cifra baja a la última contada. Volver a abrir el libro empieza otra sesión.
+- Aprobado y sin programar (`08`, M-20 a M-22): inicio automático o manual, cronómetro de la voz en el pie y paso a horas.
 - Los saltos (índice, marca, barra de progreso, enlaces internos) no suman páginas. Volver atrás y repetir páginas no las cuenta dos veces.
 - Una sesión que pasa de medianoche pertenece entera al día en que empezó.
 
@@ -27,6 +29,7 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 - Lo alimentan `ReaderFragment` (lectura) y `TtsController` (voz).
 
 ## Verificación
+- Cronómetro (2026-12-22): pruebas unitarias de pausa, reanudación, saltos, voz y diez minutos. En emulador: tocar, pasar de página, saltar con la barra en pausa, mantener pulsado el tiempo para mover la barra, letra del sistema a 1,3 y 2 (a más de 1,5 solo salen los minutos), la voz con el cronómetro en pausa y el paso del primer minuto.
 - Pruebas unitarias de `SessionMeter` y una instrumentada de la tabla.
 - En emulador (API 37): migración desde la versión 3 con libros reales; lectura, salida breve, giro, voz con la pantalla apagada, pausa, salto desde el índice y cierre forzado.
 - Sin probar en emulador: la espera real de diez minutos (cubierta por las pruebas unitarias) y un teléfono real.

@@ -143,10 +143,32 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-16 | **La voz y las metas de tiempo** | Ajuste «Sumar la voz al tiempo leído», apagado al principio: apagado, las metas cuentan solo la lectura (R). El resumen enseña siempre lo leído y lo escuchado por separado. Con él llega «Lectura» a Ajustes (M-11). |
 | M-17 | **Nombre de una voz** | Mantenerla pulsada en Ajustes › Voz, con una línea que lo explica: «Mantén pulsada una para ponerle nombre» (R). |
 | M-18 | **Cuándo, las estadísticas y metas** | Después de la Fase 6 (R), como **Fase 9**: la Fase 8 ya era importación Markdown y DSL, accesibilidad y publicación (`03`, §8). Va antes de la Fase 8. El número lo puse yo al ver el choque. |
-| M-19 | **Cronómetro de lectura** (petición del usuario) | Cuenta solo mientras se lee dentro de Atril, sin la voz, y también se pausa a mano. Se pausa solo tras 10 minutos en la misma página (`09`). Enseña esta sesión, tiempo y páginas, en el pie, junto a la página (R). Se hace ahora, con lo pequeño (R). **Propuesta, sin confirmar:** pausar y reanudar tocando el tiempo del pie; lo pausado no cuenta en las estadísticas; mientras suena la voz no avanza, porque ese tiempo es escuchado. |
+| M-19 | **Cronómetro de lectura** (petición del usuario) | Cuenta solo mientras se lee dentro de Atril, sin la voz, y también se pausa a mano. Se pausa solo tras 10 minutos en la misma página (`09`). Enseña esta sesión, tiempo y páginas, en el pie, junto a la página (R). Se hace ahora, con lo pequeño (R). **Pausa a mano, confirmada (usuario, 2026-12-22) y hecha:** tocar el tiempo del pie pausa y otro toque reanuda; pasar de página también reanuda, por si se olvidó, pero un salto (índice, marca, barra) no. En pausa cambia el icono y se resalta, sin aviso encima del texto. Lo pausado no cuenta en las estadísticas; una pausa de diez minutos o más empieza otra sesión (`09`). Mientras suena la voz no avanza, porque ese tiempo es escuchado. |
 
 **Cambia un requisito:** RF-TTS-002 y RF-TTS-003 siguen (probar voces con la misma velocidad y tono, sin elegir la probada), pero la elección pasa a ser entre voces fijadas (M-7 a M-9), aprobado por el usuario.
 
 **Maqueta actualizada (2026-12-22):** `diseno/atril-aves.html` ya muestra lo que tiene la app 0.3.5 con el estado «Ya existe» y dibuja M-1 a M-12: colecciones en su pestaña, con sus opciones y su pantalla; varios libros a la vez; la barra del lector con seis iconos; la marca; la selección con siete acciones; la hoja de un resaltado de la app; el selector de color propio; la voz con «Del sistema» y nombre propio; Ajustes con sus interruptores; y Contacto. Las notas siguen el tema y la biblioteca ya no lleva cinta, como en la tabla de arriba. Con M-15 a M-19 (2026-12-22) se añadieron la gráfica de la Biblioteca, el cronómetro y la Fase 9. En «Lo que falta decidir» quedan la pausa a mano del cronómetro y los datos de contacto.
 
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
+
+## Cronómetro, colecciones fijadas y letras (2026-12-22)
+**Diseño aprobado por el usuario; sin programar.** Está dibujado en `diseno/atril-aves.html` con el estado «Aprobada».
+
+| # | Tema | Decisión |
+|---|---|---|
+| M-20 | **Cronómetro automático o manual** | Ajustes › Lectura: «Al abrir un libro» y «Al leer con voz», cada uno Automático o Manual; los dos en Automático al principio. En Manual, el pie enseña «Empezar» y pasar de página no lo pone en marcha. Sin «Empezar», ese rato queda fuera de las estadísticas y metas, como lo pausado. Adelanta «Lectura» (M-11). |
+| M-21 | **Cronómetro con la voz** | Mientras suena, el pie enseña el icono de los audífonos, el tiempo escuchado y las páginas («5 min · 3 págs.»). Al parar vuelve el de lectura. Cambia M-19, que lo dejaba parado; se sigue guardando aparte de lo leído (M-16). |
+| M-22 | **Horas** | A los 60 minutos, los dos cronómetros pasan a horas para ahorrar espacio: «1 h». Después, «1 h 05», sin «min» (el formato de los minutos es propuesta mía). |
+| M-23 | **Colecciones fijadas** | Un alfiler sobre la portada y, en la lista, a la derecha. Solo informa; se fija donde siempre (`11`, T-3). TalkBack dice «fijada». |
+| M-24 | **Letra del lector** | Ajustes › Letra: sugeridas (las cinco de hoy y Newsreader) y «Tus letras», con «Importar letra» (TTF u OTF), muestra antes de añadir, nombre y alfiler. El lector enseña «Del libro» y las fijadas. Al actualizar quedan fijadas las cinco de hoy; una importada, también. Para eliminar la que está en uso, antes se elige otra. Retoma lo aplazado de RF-LECT-006. |
+| M-25 | **Letra de la app** | Opción para cambiar la tipografía de toda la app, aparte de la del libro, con las letras que ya trae. **El usuario dirá después cuáles quedan por defecto.** Usar también las importadas es una idea para más adelante, no aprobada. Detalles propuestos por mí: entra en Ajustes › Letra y empieza en «De Atril», la combinación de hoy. |
+
+**Orden:** M-20 a M-23 ahora, con lo pequeño. M-24 después de las voces fijadas (M-7), porque funciona igual. M-25 no tiene momento fijado; propuesta: junto a M-24.
+
+**Visto en el código (sin tocar nada):**
+- `SessionMeter` reanuda al pasar de página. La voz pasa páginas sola: si el cronómetro de la voz se pausa a mano, esa regla lo reanudaría sin querer.
+- `TtsController` guarda el medidor de la voz en privado; el pie necesita poder leerlo.
+- Newsreader está puesta directamente en `BookCover`, `NotesScreen` (dos sitios) y `ReaderScreen`, además de `Typography.kt`: M-25 debe alcanzarlos.
+- OpenDyslexic, AccessibleDfA e iA Writer Duo vienen dentro de Readium, en `assets/readium/`: no hay que descargarlas.
+
+**Por comprobar antes de M-24:** cómo cargar en Readium una letra guardada en el teléfono y cómo se ven la negrita y la cursiva si solo se importa un archivo.

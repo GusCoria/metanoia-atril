@@ -81,8 +81,8 @@ Etapa 8 (`11`). Del 19 al 23 pasaron en el emulador y en el teléfono. **Instala
 22. Colecciones: cuadrícula con la pila de portadas. En el ⋮ de una colección, «Elegir portada» → una foto de la galería, también una vertical hecha con la cámara: sale recortada y derecha. «Usar las portadas de sus libros» la quita.
 23. Eliminar una colección con imagen y «Deshacer»: vuelve con su imagen.
 
-## Cambios del APK 0.3.5 (pendiente, 2026-12-22)
-Colecciones a juego, encuadre, colecciones en la barra y fijadas (`11`). Comprobados en el emulador; faltan en el teléfono. **Instala encima de la 0.3.4 sin desinstalar:** la base de datos pasa a v16; tus colecciones siguen, pero sin fijar.
+## Cambios del APK 0.3.5 (pasaron, usuario, 2026-12-22)
+Colecciones a juego, encuadre, colecciones en la barra y fijadas (`11`). Comprobados en el emulador; del 24 al 33 pasaron en el teléfono. **Instala encima de la 0.3.4 sin desinstalar:** la base de datos pasa a v16; tus colecciones siguen, pero sin fijar.
 24. Colecciones: título grande con filete doble, y debajo de cada portada el nombre y «N libros», sin ⋮. Una colección vacía se ve como tela con su nombre.
 25. Mantener pulsada una colección: hoja con «Fijar en la biblioteca», «Cambiar nombre», «Elegir portada», «Eliminar» y, si tiene imagen, «Usar las portadas de sus libros».
 26. «Elegir portada» → una foto: se abre «Ajustar portada». Moverla con un dedo y **ampliarla con dos** (esto no se pudo probar en el emulador). «Usar»: la portada es justo lo que quedaba en el marco.
@@ -93,3 +93,8 @@ Colecciones a juego, encuadre, colecciones en la barra y fijadas (`11`). Comprob
 31. En Colecciones, mantener pulsada una → «Fijar en la biblioteca»: su chip sale en la biblioteca y filtra como antes. «Dejar de fijar» lo quita (si su filtro está puesto, el chip sigue hasta tocar «Todos»).
 32. Tocar una colección: se abre con sus libros, en tu orden y vista. «Seleccionar libros» ofrece solo los que faltan. Atrás vuelve a Colecciones.
 33. Dentro de una colección, mantener pulsado un libro: la hoja no tiene «Seleccionar varios» y sí «Quitar de esta colección». Quitarlo: desaparece de ella, pero sigue en la biblioteca.
+
+## Cambios del APK 0.3.6 (pasaron, usuario, 2026-12-22)
+El 34 y el 35 pasaron en el teléfono.
+34. Cronómetro en el pie del lector: tiempo y páginas de esta sesión. Tocarlo lo pausa (se resalta) y otro toque lo reanuda. En pausa, ir a un capítulo desde el índice no lo reanuda; pasar de página sí.
+35. Con la voz sonando, el tiempo no avanza. En modo sin distracciones, sale y se oculta con los controles.
