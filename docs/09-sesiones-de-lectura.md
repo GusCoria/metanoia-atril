@@ -1,6 +1,6 @@
 # Registro de sesiones de lectura (2026-12-17)
 
-Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, aprobado: `08-diseno.md`). De momento **solo se guardan**; no hay pantallas. No salen del dispositivo.
+Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, aprobado: `08-diseno.md`). De momento **solo se guardan**; no hay pantallas. No salen del dispositivo. El cronómetro del lector llega antes de la Fase 7; el resumen y las metas, en la Fase 9 (`08`, M-18 y M-19).
 
 ## Reglas confirmadas por el usuario
 | Regla | Cómo queda |
@@ -8,7 +8,7 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 | Qué se guarda | Libro, inicio, duración y páginas avanzadas |
 | Pausa | Diez minutos o más sin cambiar de página no cuentan |
 | Página | La del pie del lector ("Pág. 18 de 714"): las posiciones de Readium, que no cambian con la letra |
-| Voz | Lo escuchado se guarda aparte de lo leído (`LISTEN` y `READ`) |
+| Voz | Lo escuchado se guarda aparte de lo leído (`LISTEN` y `READ`). Un ajuste, apagado al principio, lo sumará a las metas de tiempo (`08`, M-16) |
 
 ## Detalles (propuestas aplicadas, revisables)
 - Se lee mientras el lector está en primer plano con la pantalla encendida. Si la voz suena, cuenta como escuchado, nunca como las dos cosas. Con la voz en pausa y el libro a la vista, cuenta como leído.

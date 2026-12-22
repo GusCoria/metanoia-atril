@@ -114,11 +114,14 @@ Fuente de diccionarios gratuitos sugerida (no incluida): FreeDict (140+ dicciona
 | 6 | Mis marcadores y resaltados (gestión completa) |
 | 7 | Copias de seguridad, restauración y migraciones protegidas |
 | 8 | Importación Markdown, DSL, accesibilidad, pulido y publicación (GitHub + Obtainium) |
+| 9 | Estadísticas y metas: tiempo leído y escuchado, libros terminados y metas, desde un icono en la Biblioteca (`08`, M-15 a M-18). Va después de la 6 y antes de la 8 |
 
 **Orden aprobado (usuario, 2026-12-21)**, con las Fases 1 a 4 terminadas:
 1. Arreglos pequeños en un solo APK: aviso de falta de espacio, «Cancelar» al importar y prueba automática del importador. **Hecho** (APK 0.3.3, `11`, «Arreglos pequeños»). Las portadas sin imagen ya tenían su título.
 2. Fase 7, copias de seguridad, **antes** del diccionario. Primera etapa: copia manual a una carpeta elegida y restauración con vista previa.
 3. Fase 5 (diccionario) y después la Fase 6.
+
+**Orden revisado (usuario, 2026-12-22, `08`, M-13, M-18 y M-19):** antes de la Fase 7, lo pequeño: voces fijadas, contacto y donaciones, el interruptor de «Poner marca» y el cronómetro del lector. Después, Fases 7, 5, 6, 9 y 8.
 
 Después de los arreglos y antes de las copias (usuario, 2026-12-21): elegir varios libros a la vez y la portada de las colecciones (`11`, etapa 8). **Hecho** (2026-12-21).
 

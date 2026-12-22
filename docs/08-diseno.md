@@ -55,12 +55,12 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Archivos de los libros | Se siguen copiando (RF-IMP-002), no se guarda solo la referencia. "Libro que no está" es para la carpeta externa |
 | Fichas de notas | Siguen el tema elegido, no son siempre oscuras. Sin DM Sans |
 | Guardar notas | Automático, sin botón (RF-NOT-010). La ficha muestra el capítulo. Sin texto propio, el título sale de la cita |
-| Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Las sesiones ya se registran (`09-sesiones-de-lectura.md`); faltan las pantallas |
+| Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Las sesiones ya se registran (`09-sesiones-de-lectura.md`); faltan las pantallas. El cronómetro llega con lo pequeño (M-19); el resumen y las metas, en la Fase 9, desde un icono en la Biblioteca (M-15, M-18) |
 | Portadas | Las reales, con un lomo sutil como mucho. Sin portada: el título sobre un color liso (RF-IMP-003) |
 | Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
 | Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
-| Barra inferior | Biblioteca, Notas y Ajustes (docs/10); lateral en pantallas anchas. Marcadores llegará en la Fase 6 |
+| Barra inferior | Biblioteca, Colecciones, Notas y Ajustes; lateral en pantallas anchas. Marcadores llegará en la Fase 6 (M-1) |
 | Colecciones | A juego con la biblioteca: cabecera con filete doble, cuadrícula o lista, fichas con nombre y número de libros, hoja de opciones al mantener pulsada (con «Fijar en la biblioteca»); tocar una muestra sus libros en una pantalla propia. Es una pestaña de la barra inferior desde el 2026-12-22. Portada: la imagen elegida y encuadrada por el usuario o una pila de las de sus libros; vacía, tela con su nombre (`11`, etapa 8 y «Colecciones a juego», 2026-12-22) |
 
 **Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.
@@ -115,9 +115,8 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 **Siguen en pie** las diferencias de la tabla «Cambios sobre la maqueta».
 
 **Pendiente de decidir:**
-1. En qué fase entran las estadísticas, y si se abren desde un icono en la biblioteca.
-2. Si la voz suma a la meta de tiempo.
-3. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
+1. Cómo se pausa el cronómetro a mano (M-19). Propuesta: tocar el tiempo en el pie del lector.
+2. Los datos de contacto: el correo de Atril y el enlace de PayPal (M-12).
 
 **Pendiente de hacer:** imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho). Las portadas sin imagen ya muestran su título en la cuadrícula desde el 2026-12-18 (tela con filete, arriba).
 
@@ -136,11 +135,18 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-8 | **Voz: al actualizar** | La voz ya elegida en cada idioma queda fijada y elegida (R). |
 | M-9 | **Voz: chip «Del sistema»** | Primero entre las fijadas, para volver siempre a la voz predeterminada (R). |
 | M-10 | **Voz: propuestas de la maqueta** | Aprobadas las tres (R): al cambiar de voz mientras se escucha, la frase en curso se repite con la voz nueva; nombre propio para cada voz desde Ajustes; frase de prueba fija por idioma y, para un idioma sin frase, su nombre en ese idioma («Deutsch»). |
-| M-11 | **«Lectura» en Ajustes** | No por ahora (R): se crea cuando tenga algo propio, como «Sumar la voz al tiempo leído». |
+| M-11 | **«Lectura» en Ajustes** | No por ahora (R): se crea cuando tenga algo propio, como «Sumar la voz al tiempo leído». Llega con la Fase 9 (M-16). |
 | M-12 | **Contacto y donaciones** | GitHub (`GusCoria/metanoia-atril`, público), un enlace de donación de PayPal y un correo creado solo para la app. La pantalla se prepara ya; **el enlace de PayPal y el correo los da el usuario antes de distribuir la app** (pendiente). Mientras falten, sus filas no salen. |
-| M-13 | **Orden** | Actualizar la maqueta; luego lo pequeño (voz fijada, contacto y donaciones, interruptor de la marca); después Fase 7 (copias), Fase 5 (diccionario) y Fase 6 (Mis marcadores, con los colores propios) (R). |
+| M-13 | **Orden** | Actualizar la maqueta; luego lo pequeño (voz fijada, contacto y donaciones, interruptor de la marca y cronómetro, M-19); después Fase 7 (copias), Fase 5 (diccionario), Fase 6 (Mis marcadores, con los colores propios) y Fase 9 (estadísticas y metas, M-18) (R). |
 | M-14 | **Archivo de referencia** | Los cambios de la v2 pasan a `diseno/atril-aves.html`, que sigue siendo la referencia, y la v2 se borra. |
+| M-15 | **Dónde entran las estadísticas** | Un icono de gráfica arriba en la Biblioteca, junto a buscar, filtrar y vista (R). |
+| M-16 | **La voz y las metas de tiempo** | Ajuste «Sumar la voz al tiempo leído», apagado al principio: apagado, las metas cuentan solo la lectura (R). El resumen enseña siempre lo leído y lo escuchado por separado. Con él llega «Lectura» a Ajustes (M-11). |
+| M-17 | **Nombre de una voz** | Mantenerla pulsada en Ajustes › Voz, con una línea que lo explica: «Mantén pulsada una para ponerle nombre» (R). |
+| M-18 | **Cuándo, las estadísticas y metas** | Después de la Fase 6 (R), como **Fase 9**: la Fase 8 ya era importación Markdown y DSL, accesibilidad y publicación (`03`, §8). Va antes de la Fase 8. El número lo puse yo al ver el choque. |
+| M-19 | **Cronómetro de lectura** (petición del usuario) | Cuenta solo mientras se lee dentro de Atril, sin la voz, y también se pausa a mano. Se pausa solo tras 10 minutos en la misma página (`09`). Enseña esta sesión, tiempo y páginas, en el pie, junto a la página (R). Se hace ahora, con lo pequeño (R). **Propuesta, sin confirmar:** pausar y reanudar tocando el tiempo del pie; lo pausado no cuenta en las estadísticas; mientras suena la voz no avanza, porque ese tiempo es escuchado. |
 
 **Cambia un requisito:** RF-TTS-002 y RF-TTS-003 siguen (probar voces con la misma velocidad y tono, sin elegir la probada), pero la elección pasa a ser entre voces fijadas (M-7 a M-9), aprobado por el usuario.
+
+**Maqueta actualizada (2026-12-22):** `diseno/atril-aves.html` ya muestra lo que tiene la app 0.3.5 con el estado «Ya existe» y dibuja M-1 a M-12: colecciones en su pestaña, con sus opciones y su pantalla; varios libros a la vez; la barra del lector con seis iconos; la marca; la selección con siete acciones; la hoja de un resaltado de la app; el selector de color propio; la voz con «Del sistema» y nombre propio; Ajustes con sus interruptores; y Contacto. Las notas siguen el tema y la biblioteca ya no lleva cinta, como en la tabla de arriba. Con M-15 a M-19 (2026-12-22) se añadieron la gráfica de la Biblioteca, el cronómetro y la Fase 9. En «Lo que falta decidir» quedan la pausa a mano del cronómetro y los datos de contacto.
 
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
