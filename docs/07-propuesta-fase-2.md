@@ -79,6 +79,7 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 | Requisito | Cómo queda |
 |---|---|
 | Idioma (RF-TTS-002) | El de los metadatos del EPUB; si no lo declara, el del dispositivo |
+| Elegir y probar voz | **Sustituido en la 0.3.8 por las voces fijadas (`08`, M-7 a M-10).** Las filas de abajo sobre elegir y probar describen lo anterior |
 | Elegir voz (RF-TTS-002) | Pestaña "Voz" del panel "Aa": voces instaladas para el idioma del libro. Se recuerda una por idioma, para todos los libros |
 | Sin voz instalada (RF-TTS-002) | Aviso con los pasos y un botón a los ajustes de voz de Android. También avisa si falla el motor o el libro no tiene texto |
 | Prueba de voz (RF-TTS-003) | Lee la frase de la marca (o el título) con la velocidad y el tono actuales. Probar no elige la voz. Pausa la lectura en curso |

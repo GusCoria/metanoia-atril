@@ -19,4 +19,20 @@ class ReaderSettingsTest {
         val changed = original.withTextOverride { it.copy(justify = false) }
         assertEquals(original.copy(justify = false, publisherStyles = false), changed)
     }
+
+    @Test
+    fun `dejar de fijar la voz elegida vuelve a la del sistema sin tocar las demas`() {
+        val settings = ReaderSettings(ttsVoices = mapOf("es" to "a", "fr" to "c"), pinnedVoices = setOf("a", "b", "c"))
+        val changed = settings.withVoicePinned("a", pinned = false)
+        assertEquals(setOf("b", "c"), changed.pinnedVoices)
+        assertEquals(mapOf("fr" to "c"), changed.ttsVoices)
+        assertEquals(settings.ttsVoices, settings.withVoicePinned("b", pinned = false).ttsVoices)
+    }
+
+    @Test
+    fun `una voz sin nombre vuelve a su numero`() {
+        val named = ReaderSettings().withVoiceName("a", " Lucía ")
+        assertEquals(mapOf("a" to "Lucía"), named.voiceNames)
+        assertEquals(emptyMap<String, String>(), named.withVoiceName("a", " ").voiceNames)
+    }
 }

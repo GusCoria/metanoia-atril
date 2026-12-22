@@ -1,5 +1,8 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -25,7 +29,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,14 +40,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 
 /**
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
- * lateral de toda la altura, para horizontal (S-6).
+ * lateral de toda la altura, para horizontal (S-6). Con [expandable], arrastrar el asa la sube hasta arriba.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -49,10 +57,23 @@ internal fun ReaderSheet(
     onDismiss: () -> Unit,
     maxHeightFraction: Float,
     side: Boolean = false,
+    expandable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // Altura de la ventana real (no de la pantalla): correcto también en ventana múltiple.
-    val maxHeight = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * maxHeightFraction).toDp() }
+    val density = LocalDensity.current
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val base = windowHeight * maxHeightFraction
+    val full = if (expandable && !side) windowHeight - WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat() else base
+    val threshold = with(density) { DRAG_THRESHOLD.toPx() }
+    var expanded by remember { mutableStateOf(false) }
+    var dragged by remember { mutableFloatStateOf(0f) }
+    // Sigue al dedo y, al soltarla, va hasta arriba o vuelve a su altura.
+    val height by animateFloatAsState(
+        ((if (expanded) full else base) - dragged).coerceIn(base, full),
+        if (dragged == 0f) spring() else snap(),
+    )
+    val heightDp = with(density) { height.toDp() }
     Surface(
         modifier = if (side) {
             Modifier
@@ -62,14 +83,33 @@ internal fun ReaderSheet(
                 .fillMaxWidth(SIDE_PANEL_WIDTH_FRACTION)
                 .widthIn(max = 560.dp)
         } else {
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(max = maxHeight)
+            Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = if (height > base) heightDp else 0.dp, max = heightDp)
         },
         shape = if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 12.dp,
     ) {
         Column(if (side) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
-            DragHandle(onDismiss)
+            DragHandle(
+                onDismiss = onDismiss,
+                onDrag = { dragged += it },
+                onDragEnd = {
+                    when {
+                        dragged < -threshold -> expanded = full > base
+                        expanded && dragged in threshold..(full - base + threshold) -> expanded = false
+                        dragged > threshold -> onDismiss()
+                    }
+                    dragged = 0f
+                },
+                // Para TalkBack, que no puede arrastrar.
+                modifier = if (full == base) {
+                    Modifier
+                } else {
+                    Modifier.semantics {
+                        if (expanded) collapse { expanded = false; true } else expand { expanded = true; true }
+                    }
+                },
+            )
             content()
         }
     }
@@ -77,18 +117,17 @@ internal fun ReaderSheet(
 
 /** Se cierra deslizándola hacia abajo o tocándola, para no depender del gesto. */
 @Composable
-private fun DragHandle(onDismiss: () -> Unit) {
-    val threshold = with(LocalDensity.current) { DISMISS_DRAG.toPx() }
-    var dragged by remember { mutableFloatStateOf(0f) }
+private fun DragHandle(onDismiss: () -> Unit, onDrag: (Float) -> Unit, onDragEnd: () -> Unit, modifier: Modifier = Modifier) {
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val close = stringResource(R.string.action_close)
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onVerticalDrag = { _, amount -> dragged += amount },
-                    onDragEnd = { if (dragged > threshold) onDismiss() },
+                    onVerticalDrag = { _, amount -> onDrag(amount) },
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragEnd() },
                 )
             }
             .clickable(role = Role.Button, onClick = onDismiss)
@@ -105,4 +144,4 @@ private fun DragHandle(onDismiss: () -> Unit) {
 }
 
 private const val SIDE_PANEL_WIDTH_FRACTION = 0.5f
-private val DISMISS_DRAG = 48.dp
+private val DRAG_THRESHOLD = 48.dp

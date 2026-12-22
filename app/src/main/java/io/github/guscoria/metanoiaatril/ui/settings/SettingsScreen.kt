@@ -50,9 +50,9 @@ import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto, cronómetro de lectura y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, voces, cronómetro de lectura y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, onOpenReading: () -> Unit) {
+fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, onOpenVoices: () -> Unit, onOpenReading: () -> Unit) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
@@ -61,9 +61,10 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, o
     Scaffold(topBar = { SectionTopBar(stringResource(R.string.settings_title)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SettingsEntry(R.drawable.ic_settings, R.string.settings_appearance, theme?.let { stringResource(it.label) }, onOpenAppearance)
+            SettingsEntry(R.drawable.ic_headphones, R.string.settings_tab_voice, stringResource(R.string.settings_voice_detail), onOpenVoices)
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
-            touchSounds?.let { SoundsEntry(it, viewModel::setTouchSounds) }
+            touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
         }
     }
 
@@ -94,16 +95,16 @@ private fun SettingsEntry(@DrawableRes icon: Int, @StringRes title: Int, value: 
 }
 
 @Composable
-private fun SoundsEntry(enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchEntry(@DrawableRes icon: Int, @StringRes title: Int, @StringRes detail: Int, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_sound), contentDescription = null)
+        Icon(painterResource(icon), contentDescription = null)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Text(stringResource(R.string.settings_touch_sounds), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             Text(
-                stringResource(R.string.settings_touch_sounds_detail),
+                stringResource(detail),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -133,7 +134,7 @@ fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) {
+internal fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) {
     TopAppBar(
         title = { Text(stringResource(title)) },
         navigationIcon = {

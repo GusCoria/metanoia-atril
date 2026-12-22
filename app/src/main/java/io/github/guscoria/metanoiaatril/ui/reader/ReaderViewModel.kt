@@ -31,6 +31,7 @@ import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.tts.TtsController
 import io.github.guscoria.metanoiaatril.tts.TtsProblem
 import io.github.guscoria.metanoiaatril.tts.speechLocale
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,7 +70,7 @@ sealed interface ReaderUiState {
         val tappedHighlight: StateFlow<TappedHighlight?>,
         val selectionArea: StateFlow<RectF?>,
         val toc: List<TocEntry>,
-        val voice: VoicePanelBook,
+        val language: Locale,
     ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
@@ -467,11 +468,7 @@ class ReaderViewModel @AssistedInject constructor(
                     tappedHighlight = openBook.tappedHighlight,
                     selectionArea = openBook.selectionArea,
                     toc = result.publication.tableOfContents.toTocEntries(),
-                    voice = VoicePanelBook(
-                        language = result.publication.speechLocale,
-                        sample = { mark.value?.text?.highlight?.take(SAMPLE_MAX_CHARS) ?: book.title },
-                        onBeforeTest = ttsController::pause,
-                    ),
+                    language = result.publication.speechLocale,
                 )
                 if (openBook.savesPosition) viewModelScope.launch {
                     // Si ya estaba terminado, no se vuelve a avisar.
@@ -505,7 +502,6 @@ class ReaderViewModel @AssistedInject constructor(
 
     private companion object {
         const val TAG = "ReaderViewModel"
-        const val SAMPLE_MAX_CHARS = 200
     }
 }
 

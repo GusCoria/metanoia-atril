@@ -107,3 +107,23 @@ Cronómetro y colecciones fijadas (`08`, M-20 a M-23). Sustituye al punto 35: ah
 39. «Al leer con voz» en Manual: al darle a escuchar, el pie dice «Empezar».
 40. **Pendiente.** Leer o escuchar una hora seguida: «1 h» y después «1 h 01».
 41. Colecciones: las fijadas llevan un alfiler, en cuadrícula sobre la portada y en lista a la derecha.
+
+## Cambios del APK 0.3.8 (pasaron, usuario, 2026-12-22)
+Del 42 al 47 pasaron. El usuario encontró voces repetidas y pidió separarlas por idioma en el lector (`08`, M-26 y M-27).
+Voces fijadas (`08`, M-7 a M-10 y M-17).
+42. Tras instalar encima: en el lector, «Aa» › Voz, la voz que ya usabas sale fijada y elegida. «Del sistema» va primero.
+43. Ajustes › Voz: desplegar un idioma y tocar una voz: suena una frase y la fila se resalta. Otro toque la detiene. Probarla no la fija ni la elige.
+44. Tocar el alfiler: la voz sale como opción en el lector, para libros de ese idioma. Quitárselo a la que está en uso vuelve a «Del sistema».
+45. Mantener pulsada una voz: ponerle nombre. Sale con él en Ajustes y en el lector. Vacío, vuelve a su número.
+46. Escuchando, cambiar de voz en el lector: la frase en curso se repite con la nueva.
+47. Sin voces fijadas en el idioma del libro: «Fijar voces en Ajustes» abre Ajustes › Voz, y Atrás vuelve al libro.
+
+## Cambios del APK 0.3.9 (pasaron, usuario, 2026-12-22)
+Del 48 al 53 pasaron. En el 48 siguen saliendo las repetidas que el usuario había nombrado, como se esperaba (`08`, M-26). El 40 (0.3.7) sigue pendiente.
+Voces sin repetir, voces fijadas por idioma y panel «Aa» hasta arriba (`08`, M-26 a M-28).
+48. Ajustes › Voz: desplegar un idioma y probar sus voces: ninguna suena igual que otra. Las que ya tenías fijadas o con nombre siguen ahí. Los números pueden haber cambiado.
+49. «Mostrar todas las fijadas» empieza apagado: en el lector, «Aa» › Voz enseña solo las fijadas del idioma del libro, con el nombre del idioma encima.
+50. Encenderlo: salen todas las fijadas, separadas por idioma y con el del libro primero.
+51. Escuchando un libro en español, elegir una voz de otro idioma: repite la frase con ella y sigue leyendo.
+52. Con esa voz elegida, apagar «Mostrar todas las fijadas»: el libro vuelve a «Del sistema».
+53. «Aa»: arrastrar el asa hacia arriba: el panel llega hasta arriba. Hacia abajo vuelve a su altura; otra vez hacia abajo, se cierra. Probarlo en las cuatro pestañas.

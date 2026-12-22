@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
+import io.github.guscoria.metanoiaatril.tts.TtsController
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val readerSettings: ReaderSettingsRepository,
     private val storageSettings: StorageSettings,
+    private val ttsController: TtsController,
 ) : ViewModel() {
 
     /** null hasta leer el guardado. */
@@ -46,6 +49,17 @@ class SettingsViewModel @Inject constructor(
     fun setListeningClockManual(manual: Boolean) {
         viewModelScope.launch { readerSettings.update { it.copy(listeningClockManual = manual) } }
     }
+
+    /** Para Ajustes > Voz. null hasta leer los guardados. */
+    val settings: StateFlow<ReaderSettings?> = readerSettings.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun updateSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        viewModelScope.launch { readerSettings.update(transform) }
+    }
+
+    /** Un libro puede seguir sonando fuera del lector: se pausa para que no se mezcle con la prueba de una voz. */
+    fun pauseListening() = ttsController.pause()
 
     val destination: StateFlow<BookDestination?> = storageSettings.destination
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)

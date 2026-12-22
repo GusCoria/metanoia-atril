@@ -147,12 +147,20 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 
 **Cambia un requisito:** RF-TTS-002 y RF-TTS-003 siguen (probar voces con la misma velocidad y tono, sin elegir la probada), pero la elección pasa a ser entre voces fijadas (M-7 a M-9), aprobado por el usuario.
 
+**Voces fijadas, hechas en la 0.3.8 (2026-12-22): M-7 a M-10 y M-17.** Detalles que faltaban:
+- **Regiones (S-5):** en español se siguen ofreciendo solo México y Estados Unidos, aunque la maqueta dibuja voces de España como ejemplo. Una voz ya fijada de otra región sale siempre, al final de la lista. **Revisión necesaria:** si el usuario quiere las de España.
+- **Dejar de fijar la voz elegida** vuelve a la del sistema.
+- **Número de una voz:** el mismo en Ajustes y en el lector. Por eso ya no va primero la región del libro en otros idiomas.
+- **Frases de prueba:** español, inglés y francés; los demás idiomas dicen su nombre.
+- **Tocar la fila** prueba la voz, y otro toque la detiene. Si un libro está sonando, se pausa.
+- **Ajustes de voz de Android** pasa del lector a Ajustes › Voz; en el lector solo sale si no hay voz para el idioma del libro.
+
 **Maqueta actualizada (2026-12-22):** `diseno/atril-aves.html` ya muestra lo que tiene la app 0.3.5 con el estado «Ya existe» y dibuja M-1 a M-12: colecciones en su pestaña, con sus opciones y su pantalla; varios libros a la vez; la barra del lector con seis iconos; la marca; la selección con siete acciones; la hoja de un resaltado de la app; el selector de color propio; la voz con «Del sistema» y nombre propio; Ajustes con sus interruptores; y Contacto. Las notas siguen el tema y la biblioteca ya no lleva cinta, como en la tabla de arriba. Con M-15 a M-19 (2026-12-22) se añadieron la gráfica de la Biblioteca, el cronómetro y la Fase 9. En «Lo que falta decidir» quedan la pausa a mano del cronómetro y los datos de contacto.
 
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
 
 ## Cronómetro, colecciones fijadas y letras (2026-12-22)
-**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-24 y M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
+**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-26 a M-28, en la 0.3.9; M-24 y M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
 
 | # | Tema | Decisión |
 |---|---|---|
@@ -162,6 +170,26 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-23 | **Colecciones fijadas** | Un alfiler sobre la portada y, en la lista, a la derecha. Solo informa; se fija donde siempre (`11`, T-3). TalkBack dice «fijada». |
 | M-24 | **Letra del lector** | Ajustes › Letra: sugeridas (las cinco de hoy y Newsreader) y «Tus letras», con «Importar letra» (TTF u OTF), muestra antes de añadir, nombre y alfiler. El lector enseña «Del libro» y las fijadas. Al actualizar quedan fijadas las cinco de hoy; una importada, también. Para eliminar la que está en uso, antes se elige otra. Retoma lo aplazado de RF-LECT-006. |
 | M-25 | **Letra de la app** | Opción para cambiar la tipografía de toda la app, aparte de la del libro, con las letras que ya trae. **El usuario dirá después cuáles quedan por defecto.** Usar también las importadas es una idea para más adelante, no aprobada. Detalles propuestos por mí: entra en Ajustes › Letra y empieza en «De Atril», la combinación de hoy. |
+| M-26 | **Voces repetidas** | Fallo encontrado por el usuario en la 0.3.8: cada voz sale una sola vez. Causa y arreglo, debajo de la tabla. |
+| M-27 | **Voces fijadas por idioma** | En el lector, las voces fijadas se separan por idioma, y una opción decide si salen todas, sea cual sea el idioma del libro (pedido por el usuario). Diseño aprobado por el usuario (2026-12-22): el interruptor «Mostrar todas las fijadas» va en Ajustes › Voz, empieza apagado y, al encenderlo, el idioma del libro sale primero. La voz elegida se sigue guardando por idioma del libro. |
+
+| M-28 | **Panel «Aa» hasta arriba** (petición del usuario, 2026-12-22) | Arrastrar el asa hacia arriba lo sube hasta la barra de estado, para ver más ajustes a la vez. Hacia abajo vuelve a su altura de siempre (45 %) y, otra vez hacia abajo, se cierra. Siempre abre a su altura de siempre. TalkBack ofrece expandir y contraer. En horizontal no cambia: ya ocupa toda la altura. |
+| M-29 | **Bordes que pasan de página, más estrechos** (petición del usuario, 2026-12-22) | Al tocar para mostrar los controles, a veces pasa de página sin querer. Hoy cada borde ocupa el 30 % del ancho y el centro, el 40 %. Medida propuesta por mí, **a confirmar al probarla en el teléfono**: 20 % cada borde y 60 % el centro. Solo cambia el modo paginado; en continuo los bordes ya no cuentan (S-6). Deslizar y las teclas siguen igual. Sin programar. |
+
+**Voces repetidas (M-26), comprobado el 2026-12-22 en el emulador con el motor de Google:** el motor ofrece una voz genérica por región (`es-US-language`) además de las que tienen nombre propio (`es-us-x-esc-local`). Al guardar la misma frase con las 46 voces instaladas, cada una de las 13 genéricas dio un audio idéntico, byte por byte, al de otra voz de su región. No se comprobó en el teléfono del usuario ni en coreano y portugués, que no están instalados en el emulador.
+- La genérica se reconoce por la característica `legacySetLanguageVoice` (`Voice.getFeatures()`), que solo llevaban ellas. Propuesta: `ofLanguage` no la ofrece si hay otra voz de su misma región; `InstalledVoice` tiene que guardar ese dato.
+- «Del sistema» no cambia: `defaultVoiceId` puede seguir siendo la genérica.
+- Si la genérica ya está fijada, elegida o con nombre, no debe perderse sin avisar: la regla de hoy (una fijada sale siempre) la conserva hasta que el usuario le quite el alfiler.
+- Los números cambian al quitarla: la «Voz 2» de hoy pasa a ser «Voz 1».
+
+**Comprobado antes de M-27 (2026-12-22):** Readium 3.4.0 acepta leer un libro con una voz de otro idioma. Busca la voz elegida por su nombre, sin comparar idiomas (`AndroidTtsEngine.setupVoice`), y en el emulador leyó un libro en español con una voz inglesa. **Límite:** exige que el idioma del libro tenga alguna voz instalada; si no, sale el aviso de siempre (RF-TTS-002), aunque haya voces fijadas de otros idiomas.
+
+**M-29, visto en el código:** el 30 % es el valor de fábrica de `DirectionalNavigationAdapter` (Readium), que `ReaderFragment` crea sin indicar medidas. Basta con pasarle `horizontalEdgeThresholdPercent = 0.2`.
+
+**M-26 y M-27, hechas en la 0.3.9.** Detalles que faltaban:
+- **Una voz con nombre** sale siempre, como una fijada, aunque sea genérica o de otra región: así no se pierde el nombre. Para que deje de salir hay que quitarle el alfiler y el nombre.
+- **Al apagar «Mostrar todas las fijadas»,** los libros que usaban una voz de otro idioma vuelven a «Del sistema»; si no, sonaría una voz que el lector ya no enseña.
+- **Otros motores:** la marca de voz genérica es del motor de Google. En otro que no la use, pueden seguir saliendo repetidas.
 
 **Reglas que faltaban (usuario, 2026-12-22):** en Manual, una vez tocado «Empezar», pasar de página reanuda una pausa como en Automático. La pausa del cronómetro de la voz solo la quita otro toque, y es independiente de la de lectura. Con la voz en pausa se enseña el de lectura. Empezar la voz de nuevo tras detenerla aplica otra vez el ajuste.
 

@@ -71,6 +71,7 @@ import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
+import io.github.guscoria.metanoiaatril.ui.settings.VoiceSettingsScreen
 
 /** Pantallas de la app. */
 sealed interface Route {
@@ -81,6 +82,9 @@ sealed interface Route {
     data object Settings : Route
 
     data object Appearance : Route
+
+    /** Ajustes > Voz. */
+    data object VoiceSettings : Route
 
     /** Ajustes > Lectura. */
     data object ReadingSettings : Route
@@ -112,6 +116,7 @@ internal fun Route.key(): String = when (this) {
     Route.Notes -> "notes"
     Route.Settings -> "settings"
     Route.Appearance -> "appearance"
+    Route.VoiceSettings -> "voice"
     Route.ReadingSettings -> "reading"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
@@ -126,6 +131,7 @@ internal fun routeOf(key: String): Route {
         "notes" -> Route.Notes
         "settings" -> Route.Settings
         "appearance" -> Route.Appearance
+        "voice" -> Route.VoiceSettings
         "reading" -> Route.ReadingSettings
         "trash" -> Route.Trash
         "collections" -> Route.Collections
@@ -285,8 +291,12 @@ private fun Screens(
                 SettingsScreen(
                     hiltViewModel<SettingsViewModel>(),
                     onOpenAppearance = dropUnlessResumed { open(Route.Appearance) },
+                    onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
                     onOpenReading = dropUnlessResumed { open(Route.ReadingSettings) },
                 )
+            }
+            entry<Route.VoiceSettings> {
+                VoiceSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.ReadingSettings> {
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
@@ -316,6 +326,7 @@ private fun Screens(
                     onBack = dropUnlessResumed { back() },
                     onOpenNote = { id -> open(Route.Note(id)) },
                     onNewNote = { id -> open(Route.Note(id, isNew = true)) },
+                    onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
                 )
             }
         },

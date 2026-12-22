@@ -60,8 +60,25 @@ data class ReaderSettings(
     val ttsPitch: Double = 1.0,
     /** Voz elegida por idioma ("es" → identificador del motor). Sin entrada: la predeterminada del motor. */
     val ttsVoices: Map<String, String> = emptyMap(),
+    /** Voces fijadas, por identificador: las únicas que ofrece el lector (docs/08, M-7). */
+    val pinnedVoices: Set<String> = emptySet(),
+    /** Nombre puesto por el usuario a cada voz (docs/08, M-17). */
+    val voiceNames: Map<String, String> = emptyMap(),
+    /** El lector ofrece las voces fijadas de todos los idiomas, y no solo las del libro (docs/08, M-27). */
+    val showAllPinned: Boolean = false,
 ) {
+    /** Voces fijadas o con nombre: salen siempre, aunque ya no se ofrezcan (docs/08, S-5 y M-26). */
+    val keptVoices: Set<String> get() = pinnedVoices + voiceNames.keys
+
     /** Aplica un cambio de texto que solo tiene efecto sin los estilos del libro. */
     fun withTextOverride(change: (ReaderSettings) -> ReaderSettings): ReaderSettings =
         change(this).copy(publisherStyles = false)
+
+    /** Al dejar de fijar la voz elegida, vuelve a leer la del sistema: el lector ya no la ofrece. */
+    fun withVoicePinned(id: String, pinned: Boolean): ReaderSettings =
+        if (pinned) copy(pinnedVoices = pinnedVoices + id) else copy(pinnedVoices = pinnedVoices - id, ttsVoices = ttsVoices.filterValues { it != id })
+
+    /** Sin nombre, la voz vuelve a llamarse por su número. */
+    fun withVoiceName(id: String, name: String): ReaderSettings =
+        copy(voiceNames = if (name.isBlank()) voiceNames - id else voiceNames + (id to name.trim()))
 }

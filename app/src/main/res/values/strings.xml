@@ -201,6 +201,28 @@
     <!-- Ajustes generales -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_appearance">Aspecto</string>
+    <string name="settings_voice_detail">Probar voces y fijar las del lector</string>
+    <string name="settings_voices_installed">Voces instaladas</string>
+    <string name="settings_voices_hint">Las que fijes aparecen en el lector. Mantén pulsada una para ponerle nombre.</string>
+    <string name="settings_voices_show_all">Mostrar todas las fijadas</string>
+    <string name="settings_voices_show_all_detail">En el lector, aunque el libro esté en otro idioma</string>
+    <string name="settings_voices_none">No hay voces instaladas. Instálalas en los ajustes de voz de Android.</string>
+    <string name="settings_voices_android_detail">Para instalar o quitar voces</string>
+    <plurals name="settings_voices_count">
+        <item quantity="one">%1$d voz</item>
+        <item quantity="many">%1$d voces</item>
+        <item quantity="other">%1$d voces</item>
+    </plurals>
+    <plurals name="settings_voices_pinned">
+        <item quantity="one">%1$d fijada</item>
+        <item quantity="many">%1$d fijadas</item>
+        <item quantity="other">%1$d fijadas</item>
+    </plurals>
+    <string name="settings_voice_name">Nombre de la voz</string>
+    <string name="settings_voice_name_hint">Déjalo vacío para volver al número.</string>
+    <string name="settings_voice_pin">Fijar en el lector: %1$s</string>
+    <string name="state_expanded">Desplegado</string>
+    <string name="state_collapsed">Plegado</string>
     <string name="settings_reading">Lectura</string>
     <string name="settings_reading_detail">Cómo empieza el cronómetro</string>
     <string name="settings_clock">Cronómetro</string>
@@ -300,10 +322,12 @@
     <string name="settings_tts_speed">Velocidad</string>
     <string name="settings_tts_speed_detail">Al cambiarla, la lectura se pausa.</string>
     <string name="settings_tts_pitch">Tono</string>
-    <string name="settings_tts_voice">Voz para libros en %1$s</string>
-    <string name="settings_tts_voice_default">Predeterminada del sistema</string>
+    <string name="settings_tts_pinned">Voces fijadas</string>
+    <string name="settings_tts_none_pinned">Aún no has fijado voces de este idioma.</string>
+    <string name="settings_tts_pin_voices">Fijar voces en Ajustes</string>
+    <string name="settings_tts_voice_default">Del sistema</string>
     <string name="settings_tts_voice_name">Voz %1$d</string>
-    <string name="settings_tts_test">Probar: %1$s</string>
+    <string name="settings_tts_test">Probar</string>
     <string name="settings_font_size">Tamaño del texto</string>
     <string name="settings_font">Tipo de letra</string>
     <string name="settings_line_height">Interlineado</string>

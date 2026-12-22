@@ -28,6 +28,7 @@ class ReaderSettingsRepository @Inject constructor(
 
     private fun Preferences.toReaderSettings(): ReaderSettings {
         val d = ReaderSettings()
+        val voices = this[TTS_VOICES]?.toPairs() ?: d.ttsVoices
         return ReaderSettings(
             fontSize = this[FONT_SIZE] ?: d.fontSize,
             font = enumOrDefault(this[FONT], d.font),
@@ -56,7 +57,11 @@ class ReaderSettingsRepository @Inject constructor(
             listeningClockManual = this[LISTENING_CLOCK_MANUAL] ?: d.listeningClockManual,
             ttsSpeed = this[TTS_SPEED] ?: d.ttsSpeed,
             ttsPitch = this[TTS_PITCH] ?: d.ttsPitch,
-            ttsVoices = this[TTS_VOICES]?.associate { it.substringBefore('=') to it.substringAfter('=') } ?: d.ttsVoices,
+            ttsVoices = voices,
+            // Hasta la 0.3.7 no había voces fijadas: al actualizar quedan fijadas las ya elegidas (docs/08, M-8).
+            pinnedVoices = this[PINNED_VOICES] ?: voices.values.toSet(),
+            voiceNames = this[VOICE_NAMES]?.toPairs() ?: d.voiceNames,
+            showAllPinned = this[SHOW_ALL_PINNED] ?: d.showAllPinned,
         )
     }
 
@@ -88,8 +93,15 @@ class ReaderSettingsRepository @Inject constructor(
         this[LISTENING_CLOCK_MANUAL] = s.listeningClockManual
         this[TTS_SPEED] = s.ttsSpeed
         this[TTS_PITCH] = s.ttsPitch
-        this[TTS_VOICES] = s.ttsVoices.map { (language, voice) -> "$language=$voice" }.toSet()
+        this[TTS_VOICES] = s.ttsVoices.toStrings()
+        this[PINNED_VOICES] = s.pinnedVoices
+        this[VOICE_NAMES] = s.voiceNames.toStrings()
+        this[SHOW_ALL_PINNED] = s.showAllPinned
     }
+
+    private fun Set<String>.toPairs() = associate { it.substringBefore('=') to it.substringAfter('=') }
+
+    private fun Map<String, String>.toStrings() = map { (key, value) -> "$key=$value" }.toSet()
 
     /** Un valor guardado que ya no existe (p. ej. un tema retirado) vuelve al predeterminado sin fallar. */
     private inline fun <reified E : Enum<E>> enumOrDefault(name: String?, default: E): E =
@@ -124,5 +136,8 @@ class ReaderSettingsRepository @Inject constructor(
         val TTS_SPEED = doublePreferencesKey("tts_speed")
         val TTS_PITCH = doublePreferencesKey("tts_pitch")
         val TTS_VOICES = stringSetPreferencesKey("tts_voices")
+        val PINNED_VOICES = stringSetPreferencesKey("tts_pinned_voices")
+        val VOICE_NAMES = stringSetPreferencesKey("tts_voice_names")
+        val SHOW_ALL_PINNED = booleanPreferencesKey("tts_show_all_pinned")
     }
 }

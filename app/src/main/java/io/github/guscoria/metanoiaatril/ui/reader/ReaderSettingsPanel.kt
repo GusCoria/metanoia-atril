@@ -52,6 +52,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private enum class SettingsTab(@param:StringRes val label: Int) {
@@ -70,14 +71,16 @@ private enum class SettingsTab(@param:StringRes val label: Int) {
 fun ReaderSettingsPanel(
     settings: ReaderSettings,
     onChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
-    voice: VoicePanelBook,
+    /** Idioma del libro. */
+    language: Locale,
+    onOpenVoices: () -> Unit,
     onDismiss: () -> Unit,
     /** En horizontal: panel lateral de toda la altura (S-6). */
     side: Boolean = false,
 ) {
     // Estado local (no saveable): el panel siempre vuelve a abrir en Texto.
     var tab by remember { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
-    ReaderSheet(onDismiss, PANEL_MAX_HEIGHT_FRACTION, side) {
+    ReaderSheet(onDismiss, PANEL_MAX_HEIGHT_FRACTION, side, expandable = true) {
         val tabs = @Composable {
             SettingsTab.entries.forEach { entry ->
                 Tab(
@@ -103,7 +106,7 @@ fun ReaderSettingsPanel(
                 SettingsTab.TEXT -> TextSettings(settings, onChange)
                 SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
                 SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
-                SettingsTab.VOICE -> VoiceSettings(settings, voice, onChange)
+                SettingsTab.VOICE -> VoiceSettings(settings, language, onChange, onOpenVoices)
             }
         }
     }
@@ -256,7 +259,7 @@ internal fun <T> Choice(
 }
 
 @Composable
-private fun Label(@StringRes text: Int) {
+internal fun Label(@StringRes text: Int) {
     Text(
         stringResource(text),
         color = MaterialTheme.colorScheme.primary,

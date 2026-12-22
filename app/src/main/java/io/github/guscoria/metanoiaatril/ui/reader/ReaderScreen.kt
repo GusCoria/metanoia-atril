@@ -102,7 +102,13 @@ import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Link
 
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (String) -> Unit, onNewNote: (String) -> Unit) {
+fun ReaderScreen(
+    viewModel: ReaderViewModel,
+    onBack: () -> Unit,
+    onOpenNote: (String) -> Unit,
+    onNewNote: (String) -> Unit,
+    onOpenVoices: () -> Unit,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     when (val current = state) {
@@ -134,6 +140,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
                 onNewNote = { viewModel.createChapterNote(onNewNote) },
+                onOpenVoices = onOpenVoices,
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
@@ -141,7 +148,7 @@ fun ReaderScreen(viewModel: ReaderViewModel, onBack: () -> Unit, onOpenNote: (St
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
-            problem?.let { TtsProblemDialog(it, current.voice.language, viewModel::dismissTtsProblem) }
+            problem?.let { TtsProblemDialog(it, current.language, viewModel::dismissTtsProblem) }
         }
         is ReaderUiState.Error -> Surface(Modifier.fillMaxSize()) { ReaderErrorMessage(current.reason, onBack) }
     }
@@ -185,6 +192,7 @@ private fun ReaderContent(
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
     onNewNote: () -> Unit,
+    onOpenVoices: () -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
@@ -323,7 +331,8 @@ private fun ReaderContent(
             ReaderSettingsPanel(
                 settings = settings,
                 onChange = onSettingsChange,
-                voice = state.voice,
+                language = state.language,
+                onOpenVoices = onOpenVoices,
                 onDismiss = { showSettings = false },
                 side = side,
             )

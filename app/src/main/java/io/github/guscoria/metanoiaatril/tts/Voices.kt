@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import java.util.Locale
 import java.util.MissingResourceException
@@ -19,7 +20,54 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.util.Language
 
 /** Voz instalada. Android no informa si es femenina o masculina (RF-TTS-002): se distinguen escuchándolas. */
-data class InstalledVoice(val id: String, val locale: Locale)
+data class InstalledVoice(
+    val id: String,
+    val locale: Locale,
+    /** La genérica de su región («es-US-language»): suena igual que otra de las que tienen nombre propio (docs/08, M-26). */
+    val generic: Boolean = false,
+)
+
+/**
+ * Las voces de [language], siempre en el mismo orden: su número («Voz 3») es el mismo en Ajustes y en el lector. En
+ * español, solo las de México y Estados Unidos, en ese orden (S-5, decisión del usuario 2026-12-18); las demás regiones,
+ * solo si no hay ninguna de esas. La genérica de una región solo se ofrece si es la única de ella (M-26). Una voz de
+ * [kept] sale siempre, al final: pudo elegirse antes de esas reglas.
+ */
+internal fun List<InstalledVoice>.ofLanguage(language: Locale, kept: Set<String>): List<InstalledVoice> {
+    val same = filter { isSameLanguage(it.locale, language) }.sortedWith(compareBy({ it.locale.country }, { it.id }))
+    val regions = PREFERRED_REGIONS.entries.firstOrNull { isSameLanguage(Locale.forLanguageTag(it.key), language) }?.value.orEmpty()
+    val unique = same.filterNot { voice -> voice.generic && same.any { !it.generic && it.locale.country == voice.locale.country } }
+    val offered = unique.filter { it.locale.country in regions }.sortedBy { regions.indexOf(it.locale.country) }.ifEmpty { unique }
+    return offered + same.filter { it.id in kept && it !in offered }
+}
+
+/** Una lista de voces por idioma. */
+internal fun List<InstalledVoice>.byLanguage(kept: Set<String>): List<List<InstalledVoice>> =
+    groupBy { iso3(it.locale) ?: it.locale.language }.values.map { it.ofLanguage(it.first().locale, kept) }
+
+/**
+ * Al apagarlo, el lector deja de ofrecer las voces de otros idiomas: los libros que usaban una vuelven a la del sistema,
+ * para que no suene una voz distinta de la que se ve elegida.
+ */
+internal fun ReaderSettings.withShowAllPinned(show: Boolean, installed: List<InstalledVoice>): ReaderSettings {
+    if (show) return copy(showAllPinned = true)
+    val locales = installed.associate { it.id to it.locale }
+    return copy(
+        showAllPinned = false,
+        ttsVoices = ttsVoices.filter { (language, id) -> locales[id]?.let { isSameLanguage(it, Locale.forLanguageTag(language)) } != false },
+    )
+}
+
+/** Frase de prueba (docs/08, M-10); en un idioma sin frase, su nombre en ese idioma («Deutsch»). */
+internal fun sampleFor(language: Locale): String =
+    SAMPLES.entries.firstOrNull { isSameLanguage(Locale.forLanguageTag(it.key), language) }?.value
+        ?: language.getDisplayLanguage(language)
+
+private val SAMPLES = mapOf(
+    "es" to "En un lugar de la Mancha, de cuyo nombre no quiero acordarme…",
+    "en" to "It was the best of times, it was the worst of times…",
+    "fr" to "Longtemps, je me suis couché de bonne heure.",
+)
 
 /** Voces instaladas en el dispositivo, vistas desde un libro en [language]. */
 data class VoiceOptions(
@@ -32,20 +80,6 @@ data class VoiceOptions(
     val canSpeak: Boolean,
     val pitchSupported: Boolean,
 ) {
-    /**
-     * Las del idioma del libro. En español, solo las de México y Estados Unidos, en ese orden (S-5, decisión del
-     * usuario 2026-12-18); las demás regiones, solo si no hay ninguna de esas. En otros idiomas, primero la región
-     * del libro.
-     */
-    val voices: List<InstalledVoice> = installed
-        .filter { isSameLanguage(it.locale, language) }
-        .let { same ->
-            val regions = PREFERRED_REGIONS[language.language].orEmpty()
-            same.filter { it.locale.country in regions }
-                .sortedWith(compareBy({ regions.indexOf(it.locale.country) }, { it.id }))
-                .ifEmpty { same.sortedWith(compareBy({ it.locale.country != language.country }, { it.locale.country }, { it.id })) }
-        }
-
     /**
      * Voz para un fragmento en [fragment] cuando el usuario no eligió ninguna para ese idioma. Sin voz instalada, lo
      * lee la principal: [chosenVoiceId] o la predeterminada (RF-TTS-011).
@@ -68,7 +102,32 @@ class VoiceTester(context: Context, private val language: Locale) {
     /** null mientras el motor arranca. */
     val options: StateFlow<VoiceOptions?> = _options.asStateFlow()
 
+    private val _speaking = MutableStateFlow<String?>(null)
+
+    /** Identificador de la voz que se está probando. */
+    val speaking: StateFlow<String?> = _speaking.asStateFlow()
+
     private val engine: TextToSpeech = TextToSpeech(context.applicationContext) { status -> onReady(status) }
+
+    init {
+        // El fin de una prueba puede llegar cuando ya suena la siguiente: solo cuenta el de la voz en curso.
+        engine.setOnUtteranceProgressListener(
+            object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String) = Unit
+
+                override fun onDone(utteranceId: String) = ended(utteranceId)
+
+                @Deprecated("Obligatorio en la clase base")
+                override fun onError(utteranceId: String) = ended(utteranceId)
+
+                override fun onStop(utteranceId: String, interrupted: Boolean) = ended(utteranceId)
+            },
+        )
+    }
+
+    private fun ended(voiceId: String) {
+        _speaking.compareAndSet(voiceId, null)
+    }
 
     private fun onReady(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
@@ -79,7 +138,7 @@ class VoiceTester(context: Context, private val language: Locale) {
         val installed = all
             // Las voces en línea enviarían el texto del libro a un servidor: no se ofrecen.
             .filter { !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
-            .map { InstalledVoice(it.name, it.locale) }
+            .map { InstalledVoice(it.name, it.locale, generic = FEATURE_GENERIC in it.features) }
         val compatible = installed.filter { isSameLanguage(it.locale, language) }
         // Solo si ya está instalado: con setLanguage, el motor de Google descarga por su cuenta el idioma que falta.
         if (compatible.isNotEmpty()) engine.language = language
@@ -93,15 +152,18 @@ class VoiceTester(context: Context, private val language: Locale) {
         )
     }
 
-    /** Lee [sample] con [voiceId] (null = la predeterminada) y la velocidad y el tono de [settings]. */
-    fun test(voiceId: String?, sample: String, settings: ReaderSettings) {
+    /** Prueba [voice] con la frase de su idioma y la velocidad y el tono de [settings]; si ya sonaba, la detiene. */
+    fun toggleTest(voice: InstalledVoice, settings: ReaderSettings) {
+        val wasSpeaking = _speaking.value == voice.id
         engine.stop()
-        engine.language = language
-        val id = voiceId ?: options.value?.defaultVoiceId
-        engine.voices.orEmpty().firstOrNull { it.name == id }?.let { engine.voice = it }
+        _speaking.value = null
+        val installed = engine.voices.orEmpty().firstOrNull { it.name == voice.id }
+        if (wasSpeaking || installed == null) return
+        engine.voice = installed
         engine.setSpeechRate(settings.ttsSpeed.toFloat())
         engine.setPitch(settings.ttsPitch.toFloat())
-        engine.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "voice-test")
+        _speaking.value = voice.id
+        if (engine.speak(sampleFor(voice.locale), TextToSpeech.QUEUE_FLUSH, null, voice.id) != TextToSpeech.SUCCESS) ended(voice.id)
     }
 
     fun close() = engine.shutdown()
@@ -112,6 +174,9 @@ internal fun ReaderSettings.toTtsPreferences() = AndroidTtsPreferences(
     pitch = ttsPitch,
     voices = ttsVoices.entries.associate { (language, id) -> Language(language) to AndroidTtsEngine.Voice.Id(id) },
 )
+
+/** Marca del motor de Google en las voces genéricas. Otro motor que no la use enseña todas las suyas. */
+private const val FEATURE_GENERIC = "legacySetLanguageVoice"
 
 private val PREFERRED_REGIONS = mapOf("es" to listOf("MX", "US"))
 
