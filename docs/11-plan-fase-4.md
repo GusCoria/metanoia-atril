@@ -318,14 +318,16 @@ Primer paso del orden aprobado (`03 §8`).
 **Verificación:** 79 pruebas unitarias y 30 instrumentadas pasan (las 5 nuevas incluidas), sin desinstalar la app; lint sin errores. En el emulador, con tus datos copiados antes y restaurados después: cinco libros nuevos → «Se importaron los 5 libros.»; cuatro de 300 MB y «Cancelar» durante el segundo → «Cancelando…» y «Importación cancelada. Se importaron 2 libros.»; con el disco lleno salvo 150 MB → «No hay espacio suficiente…», sin copia a medias.
 **Sin probar:** la falta de espacio en una carpeta externa o una tarjeta SD, y un teléfono real.
 
-## Etapa 8: varios libros a la vez y portada de colecciones (plan, 2026-12-21)
+## Etapa 8: varios libros a la vez y portada de colecciones (2026-12-21)
 **Pedido del usuario (2026-12-21):**
 1. Elegir varios libros para ponerlos en una colección o quitarlos, y para añadirlos a favoritos o quitarlos.
 2. Que el usuario pueda poner una imagen de portada a una colección, o dejarla con sus libros.
 
 **Lo que ya existe:** favoritos y colecciones de un libro a la vez, al mantenerlo pulsado (F-1, C-1); selección múltiple en Mis notas (`10`, N-10), con barra de selección y borde en la ficha; la portada de una colección es la de su último libro leído.
 
-### Decisiones por aprobar: varios libros
+### Decisiones aprobadas: varios libros
+Aprobadas las propuestas, no las alternativas (usuario, cuestionario del 2026-12-21).
+
 | # | Tema | Propuesta |
 |---|---|---|
 | V-1 | **Cómo se empieza** | Mantener pulsado sigue abriendo las opciones del libro, como en la maqueta. La hoja gana una primera fila, «Seleccionar varios», que empieza la selección con ese libro marcado. Después cada toque marca o desmarca, y la ✕ o Atrás terminan. **Alternativa:** que mantener pulsado empiece la selección, como en Mis notas, y las opciones de un libro pasen al menú de la barra. Es un paso menos para elegir varios, pero cambia F-1, C-1 y la maqueta. |
@@ -335,7 +337,9 @@ Primer paso del orden aprobado (`03 §8`).
 | V-5 | **Qué cuenta** | Solo lo que se ve, como en Mis notas: si la búsqueda o un filtro ocultan un libro elegido, no se le aplica la acción. |
 | V-6 | **Datos** | Nada nuevo: se usan `books.favorite` y `collection_books` como hoy, en una sola transacción por acción. |
 
-### Decisiones por aprobar: portada de una colección
+### Decisiones aprobadas: portada de una colección
+Aprobadas las propuestas (usuario, 2026-12-21).
+
 | # | Tema | Propuesta |
 |---|---|---|
 | P-1 | **De dónde sale la imagen** | Del selector de fotos de Android: no pide permisos y la app solo recibe la imagen elegida. Si el teléfono no lo tiene, se abre el selector de archivos. |
@@ -346,11 +350,55 @@ Primer paso del orden aprobado (`03 §8`).
 | P-6 | **Copias de seguridad** | Las imágenes tendrán que ir en la copia (Fase 7). Por eso conviene hacer esta etapa antes de las copias. |
 
 ### Dudas
-1. «Dejar el conjunto de libros»: ¿es lo de hoy (la portada del último libro leído) o un mosaico con varias portadas de la colección?
-2. ¿Dónde quieres ver la portada? Hoy solo hay una miniatura en la pantalla «Colecciones».
+1. «Dejar el conjunto de libros». Decidido (usuario, 2026-12-21): una **pila** con hasta tres portadas de la colección, un poco desplazadas.
+2. Dónde se ve la portada. Decidido (usuario, 2026-12-21): la pantalla «Colecciones» pasa a una **cuadrícula con portadas grandes**, como la biblioteca. Es un cambio sobre la maqueta (`08`).
 3. ~~¿Cuándo se hace?~~ Decidido (usuario, 2026-12-21): después de los arreglos pequeños y antes de las copias de seguridad.
 
-### Sugerencias (no pedidas)
+### Sugerencias (no pedidas; no aprobadas, no se hicieron)
 - «Seleccionar todo» en la barra. Con la búsqueda permite, por ejemplo, buscar «Dostoyevski», elegir todos y ponerlos en una colección de una vez.
 - Dentro de una colección abierta, una acción directa: «Quitar de “Clásicos”».
 - Si el mosaico es lo que quieres: en la miniatura actual, cuatro portadas quedan muy pequeñas (unos 29 × 43 dp cada una). Una pila de hasta tres portadas un poco desplazadas se lee mejor.
+
+### Resultado (2026-12-21)
+**Varios libros:**
+- Mantener pulsado un libro → «Seleccionar varios», la primera fila de la hoja (V-1). Después cada toque elige o quita, y la ✕ o Atrás terminan. Mientras tanto «Importar» se oculta y tocar un libro no lo abre.
+- Arriba, la barra de Mis notas con «N libros», el corazón y el icono de colecciones (V-2).
+- **Cambio sobre V-2:** el libro elegido no lleva borde, porque el borde ya marca los terminados. En la cuadrícula la portada se tiñe y lleva una ✓; en la lista, la fila cambia de fondo. TalkBack lo anuncia como seleccionado.
+- **Corazón (V-3):** vacío si alguno no es favorito; al tocarlo, todos pasan a favoritos. Si ya lo eran todos, se quita la marca. El aviso lleva «Deshacer», que devuelve a cada libro lo que tenía.
+- **Colecciones (V-4):** «Colecciones de N libros», con casillas de tres estados y «Nueva colección». Un nombre que ya existe marca esa colección en lugar de crear otra. «Aceptar» aplica todo en una transacción y avisa «Colecciones actualizadas.»; «Cancelar» no cambia nada. Lo elegido se conserva al girar la pantalla.
+- Solo cuentan los libros visibles (V-5).
+
+**Portada de una colección:**
+- La pantalla «Colecciones» es una cuadrícula como la biblioteca. Cada colección muestra:
+  - con imagen elegida, esa imagen;
+  - con un libro, su portada;
+  - con dos o más, la pila de las tres últimas leídas;
+  - sin libros, el icono de colección.
+- **Cambio sobre P-4:** el menú ⋮ (o mantener pulsada la colección) tiene «Elegir portada» y «Usar las portadas de sus libros», sin un submenú «Cambiar portada». La segunda solo sale si hay una imagen elegida.
+- **P-1 a P-3:** selector de fotos de Android, sin permisos. La imagen se recorta al centro a 2:3 y se guarda como JPEG de 400 × 600 en `files/collection-covers/`, con la misma medida que las portadas de los libros. Respeta la orientación de las fotos de la cámara. Si no se puede leer, avisa «No se pudo usar esa imagen.».
+- **P-5:** columna `cover_path` en `collections`, base de datos v15 con migración automática. La imagen anterior se borra al cambiarla o al volver a sus libros. Al eliminar la colección, la imagen se borra cuando termina el aviso de «Deshacer» o al salir de la pantalla. Si al deshacer los libros se unen a otra colección con el mismo nombre, la imagen también se borra.
+
+**Código:**
+- `LibraryViewModel`: `selection`, `toggleFavoriteSelection`, `setSelectionCollections`.
+- `CollectionDao.setBooks` y `setCover`; `CollectionRepository.setBooks`, `setCover`, `clearCover` y `discard`; `CollectionCovers`, que es nueva.
+- `CollectionsScreen`: `CollectionCell`, `CollectionCover` y `CollectionsBatchDialog`.
+- `CoverImage` en `BookCover`, compartida por libros y colecciones; `SelectionBar` en `Tags`, que ahora acepta su título.
+
+**Verificación:**
+- 79 pruebas unitarias y 32 instrumentadas pasan, entre ellas 2 nuevas en `CollectionDaoTest`:
+  - varios libros que entran y salen;
+  - una foto apaisada que queda en 400 × 600, y su imagen que se borra al cambiarla, al volver a sus libros y al eliminar sin deshacer.
+- Lint sin errores.
+- En el emulador, con tus datos copiados antes y restaurados después:
+  - selección y «Deshacer» de favoritos;
+  - colecciones con «Aceptar», con «Cancelar» y con giro de pantalla;
+  - el ciclo del guion;
+  - Atrás;
+  - la vista de lista;
+  - elegir una foto, volver a sus libros, eliminar con y sin «Deshacer», y salir con el aviso a la vista.
+- La migración a v15 se probó con tu base de datos real: todo igual, con la columna nueva vacía.
+
+**Límites conocidos:**
+- Si Android cierra la app mientras dura el aviso de «Deshacer», la imagen de la colección eliminada queda en la carpeta sin uso (unos 10 a 60 KB). No se ve ni molesta.
+- La imagen no se puede recortar a mano (P-3).
+- Las copias de seguridad tendrán que incluir `files/collection-covers/` (P-6, `03` §5).

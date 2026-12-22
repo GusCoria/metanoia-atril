@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,6 +42,28 @@ class CollectionsViewModel @Inject constructor(private val repository: Collectio
     fun onDeletedNoticeClosed(undo: Boolean) {
         val collection = _deleted.value ?: return
         _deleted.value = null
-        if (undo) viewModelScope.launch { repository.undoDelete(collection) }
+        if (undo) viewModelScope.launch { repository.undoDelete(collection) } else repository.discard(collection)
+    }
+
+    private val _coverFailed = MutableStateFlow(false)
+
+    /** La imagen elegida no se pudo usar. */
+    val coverFailed: StateFlow<Boolean> = _coverFailed.asStateFlow()
+
+    fun setCover(id: String, image: Uri) {
+        viewModelScope.launch { if (!repository.setCover(id, image)) _coverFailed.value = true }
+    }
+
+    fun clearCover(id: String) {
+        viewModelScope.launch { repository.clearCover(id) }
+    }
+
+    fun onCoverFailedShown() {
+        _coverFailed.value = false
+    }
+
+    // Si se sale con el aviso de «Deshacer» a la vista, ya no se puede deshacer: la imagen no debe quedar huérfana.
+    override fun onCleared() {
+        _deleted.value?.let(repository::discard)
     }
 }

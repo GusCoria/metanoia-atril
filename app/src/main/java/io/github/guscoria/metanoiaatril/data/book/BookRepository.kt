@@ -49,6 +49,8 @@ class BookRepository @Inject constructor(
 
     suspend fun setFavorite(bookId: Long, favorite: Boolean) = bookDao.setFavorite(bookId, favorite)
 
+    suspend fun setFavorites(bookIds: List<Long>, favorite: Boolean) = bookDao.setFavorites(bookIds, favorite)
+
     /**
      * Saca el libro de la biblioteca y borra su archivo (RF-IMP-006). Primero la base de datos: si algo se interrumpe,
      * sobra un archivo, pero nunca queda en la biblioteca un libro que no se puede abrir.

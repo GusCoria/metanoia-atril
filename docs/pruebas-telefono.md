@@ -24,7 +24,7 @@ Este documento junta lo que ya se comprobó sin tu teléfono y lo que solo puede
 Marca cada prueba y dime solo las que fallen.
 
 1. [x] **Actualizar sin perder nada.** Instala la 0.2.0 encima de la que ya tienes, sin desinstalarla. Deben seguir ahí tus libros, la página donde ibas y tus ajustes. *(Es la más importante: si falla, se pueden perder datos.)*
-2. [ ] **Seleccionar con el dedo.** Mantén pulsada una palabra, amplía la selección con los tiradores y toca un color. El panel no debe tapar el texto seleccionado.
+2. [x] **Seleccionar con el dedo.** Mantén pulsada una palabra, amplía la selección con los tiradores y toca un color. El panel no debe tapar el texto seleccionado.
 3. [x] **Tocar un resaltado.** Se abre su panel y no pasa de página.
 4. [x] **Colores a la luz real.** Con tu tema de siempre, los cinco colores se distinguen de día y de noche.
 5. [x] **Exportar.** En una nota: ⋮ → Exportar → elige una app (Archivos, Drive, un editor). El archivo .md se abre y se lee bien.
@@ -47,7 +47,7 @@ Todo pasó salvo lo siguiente. Las soluciones se proponen en el chat del 2026-12
 - **Horizontal:** el panel de ajustes es muy pequeño.
 - **Continuo:** un toque accidental en un borde pasa de página. El usuario propone que en ese modo solo se cambie deslizando.
 
-## Después de las correcciones S-1 a S-6 (pendiente, 2026-12-18)
+## Después de las correcciones S-1 a S-6 (pasaron, usuario, 2026-12-21)
 1. Seleccionar arrastrando hacia abajo un buen trecho: la hoja no debe parpadear.
 2. Resaltar hasta la última palabra de la página, deslizar a la siguiente: su primera palabra queda seleccionada; arrastrar y resaltar en el mismo color. Volver atrás: un solo resaltado continuo.
 3. Seleccionar texto sin resaltar: ningún color con aro.
@@ -67,8 +67,16 @@ El 9 y del 10 al 15 pasaron en el teléfono.
 14. Con el teclado abierto (búsqueda o nota), abrir otra pantalla o cambiar de pestaña: el teclado se cierra.
 15. Importar varios libros y cambiar a Notas mientras tanto: al volver, la importación terminó y salió su resumen.
 
-## Cambios del APK 0.3.3 (pendiente, 2026-12-21)
-Comprobados en el emulador; faltan en el teléfono.
+## Cambios del APK 0.3.3 (pasaron, usuario, 2026-12-21)
+Del 16 al 18 pasaron en el emulador y en el teléfono.
 16. Importar varios libros nuevos: sin cuadro de resumen, solo el aviso «Se importaron los N libros.». Si uno ya estaba o falla, sale la lista como antes.
 17. Importar tres libros o más y tocar «Cancelar» en la franja del pelícano: dice «Cancelando…», termina el libro en curso y avisa «Importación cancelada. Se importaron N libros.». Los demás no aparecen.
-18. Importar un archivo que no sea EPUB (un PDF, o un texto renombrado a `.epub`): dice «No es un archivo EPUB compatible», no «El EPUB está dañado».
+18. Importar un texto renombrado a `.epub`: dice «No es un archivo EPUB compatible», no «El EPUB está dañado». Un PDF no sirve para esta prueba: el selector no deja elegirlo.
+
+## Cambios del APK 0.3.4 (pendiente, 2026-12-21)
+Etapa 8 (`11`). Comprobados en el emulador; faltan en el teléfono. **Instala encima de la 0.3.3 sin desinstalar:** la base de datos pasa a v15 y tus colecciones deben seguir igual.
+19. Mantener pulsado un libro → «Seleccionar varios». Tocar otros dos: arriba «3 libros», y las portadas elegidas teñidas con una ✓. Atrás o la ✕ terminan.
+20. Con varios elegidos, el corazón: «Se añadieron N libros a favoritos.». «Deshacer» los deja como estaban.
+21. Con varios elegidos, el icono de colecciones: escribir una colección nueva, marcar otra y «Aceptar» → «Colecciones actualizadas.». Volver a elegirlos con uno de menos en una colección: su casilla sale con guion.
+22. Colecciones: cuadrícula con la pila de portadas. En el ⋮ de una colección, «Elegir portada» → una foto de la galería, también una vertical hecha con la cámara: sale recortada y derecha. «Usar las portadas de sus libros» la quita.
+23. Eliminar una colección con imagen y «Deshacer»: vuelve con su imagen.

@@ -36,6 +36,7 @@ internal fun BookOptionsSheet(
     book: BookEntity,
     collectionNames: List<String>,
     suspendedCount: Int,
+    onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
     onChooseCollections: () -> Unit,
     onChangeState: () -> Unit,
@@ -72,6 +73,8 @@ internal fun BookOptionsSheet(
                 action()
             }
             val finished = book.finishedAt != null
+            // Empieza la selección con este libro ya elegido (docs/11, V-1).
+            Option(R.drawable.ic_select, stringResource(R.string.library_select_several), onClick = then(onSelect))
             Option(
                 R.drawable.ic_favorite,
                 stringResource(if (book.favorite) R.string.library_favorite_remove else R.string.library_favorite_add),

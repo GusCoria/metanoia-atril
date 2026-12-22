@@ -61,6 +61,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
 | Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
 | Barra inferior | Biblioteca, Notas y Ajustes (docs/10); lateral en pantallas anchas. Marcadores llegará en la Fase 6 |
+| Colecciones | Cuadrícula con portadas grandes, como la biblioteca: la imagen elegida o una pila de las portadas de sus libros (`11`, etapa 8, 2026-12-21) |
 
 **Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.
 - Quien ya hubiera cambiado algún ajuste conserva su tema: la app los guarda todos juntos.
@@ -106,6 +107,8 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 - Un solo archivo que falla: la urraca, con «Elegir otro archivo» si el problema es del archivo. Varios: la lista, con un icono por resultado. Si todos entraron bien, no hay lista: solo el aviso «Se importaron los N libros.» (`11`, «Aviso al importar»).
 - Libro que no está: el carpintero. El mismo aviso sirve para un EPUB dañado.
 - **Sin hacer, porque es una función nueva:** «Buscar el archivo» (hoy se repone importando el mismo archivo otra vez). «Sustituir» sigue aplazado (docs/11, D-4). «Cancelar» la importación, hecho el 2026-12-21 (`11`, «Arreglos pequeños»).
+
+**Varios libros a la vez (2026-12-21):** la biblioteca usa la barra de selección de Mis notas. El libro elegido se tiñe y lleva una ✓, sin borde, porque el borde marca los terminados (`11`, etapa 8).
 
 **Sonidos al tocar (petición del usuario, 2026-12-18):** interruptor en Ajustes, encendido al principio. Quita el clic de Android en toda la app, también en diálogos y hojas; no afecta a la voz. Usa un indicador experimental de Compose, porque la función estable no alcanza los diálogos: si al actualizar Compose deja de compilar, ver `MainActivity.setTouchSounds`.
 

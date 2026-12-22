@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Favoritos de varios libros, mientras se puede deshacer (docs/11, V-3). [changed]: los que cambiaron de verdad. */
+data class FavoritesChange(val count: Int, val favorite: Boolean, val changed: List<Long>)
+
 /** Aviso con el número de libros importados; [text] es un plural. */
 data class ImportedNotice(@param:PluralsRes val text: Int, val count: Int)
 
@@ -103,6 +106,56 @@ class LibraryViewModel @Inject constructor(
     /** Autores, idiomas y editoriales de la biblioteca para la hoja de filtros. */
     val facets: StateFlow<LibraryFacets?> = books.map { it?.facets(collator) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val selected = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Libros elegidos para una acción por lote (docs/11, etapa 8); solo los que se ven (V-5). */
+    val selection: StateFlow<Set<Long>> = combine(selected, shelf) { ids, visible ->
+        if (ids.isEmpty() || visible == null) emptySet() else ids intersect visible.mapTo(HashSet()) { it.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptySet())
+
+    fun toggleSelection(id: Long) = selected.update { if (id in it) it - id else it + id }
+
+    fun clearSelection() {
+        selected.value = emptySet()
+    }
+
+    private val _favoritesChanged = MutableStateFlow<FavoritesChange?>(null)
+    val favoritesChanged: StateFlow<FavoritesChange?> = _favoritesChanged.asStateFlow()
+
+    /** Si todos los elegidos ya son favoritos, los quita; si no, los marca todos (V-3). */
+    fun toggleFavoriteSelection() {
+        val chosen = takeSelection() ?: return
+        val favorite = !chosen.all { it.favorite }
+        val changed = chosen.filter { it.favorite != favorite }.map { it.id }
+        viewModelScope.launch {
+            repository.setFavorites(changed, favorite)
+            _favoritesChanged.value = FavoritesChange(chosen.size, favorite, changed)
+        }
+    }
+
+    fun onFavoritesNoticeClosed(undo: Boolean) {
+        val change = _favoritesChanged.value ?: return
+        _favoritesChanged.value = null
+        if (undo) viewModelScope.launch { repository.setFavorites(change.changed, !change.favorite) }
+    }
+
+    /** [inside]: colecciones donde entran (true) o de donde salen (false) los elegidos; [newNames], colecciones nuevas (V-4). */
+    fun setSelectionCollections(inside: Map<String, Boolean>, newNames: List<String>) {
+        if (inside.isEmpty() && newNames.isEmpty()) return
+        val chosen = takeSelection() ?: return
+        viewModelScope.launch {
+            collectionRepository.setBooks(chosen.map { it.contentHash }, inside, newNames)
+            _notice.value = R.string.library_collections_updated
+        }
+    }
+
+    /** Los libros elegidos que se ven; termina la selección. */
+    private fun takeSelection(): List<BookEntity>? {
+        val ids = selection.value
+        clearSelection()
+        return shelf.value?.filter { it.id in ids }?.ifEmpty { null }
+    }
 
     fun setSort(sort: LibrarySort) {
         viewModelScope.launch { librarySettings.setSort(sort) }

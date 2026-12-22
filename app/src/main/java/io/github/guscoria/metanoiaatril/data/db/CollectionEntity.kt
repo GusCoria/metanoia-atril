@@ -9,6 +9,7 @@ import androidx.room.PrimaryKey
 /**
  * Colección de libros (RF-BIB-006). [id] es un UUID, para fusionar copias sin duplicar (docs/03, §3);
  * [key] es el nombre normalizado: impide dos colecciones con el mismo nombre (docs/11, C-4).
+ * [coverPath]: imagen de portada elegida por el usuario; null, la de sus libros (docs/11, P-5).
  */
 @Entity(tableName = "collections", indices = [Index(value = ["key"], unique = true)])
 data class CollectionEntity(
@@ -16,6 +17,7 @@ data class CollectionEntity(
     val name: String,
     val key: String,
     @ColumnInfo(name = "modified_at") val modifiedAt: Long,
+    @ColumnInfo(name = "cover_path") val coverPath: String? = null,
 )
 
 /**

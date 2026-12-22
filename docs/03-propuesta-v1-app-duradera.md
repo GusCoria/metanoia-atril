@@ -64,7 +64,7 @@ Fecha: 2026-11-05 · Complementa `02-informe-revision-especificacion.md`. Donde 
 
 ## 5. Copias de seguridad: diseño (Confirmado)
 Con copias de **solo datos**, pesan poco: las cadenas incrementales dejan de justificarse. El diseño aprobado es:
-1. **Un archivo por copia**, comprimido, con: instantánea de la base de datos, preferencias en JSON, manifiesto (versión de la app y del esquema, fecha, conteos, suma SHA-256) y una **exportación legible de las notas en Markdown**.
+1. **Un archivo por copia**, comprimido, con: instantánea de la base de datos, imágenes de portada de las colecciones (`files/collection-covers/`, desde el 2026-12-21), preferencias en JSON, manifiesto (versión de la app y del esquema, fecha, conteos, suma SHA-256) y una **exportación legible de las notas en Markdown**.
 2. **Escritura atómica:** archivo temporal, verificación y solo entonces renombrar. Nunca queda una copia parcial válida; cancelar siempre es seguro.
 3. **Identificadores estables** (UUID + fecha de modificación) en notas, marcadores, resaltados, etiquetas y colecciones, para fusionar sin duplicar (RF-BCK-008).
 4. **Libros por huella del contenido** más metadatos: al restaurar sin los EPUB, aparecen como "no disponibles" y se reconectan al reimportarlos.
@@ -120,7 +120,7 @@ Fuente de diccionarios gratuitos sugerida (no incluida): FreeDict (140+ dicciona
 2. Fase 7, copias de seguridad, **antes** del diccionario. Primera etapa: copia manual a una carpeta elegida y restauración con vista previa.
 3. Fase 5 (diccionario) y después la Fase 6.
 
-Después de los arreglos y antes de las copias (usuario, 2026-12-21): elegir varios libros a la vez y la portada de las colecciones (`11`, etapa 8).
+Después de los arreglos y antes de las copias (usuario, 2026-12-21): elegir varios libros a la vez y la portada de las colecciones (`11`, etapa 8). **Hecho** (2026-12-21).
 
 ## 9. Pendientes
 1. Anotar modelo de teléfono y versión de Android de la prueba de WordReference.

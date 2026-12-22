@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -199,12 +200,17 @@ internal fun RemoveTagsDialog(tags: List<TagWithCount>, onRemove: (Set<Long>) ->
     )
 }
 
-/** Barra superior mientras hay notas seleccionadas: cuántas, cerrar la selección y las acciones por lote. */
+/** Barra superior mientras hay notas (o libros, con [title]) elegidos: cuántos, cerrar la selección y las acciones por lote. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SelectionBar(count: Int, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+internal fun SelectionBar(
+    count: Int,
+    onClose: () -> Unit,
+    @PluralsRes title: Int = R.plurals.notes_selected,
+    actions: @Composable RowScope.() -> Unit,
+) {
     TopAppBar(
-        title = { Text(pluralStringResource(R.plurals.notes_selected, count, count)) },
+        title = { Text(pluralStringResource(title, count, count)) },
         navigationIcon = {
             IconButton(onClick = onClose) {
                 Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.notes_selection_close))

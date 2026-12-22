@@ -64,6 +64,31 @@
     <string name="library_favorite">Favorito</string>
     <string name="library_favorite_add">Añadir a favoritos</string>
     <string name="library_favorite_remove">Quitar de favoritos</string>
+    <string name="library_select_several">Seleccionar varios</string>
+    <string name="library_select">Elegir</string>
+    <string name="library_unselect">Quitar de la selección</string>
+    <plurals name="library_selected">
+        <item quantity="one">%1$d libro</item>
+        <item quantity="many">%1$d libros</item>
+        <item quantity="other">%1$d libros</item>
+    </plurals>
+    <plurals name="library_favorites_added">
+        <item quantity="one">Se añadió %1$d libro a favoritos.</item>
+        <item quantity="many">Se añadieron %1$d libros a favoritos.</item>
+        <item quantity="other">Se añadieron %1$d libros a favoritos.</item>
+    </plurals>
+    <plurals name="library_favorites_removed">
+        <item quantity="one">Se quitó %1$d libro de favoritos.</item>
+        <item quantity="many">Se quitaron %1$d libros de favoritos.</item>
+        <item quantity="other">Se quitaron %1$d libros de favoritos.</item>
+    </plurals>
+    <string name="library_collections_updated">Colecciones actualizadas.</string>
+    <plurals name="collections_of_books">
+        <item quantity="one">Colecciones de %1$d libro</item>
+        <item quantity="many">Colecciones de %1$d libros</item>
+        <item quantity="other">Colecciones de %1$d libros</item>
+    </plurals>
+    <string name="action_accept">Aceptar</string>
     <string name="library_filter_favorites">Favoritos</string>
     <string name="collections_title">Colecciones</string>
     <string name="collections_new">Nueva colección</string>
@@ -73,6 +98,9 @@
     <string name="collections_rename">Cambiar nombre</string>
     <string name="collections_delete">Eliminar</string>
     <string name="collections_deleted">Colección eliminada</string>
+    <string name="collections_cover_pick">Elegir portada</string>
+    <string name="collections_cover_books">Usar las portadas de sus libros</string>
+    <string name="collections_cover_failed">No se pudo usar esa imagen.</string>
     <string name="collections_options">Opciones de %1$s</string>
     <string name="collections_empty_title">Aún no hay colecciones</string>
     <string name="collections_empty_body">Agrupa tus libros como quieras.</string>

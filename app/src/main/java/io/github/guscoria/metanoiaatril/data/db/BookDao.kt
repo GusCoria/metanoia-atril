@@ -96,6 +96,10 @@ interface BookDao {
     @Query("UPDATE books SET favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
+    /** Varios libros a la vez (docs/11, V-3). */
+    @Query("UPDATE books SET favorite = :favorite WHERE id IN (:ids)")
+    suspend fun setFavorites(ids: List<Long>, favorite: Boolean)
+
     @Query("UPDATE books SET tts_locator_json = :locatorJson WHERE id = :id")
     suspend fun updateTtsPosition(id: Long, locatorJson: String)
 

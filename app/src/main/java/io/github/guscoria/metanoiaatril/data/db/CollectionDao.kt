@@ -29,6 +29,9 @@ interface CollectionDao {
     @Query("UPDATE OR IGNORE collections SET name = :name, `key` = :key, modified_at = :modifiedAt WHERE id = :id")
     suspend fun rename(id: String, name: String, key: String, modifiedAt: Long)
 
+    @Query("UPDATE collections SET cover_path = :coverPath, modified_at = :modifiedAt WHERE id = :id")
+    suspend fun setCover(id: String, coverPath: String?, modifiedAt: Long)
+
     /** Sus asociaciones se borran con ella; los libros no se tocan (RF-BIB-006). */
     @Query("DELETE FROM collections WHERE id = :id")
     suspend fun delete(id: String)
@@ -38,6 +41,20 @@ interface CollectionDao {
 
     @Query("DELETE FROM collection_books WHERE collection_id = :id AND book_hash = :bookHash")
     suspend fun removeBook(id: String, bookHash: String)
+
+    @Query("DELETE FROM collection_books WHERE collection_id = :id AND book_hash IN (:bookHashes)")
+    suspend fun removeBooks(id: String, bookHashes: List<String>)
+
+    /**
+     * Pone los libros [bookHashes] en las colecciones marcadas true de [inside] y en las [created], y los quita de las
+     * marcadas false; todo o nada (docs/11, V-4 y V-6).
+     */
+    @Transaction
+    suspend fun setBooks(bookHashes: List<String>, inside: Map<String, Boolean>, created: List<CollectionEntity>) {
+        val into = inside.filterValues { it }.keys + created.map { obtain(it) }
+        addBooks(into.flatMap { id -> bookHashes.map { CollectionBookEntity(id, it) } })
+        inside.filterValues { !it }.keys.forEach { removeBooks(it, bookHashes) }
+    }
 
     @Query("SELECT book_hash FROM collection_books WHERE collection_id = :id")
     suspend fun bookHashes(id: String): List<String>
@@ -50,10 +67,11 @@ interface CollectionDao {
         return collection.id
     }
 
-    /** Deshace [delete]; si entretanto se creó otra con el mismo nombre, los libros se unen a ella. */
+    /** Deshace [delete]; si entretanto se creó otra con el mismo nombre, los libros se unen a ella. Devuelve su id. */
     @Transaction
-    suspend fun restore(collection: CollectionEntity, bookHashes: List<String>) {
+    suspend fun restore(collection: CollectionEntity, bookHashes: List<String>): String {
         val id = obtain(collection)
         addBooks(bookHashes.map { CollectionBookEntity(id, it) })
+        return id
     }
 }

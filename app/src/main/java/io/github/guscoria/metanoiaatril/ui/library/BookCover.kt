@@ -43,49 +43,59 @@ private val GOLD = Color(0x99E6CF94)
 private val CLOTH_TEXT = Color(0xFFF8F1E2)
 private val PAGE_EDGE = Color(0xFFEDE6D4)
 
-/**
- * Portada del EPUB con lomo. Sin portada no se inventa una ilustración (RF-IMP-003): tela lisa, siempre la misma para
- * cada libro, con su título si [large].
- */
+/** Imagen de portada guardada por la app (de un libro o de una colección), con lomo; mientras carga, un fondo liso. */
 @Composable
-internal fun Cover(book: BookEntity, modifier: Modifier, large: Boolean = false) {
-    val cover by produceState<ImageBitmap?>(null, book.coverPath) {
-        value = book.coverPath?.let { path ->
-            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
-        }
+internal fun CoverImage(path: String, description: String?, modifier: Modifier) {
+    val cover by produceState<ImageBitmap?>(null, path) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
     }
     val bound = modifier.shadow(3.dp, COVER_SHAPE).clip(COVER_SHAPE)
     val image = cover
-    when {
-        image != null -> Image(
+    if (image == null) {
+        Box(bound.background(MaterialTheme.colorScheme.surfaceVariant))
+    } else {
+        Image(
             image,
-            stringResource(R.string.library_cover_description, book.title),
+            description,
             bound.drawWithContent {
                 drawContent()
                 drawSpine(strength = 0.6f)
             },
             contentScale = ContentScale.Crop,
         )
-        book.coverPath != null -> Box(bound.background(MaterialTheme.colorScheme.surfaceVariant))
-        else -> Box(
-            bound.background(CLOTHS[book.contentHash.hashCode().mod(CLOTHS.size)]).drawWithContent {
-                drawWeave()
-                drawSpine(strength = 1f)
-                if (large) drawFillet()
-                drawContent()
-            },
-        ) {
-            if (large) {
-                Text(
-                    book.title,
-                    // El título ya se lee debajo.
-                    Modifier.padding(start = 17.dp, top = 11.dp, end = 10.dp, bottom = 32.dp).clearAndSetSemantics {},
-                    color = CLOTH_TEXT,
-                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = Newsreader),
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+    }
+}
+
+/**
+ * Portada del EPUB con lomo. Sin portada no se inventa una ilustración (RF-IMP-003): tela lisa, siempre la misma para
+ * cada libro, con su título si [large].
+ */
+@Composable
+internal fun Cover(book: BookEntity, modifier: Modifier, large: Boolean = false) {
+    val path = book.coverPath
+    if (path != null) {
+        CoverImage(path, stringResource(R.string.library_cover_description, book.title), modifier)
+        return
+    }
+    val bound = modifier.shadow(3.dp, COVER_SHAPE).clip(COVER_SHAPE)
+    Box(
+        bound.background(CLOTHS[book.contentHash.hashCode().mod(CLOTHS.size)]).drawWithContent {
+            drawWeave()
+            drawSpine(strength = 1f)
+            if (large) drawFillet()
+            drawContent()
+        },
+    ) {
+        if (large) {
+            Text(
+                book.title,
+                // El título ya se lee debajo.
+                Modifier.padding(start = 17.dp, top = 11.dp, end = 10.dp, bottom = 32.dp).clearAndSetSemantics {},
+                color = CLOTH_TEXT,
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = Newsreader),
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
