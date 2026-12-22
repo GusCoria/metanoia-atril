@@ -242,7 +242,14 @@ class LibraryViewModel @Inject constructor(
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
                     importer.import(uri, allowSimilar)
                 }
-                _importState.value = ImportState.Finished(results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it })
+                val finished = results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it }
+                // Si todo entró bien basta un aviso breve: los títulos ya se vieron al elegirlos (docs/11, «Aviso al importar»).
+                if (finished.all { it.added }) {
+                    _imported.value = finished.size
+                    close(finished)
+                } else {
+                    _importState.value = ImportState.Finished(finished)
+                }
             }
         }
     }
@@ -305,8 +312,13 @@ class LibraryViewModel @Inject constructor(
     /** Aviso breve sobre el archivo de un libro (recurso de texto). */
     val notice: StateFlow<Int?> = _notice.asStateFlow()
 
+    private val _imported = MutableStateFlow<Int?>(null)
+
+    /** Libros de una importación sin problemas: se avisa con [notice] en lugar del resumen. */
+    val imported: StateFlow<Int?> = _imported.asStateFlow()
+
     fun onNoticeShown() {
-        _notice.value = null
+        if (_notice.value != null) _notice.value = null else _imported.value = null
     }
 
     /** Notas sin recuperar de libros que se eliminaron, por la huella del libro (RF-NOT-018). */
@@ -330,12 +342,16 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { noteRepository.resolveSuspended(recovered, rejected) }
     }
 
-    fun dismissImportResults() {
-        (_importState.value as? ImportState.Finished)?.let { finished ->
-            _recovering.value = finished.results.filterIsInstance<ImportResult.Restored>().map { it.bookId }
-        }
+    fun dismissImportResults() = close((_importState.value as? ImportState.Finished)?.results.orEmpty())
+
+    /** Termina la importación; después se pregunta por las notas de los libros que volvieron (E-5). */
+    private fun close(results: List<ImportResult>) {
+        _recovering.value = results.filterIsInstance<ImportResult.Restored>().map { it.bookId }
         _importState.value = ImportState.Idle
     }
+
+    private val ImportResult.added
+        get() = this is ImportResult.Imported || this is ImportResult.Restored || this is ImportResult.FileReplaced
 
     private fun Set<String>.toggled(value: String) = if (value in this) this - value else this + value
 

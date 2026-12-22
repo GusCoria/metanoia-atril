@@ -129,6 +129,11 @@
     <string name="import_pick_another">Elegir otro archivo</string>
     <string name="import_results_title">Resultado de la importación</string>
     <string name="import_result_imported">Importado</string>
+    <plurals name="import_done">
+        <item quantity="one">Se importó el libro.</item>
+        <item quantity="many">Se importaron los %1$d libros.</item>
+        <item quantity="other">Se importaron los %1$d libros.</item>
+    </plurals>
     <string name="import_result_restored">Vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
     <string name="import_result_file_replaced">Ya estaba en tu biblioteca, pero faltaba su archivo: se ha repuesto.</string>
     <string name="import_result_skipped">No se añadió: ya tienes «%1$s».</string>

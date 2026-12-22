@@ -115,6 +115,13 @@ Fuente de diccionarios gratuitos sugerida (no incluida): FreeDict (140+ dicciona
 | 7 | Copias de seguridad, restauración y migraciones protegidas |
 | 8 | Importación Markdown, DSL, accesibilidad, pulido y publicación (GitHub + Obtainium) |
 
+**Orden aprobado (usuario, 2026-12-21)**, con las Fases 1 a 4 terminadas:
+1. Arreglos pequeños en un solo APK: aviso de falta de espacio, «Cancelar» al importar, portadas sin imagen con su título y prueba automática del importador.
+2. Fase 7, copias de seguridad, **antes** del diccionario. Primera etapa: copia manual a una carpeta elegida y restauración con vista previa.
+3. Fase 5 (diccionario) y después la Fase 6.
+
+Pedido nuevo, sin lugar en el orden todavía: elegir varios libros a la vez y la portada de las colecciones (`11`, etapa 8).
+
 ## 9. Pendientes
 1. Anotar modelo de teléfono y versión de Android de la prueba de WordReference.
 2. Reglas abiertas de la especificación: recuperación de colecciones al reimportar, qué errores de EPUB son reparables, límites de DSL, accesibilidad y pruebas en distintas versiones de Android.

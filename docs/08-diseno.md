@@ -103,7 +103,7 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 
 **Bloque 4, importar y libro que no está, hecho** (solo el aspecto de lo que ya funcionaba):
 - Importando: el pelícano a pantalla completa con la biblioteca vacía; con libros, en una franja arriba, para seguir usando la biblioteca. La barra muestra el avance real si hay más de un archivo.
-- Un solo archivo que falla: la urraca, con «Elegir otro archivo» si el problema es del archivo. Varios: la lista, con un icono por resultado.
+- Un solo archivo que falla: la urraca, con «Elegir otro archivo» si el problema es del archivo. Varios: la lista, con un icono por resultado. Si todos entraron bien, no hay lista: solo el aviso «Se importaron los N libros.» (`11`, «Aviso al importar»).
 - Libro que no está: el carpintero. El mismo aviso sirve para un EPUB dañado.
 - **Sin hacer, porque son funciones nuevas:** «Cancelar» la importación y «Buscar el archivo» (hoy se repone importando el mismo archivo otra vez). «Sustituir» sigue aplazado (docs/11, D-4).
 

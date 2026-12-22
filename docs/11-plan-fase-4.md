@@ -299,3 +299,47 @@ Implementadas V-1 a V-8. Concreciones:
 **Sin probar:** Drive, tarjeta SD, TalkBack, un teléfono real (será más lento que el emulador).
 **Limitación conocida (resuelta el 2026-12-21):** cambiar de pestaña durante una importación la interrumpía, porque la biblioteca se cerraba. Ahora el estado de la biblioteca vive mientras la app está abierta, así que importar, eliminar o mover siguen aunque se cambie de pestaña. Efecto aceptado por el usuario: la búsqueda, los filtros y la colección abierta se conservan al volver a la pestaña (hasta cerrar la app).
 **Error corregido (2026-12-21):** al importar, algunos proveedores de archivos responden con un error distinto del habitual cuando el documento ya no existe, y la app se cerraba. Ahora ese archivo cuenta como ilegible.
+
+## Aviso al importar (2026-12-21)
+**Pedido del usuario:** al terminar de importar, no mostrar el cuadro «Resultado de la importación». El título y el autor ya se ven al elegir los libros (en el selector o en la lista de la carpeta vinculada); basta con avisar que se importaron.
+**Hecho:** si todos los archivos entran bien (libro nuevo, libro que vuelve o archivo repuesto), solo sale el aviso «Se importaron los N libros.» o «Se importó el libro.». Si alguno falla, ya estaba o se omitió, sale la lista de siempre, porque ahí hay algo que el usuario todavía no sabe.
+**Efecto en RF-IMP-001** («el usuario debe recibir el resultado de cada importación»): los errores y los repetidos se siguen explicando uno por uno; para los que entran bien, el resultado es el aviso con el número. Los libros que vuelven siguen preguntando por sus notas (E-5) después del aviso.
+**Código:** `LibraryViewModel.import` y `imported`, el aviso en `LibraryScreen`, el plural `import_done`.
+**Verificación:** en el emulador, con tus datos copiados antes y restaurados después: dos libros nuevos → solo el aviso; uno repetido → la lista. Las 79 pruebas unitarias pasan; lint sin errores.
+
+## Etapa 8: varios libros a la vez y portada de colecciones (plan, 2026-12-21)
+**Pedido del usuario (2026-12-21):**
+1. Elegir varios libros para ponerlos en una colección o quitarlos, y para añadirlos a favoritos o quitarlos.
+2. Que el usuario pueda poner una imagen de portada a una colección, o dejarla con sus libros.
+
+**Lo que ya existe:** favoritos y colecciones de un libro a la vez, al mantenerlo pulsado (F-1, C-1); selección múltiple en Mis notas (`10`, N-10), con barra de selección y borde en la ficha; la portada de una colección es la de su último libro leído.
+
+### Decisiones por aprobar: varios libros
+| # | Tema | Propuesta |
+|---|---|---|
+| V-1 | **Cómo se empieza** | Mantener pulsado sigue abriendo las opciones del libro, como en la maqueta. La hoja gana una primera fila, «Seleccionar varios», que empieza la selección con ese libro marcado. Después cada toque marca o desmarca, y la ✕ o Atrás terminan. **Alternativa:** que mantener pulsado empiece la selección, como en Mis notas, y las opciones de un libro pasen al menú de la barra. Es un paso menos para elegir varios, pero cambia F-1, C-1 y la maqueta. |
+| V-2 | **Cómo se ve** | Como en Mis notas: la barra de arriba muestra cuántos hay elegidos, la ✕ y las acciones. El libro elegido lleva borde de color y una ✓ sobre la portada, y TalkBack lo anuncia. Mientras se elige, tocar un libro no lo abre y se oculta «Importar». |
+| V-3 | **Favoritos** | Un botón con corazón. Si todos los elegidos ya son favoritos, quita la marca; si no, la pone a todos. Aviso «3 libros añadidos a favoritos» con «Deshacer», porque en bloque ya no es fácil recordar cuáles eran. |
+| V-4 | **Colecciones** | El botón abre la lista de colecciones con casillas de tres estados: marcada (están todos), vacía (no está ninguno) y con guion (están algunos). Cada toque pasa por «todos», «ninguno» y lo que había. Se aplica con «Aceptar»; «Cancelar» no cambia nada. «Nueva colección» la crea con todos los elegidos. Así se pone y se quita en un solo lugar. **Alternativa:** dos acciones, «Añadir a colección» y «Quitar de colección», como «Etiquetar» y «Quitar etiquetas» en Mis notas. |
+| V-5 | **Qué cuenta** | Solo lo que se ve, como en Mis notas: si la búsqueda o un filtro ocultan un libro elegido, no se le aplica la acción. |
+| V-6 | **Datos** | Nada nuevo: se usan `books.favorite` y `collection_books` como hoy, en una sola transacción por acción. |
+
+### Decisiones por aprobar: portada de una colección
+| # | Tema | Propuesta |
+|---|---|---|
+| P-1 | **De dónde sale la imagen** | Del selector de fotos de Android: no pide permisos y la app solo recibe la imagen elegida. Si el teléfono no lo tiene, se abre el selector de archivos. |
+| P-2 | **Dónde se guarda** | Una copia reducida (unos 600 px de alto, JPEG) en el almacenamiento privado de la app. Sigue ahí aunque borres la foto de la galería, y ocupa poco. |
+| P-3 | **Recorte** | Automático, al centro y con la forma de una portada (2:3). Sin editor de recorte: haría falta una biblioteca nueva o mucho código. |
+| P-4 | **Dónde se cambia** | En el menú ⋮ de cada colección: «Cambiar portada», con «Elegir imagen» y «Usar sus libros» (vuelve a la de ahora). |
+| P-5 | **Datos** | Columna nueva `cover` en `collections`, vacía si usa sus libros. Base de datos v15 con migración automática y compatible: las colecciones que ya existen siguen con sus libros. Al eliminar una colección, su imagen se borra cuando ya no se puede deshacer (C-5). |
+| P-6 | **Copias de seguridad** | Las imágenes tendrán que ir en la copia (Fase 7). Por eso conviene hacer esta etapa antes de las copias. |
+
+### Dudas
+1. «Dejar el conjunto de libros»: ¿es lo de hoy (la portada del último libro leído) o un mosaico con varias portadas de la colección?
+2. ¿Dónde quieres ver la portada? Hoy solo hay una miniatura en la pantalla «Colecciones».
+3. ¿Cuándo se hace? Propuesta: después de los arreglos a–d y antes de las copias de seguridad (P-6).
+
+### Sugerencias (no pedidas)
+- «Seleccionar todo» en la barra. Con la búsqueda permite, por ejemplo, buscar «Dostoyevski», elegir todos y ponerlos en una colección de una vez.
+- Dentro de una colección abierta, una acción directa: «Quitar de “Clásicos”».
+- Si el mosaico es lo que quieres: en la miniatura actual, cuatro portadas quedan muy pequeñas (unos 29 × 43 dp cada una). Una pila de hasta tres portadas un poco desplazadas se lee mejor.
