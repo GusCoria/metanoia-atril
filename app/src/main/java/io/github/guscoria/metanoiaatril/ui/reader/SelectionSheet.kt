@@ -150,6 +150,7 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Rea
                         SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
                         SheetAction(R.drawable.ic_highlight, R.string.selection_highlight, tint = lastColor) { viewModel.highlight() },
                         SheetAction(R.drawable.ic_note, R.string.selection_create_note, onClick = viewModel::createNote),
+                        SheetAction(R.drawable.ic_flag, R.string.selection_mark, onClick = viewModel::markSelection),
                     ),
                     onTop = onTop,
                     colors = { HighlightColors(enclosingColor, onPick = viewModel::highlight) },

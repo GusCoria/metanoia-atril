@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.ui.navigation
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -54,6 +55,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.hideKeyboard
 import io.github.guscoria.metanoiaatril.ui.library.CollectionsScreen
 import io.github.guscoria.metanoiaatril.ui.library.CollectionsViewModel
 import io.github.guscoria.metanoiaatril.ui.library.LibraryScreen
@@ -146,10 +148,21 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
         if (pendingImport.isNotEmpty()) backStack.showOnly(Route.Library)
     }
 
+    // Fuera de las pestañas, para que viva lo que la actividad: cambiar de pestaña no corta una importación ni el borrado
+    // o el traslado de un libro. Por eso los filtros y la búsqueda de la biblioteca se conservan hasta cerrar la app.
+    val library = hiltViewModel<LibraryViewModel>()
+    val activity = LocalActivity.current
+
+    // Al cambiar de pestaña se cierra el teclado: la búsqueda que lo abrió ya no se ve.
+    fun showTab(route: Route) {
+        activity?.hideKeyboard()
+        backStack.showOnly(route)
+    }
+
     // La barra solo acompaña a las pantallas principales; el lector y el detalle de una nota ocupan todo.
     val tab = Tab.entries.firstOrNull { listOf(it.route) == backStack.toList() }
     // Atrás desde las demás pestañas vuelve a la Biblioteca antes de salir.
-    BackHandler(enabled = tab != null && tab != Tab.LIBRARY) { backStack.showOnly(Route.Library) }
+    BackHandler(enabled = tab != null && tab != Tab.LIBRARY) { showTab(Route.Library) }
     val rail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= RAIL_MIN_WIDTH
 
     Row(Modifier.fillMaxSize()) {
@@ -158,7 +171,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                 Tab.entries.forEach {
                     NavigationRailItem(
                         selected = it == tab,
-                        onClick = { backStack.showOnly(it.route) },
+                        onClick = { showTab(it.route) },
                         icon = { Icon(painterResource(it.icon), contentDescription = null) },
                         label = { Text(stringResource(it.label)) },
                         colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
@@ -174,7 +187,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                 else -> WindowInsets.navigationBars
             }
             Box(Modifier.weight(1f).consumeWindowInsets(taken)) {
-                Screens(backStack, pendingImport, onPendingImportConsumed)
+                Screens(backStack, library, pendingImport, onPendingImportConsumed)
                 DeletedNoteNotice(hiltViewModel<NotesViewModel>(), Modifier.align(Alignment.BottomCenter))
             }
             if (tab != null && !rail) {
@@ -182,7 +195,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                     Tab.entries.forEach {
                         NavigationBarItem(
                             selected = it == tab,
-                            onClick = { backStack.showOnly(it.route) },
+                            onClick = { showTab(it.route) },
                             icon = { Icon(painterResource(it.icon), contentDescription = null) },
                             label = { Text(stringResource(it.label)) },
                             colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
@@ -195,12 +208,30 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
 }
 
 @Composable
-private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
+private fun Screens(
+    backStack: SnapshotStateList<Route>,
+    library: LibraryViewModel,
+    pendingImport: List<Uri>,
+    onPendingImportConsumed: () -> Unit,
+) {
     // Colección tocada en su pantalla, hasta que la biblioteca la abre al volver.
     var pendingCollection by rememberSaveable { mutableStateOf<String?>(null) }
+    val activity = LocalActivity.current
+
+    // Toda navegación cierra el teclado: si no, se queda abierto sobre la pantalla siguiente. La que lo necesita (una
+    // nota nueva) lo abre ella misma, después.
+    fun open(route: Route) {
+        activity?.hideKeyboard()
+        backStack.add(route)
+    }
+
+    fun back() {
+        activity?.hideKeyboard()
+        backStack.removeLastOrNull()
+    }
     NavDisplay(
         backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
+        onBack = ::back,
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             // Un ViewModel por entrada: cada libro abierto tiene el suyo y se libera al salir.
@@ -209,19 +240,19 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
         entryProvider = entryProvider {
             entry<Route.Library> {
                 LibraryScreen(
-                    viewModel = hiltViewModel<LibraryViewModel>(),
+                    viewModel = library,
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
                     pendingCollection = pendingCollection,
                     onPendingCollectionConsumed = { pendingCollection = null },
-                    onOpenBook = { bookId -> backStack.add(Route.Reader(bookId)) },
-                    onOpenCollections = dropUnlessResumed { backStack.add(Route.Collections) },
+                    onOpenBook = { bookId -> open(Route.Reader(bookId)) },
+                    onOpenCollections = dropUnlessResumed { open(Route.Collections) },
                 )
             }
             entry<Route.Collections> {
                 CollectionsScreen(
                     hiltViewModel<CollectionsViewModel>(),
-                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onBack = dropUnlessResumed { back() },
                     onOpen = { id ->
                         pendingCollection = id
                         backStack.remove(Route.Collections)
@@ -231,23 +262,23 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
             entry<Route.Notes> {
                 NotesScreen(
                     hiltViewModel<NotesViewModel>(),
-                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
-                    onNewNote = { id -> backStack.add(Route.Note(id, isNew = true)) },
-                    onOpenTrash = { backStack.add(Route.Trash) },
+                    onOpenNote = { id -> open(Route.Note(id)) },
+                    onNewNote = { id -> open(Route.Note(id, isNew = true)) },
+                    onOpenTrash = { open(Route.Trash) },
                 )
             }
             entry<Route.Trash> {
                 TrashScreen(
                     hiltViewModel<TrashViewModel>(),
-                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
-                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
+                    onBack = dropUnlessResumed { back() },
+                    onOpenNote = { id -> open(Route.Note(id)) },
                 )
             }
             entry<Route.Settings> {
-                SettingsScreen(hiltViewModel<SettingsViewModel>(), onOpenAppearance = dropUnlessResumed { backStack.add(Route.Appearance) })
+                SettingsScreen(hiltViewModel<SettingsViewModel>(), onOpenAppearance = dropUnlessResumed { open(Route.Appearance) })
             }
             entry<Route.Appearance> {
-                AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { backStack.removeLastOrNull() })
+                AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Note> { route ->
                 NoteScreen(
@@ -255,11 +286,11 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                         creationCallback = { factory -> factory.create(route.id) },
                     ),
                     isNew = route.isNew,
-                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                    onBack = dropUnlessResumed { back() },
                     onGoToPage = { bookId ->
                         // Un solo lector abierto: si la nota se abrió desde él, se sustituye por el que va a la cita.
                         backStack.removeAll { it is Route.Reader }
-                        backStack.add(Route.Reader(bookId, route.id))
+                        open(Route.Reader(bookId, route.id))
                     },
                 )
             }
@@ -268,9 +299,9 @@ private fun Screens(backStack: SnapshotStateList<Route>, pendingImport: List<Uri
                     viewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
                         creationCallback = { factory -> factory.create(route.bookId, route.noteId) },
                     ),
-                    onBack = dropUnlessResumed { backStack.removeLastOrNull() },
-                    onOpenNote = { id -> backStack.add(Route.Note(id)) },
-                    onNewNote = { id -> backStack.add(Route.Note(id, isNew = true)) },
+                    onBack = dropUnlessResumed { back() },
+                    onOpenNote = { id -> open(Route.Note(id)) },
+                    onNewNote = { id -> open(Route.Note(id, isNew = true)) },
                 )
             }
         },

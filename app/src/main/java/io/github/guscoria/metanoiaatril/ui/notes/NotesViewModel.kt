@@ -281,6 +281,14 @@ class NoteViewModel @AssistedInject constructor(
 
     fun onTitleChange(title: String) = edits.update { it.copy(title = title) }
 
+    /** El usuario escribió texto o un título propio, aunque aún no se haya guardado: salir se confirma. */
+    fun hasWriting(): Boolean {
+        val note = card.value?.note ?: return false
+        val pending = edits.value
+        val title = pending.title ?: note.title
+        return (pending.content ?: note.content).isNotBlank() || (title.isNotBlank() && title != note.automaticTitle)
+    }
+
     /** La nota con lo último que se escribió, para exportarla (RF-NOT-021). */
     suspend fun exported(): ExportedNote? {
         save()

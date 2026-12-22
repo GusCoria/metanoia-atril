@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.collectLatest
 import android.graphics.RectF
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.ActionMode
 import android.view.LayoutInflater
 import android.view.Menu
@@ -160,7 +161,7 @@ class ReaderFragment : Fragment() {
      * Sustituye el menú de selección de Android por la hoja propia (RF-SEL-001): el modo de acción queda vacío, así que
      * Android no muestra su barra, pero mantiene la selección y sus tiradores.
      */
-    private class SelectionCallback(private val book: OpenBook) : ActionMode.Callback {
+    private inner class SelectionCallback(private val book: OpenBook) : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             book.tappedHighlight.value = null
             book.selecting.value = true
@@ -173,8 +174,12 @@ class ReaderFragment : Fragment() {
 
         override fun onDestroyActionMode(mode: ActionMode) {
             book.selecting.value = false
+            selectionEndedAt = SystemClock.uptimeMillis()
         }
     }
+
+    /** Cuándo se quitó la última selección; ver el primer InputListener de [bind]. */
+    private var selectionEndedAt = 0L
 
     /** Libro conectado a esta vista. No se usa [ReaderSession]: puede tener ya el libro de otro lector que se abre. */
     private var boundBook: OpenBook? = null
@@ -197,6 +202,13 @@ class ReaderFragment : Fragment() {
         // Solo en paginado: en continuo, lo que sigue está debajo y se selecciona desplazando.
         book.selectionContinues = { book.preferences.scroll != true && navigator.selectionContinuesOnNextPage() }
         book.clampSelection = { if (book.preferences.scroll != true) navigator.clampSelectionToPage() }
+        book.selectionMark = { navigator.textLocator(SELECTION_MARK_JS) }
+        // En continuo, Readium también entrega el toque que quita la selección (allowScrollWhileSelecting), antes o
+        // después de que Android la dé por terminada: ese toque solo la quita, no muestra ni oculta los controles.
+        navigator.addInputListener(object : InputListener {
+            override fun onTap(event: TapEvent): Boolean =
+                book.selecting.value || SystemClock.uptimeMillis() - selectionEndedAt < SELECTION_TAP_MS
+        })
         // Con la hoja de un resaltado abierta, tocar la página solo la cierra.
         navigator.addInputListener(object : InputListener {
             override fun onTap(event: TapEvent): Boolean = book.tappedHighlight.getAndUpdate { null } != null
@@ -265,6 +277,9 @@ class ReaderFragment : Fragment() {
                 launch {
                     book.selecting.collectLatest { selecting ->
                         book.selectionArea.value = null
+                        if (selecting) {
+                            if (book.preferences.scroll == true) navigator.allowScrollWhileSelecting() else navigator.lockPageWhileSelecting()
+                        }
                         // shortcut: Readium no avisa cuando se arrastran los tiradores, así que se pregunta cada
                         // 300 ms mientras hay selección; si algún día lo avisa, usar ese aviso.
                         while (selecting) {
@@ -418,13 +433,17 @@ class ReaderFragment : Fragment() {
         }
     }
 
-    /** Frase bajo el toque, con el selector CSS de su párrafo, que Readium necesita para localizarla. */
-    private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? {
-        val result = evaluateJavascript("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})") ?: return null
-        val sentence = JSONTokener(result).nextValue() as? JSONObject ?: return null
+    /** Frase bajo el toque. */
+    private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? =
+        textLocator("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})")
+
+    /** Texto que devuelve [script] (ver [MARK_JS]), con el selector CSS de su párrafo, que Readium necesita para localizarlo. */
+    private suspend fun EpubNavigatorFragment.textLocator(script: String): Locator? {
+        val result = evaluateJavascript(script) ?: return null
+        val found = JSONTokener(result).nextValue() as? JSONObject ?: return null
         return currentLocator.value.copy(
-            locations = Locator.Locations(otherLocations = mapOf("cssSelector" to sentence.getString("selector"))),
-            text = Locator.Text(before = sentence.getString("before"), highlight = sentence.getString("text")),
+            locations = Locator.Locations(otherLocations = mapOf("cssSelector" to found.getString("selector"))),
+            text = Locator.Text(before = found.getString("before"), highlight = found.getString("text")),
         )
     }
 
@@ -521,6 +540,7 @@ class ReaderFragment : Fragment() {
         const val PAGE_AT_END_JS = "Math.abs(scrollX) + innerWidth * 1.5 > document.documentElement.scrollWidth"
         const val SCROLL_AT_END_JS = "scrollY + innerHeight + 8 > document.documentElement.scrollHeight"
         const val REFLOW_SETTLE_MS = 400L
+        const val SELECTION_TAP_MS = 500L
         const val CONTINUE_WINDOW_MS = 30_000L
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
@@ -531,37 +551,78 @@ class ReaderFragment : Fragment() {
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
 
         /**
-         * Devuelve la frase en un punto (en píxeles físicos, como los da TapEvent) y la ruta CSS de su párrafo, o null.
-         * Los espacios se unifican antes de separar frases, igual que hace Readium para la voz.
+         * Texto desde un punto (node, offset) y la ruta CSS de su párrafo, o null. Sin final, la frase entera que contiene
+         * el punto; con final (endNode, endOffset), desde el punto hasta ahí sin pasar del final de esa frase: la marca
+         * puesta desde la selección. Los espacios se unifican antes de separar frases, igual que hace Readium para la voz.
+         * [before] lleva lo anterior de la frase y 50 caracteres más: con él la voz encuentra la frase de una marca que
+         * empieza a mitad (containsMark).
          * shortcut: la ruta es por posición (nth-child); si el XHTML del libro es irregular, Readium puede interpretarlo
          * de otra forma y empezar al inicio del capítulo. Buscar por texto si ocurre con libros reales.
          */
-        const val SENTENCE_AT_JS = """function(x, y) {
-            const ratio = window.devicePixelRatio;
-            const caret = document.caretRangeFromPoint(x / ratio, y / ratio);
-            const node = caret?.startContainer;
+        const val MARK_JS = """function(node, offset, endNode, endOffset) {
             if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) return null;
             let element = node.parentElement.closest(
                 'p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,dt,dd,td,th,figcaption,div,section,article,aside');
             if (!element) return null;
             const clean = text => text.replace(/\s+/g, ' ').trimStart();
-            const toCaret = document.createRange();
-            toCaret.setStart(element, 0);
-            toCaret.setEnd(node, caret.startOffset);
+            const upTo = (n, o) => {
+                const range = document.createRange();
+                range.setStart(element, 0);
+                range.setEnd(n, o);
+                return clean(range.toString()).length;
+            };
             const full = clean(element.textContent);
-            const offset = Math.min(clean(toCaret.toString()).length, full.trimEnd().length - 1);
+            let at = upTo(node, offset);
+            if (endNode) while (at < full.length && /\s/.test(full[at])) at++;
+            at = Math.min(at, full.trimEnd().length - 1);
             const sentences = new Intl.Segmenter(document.documentElement.lang || undefined, { granularity: 'sentence' });
-            const sentence = sentences.segment(full).containing(offset);
+            const sentence = sentences.segment(full).containing(at);
+            let start = endNode ? at : sentence.index;
+            let end = sentence.index + sentence.segment.length;
+            if (endNode) end = Math.min(end, upTo(endNode, endOffset));
+            while (start < end && /\s/.test(full[start])) start++;
+            while (end > start && /\s/.test(full[end - 1])) end--;
+            if (start >= end) return null;
             const path = [];
             for (; element !== document.body; element = element.parentElement) {
                 path.unshift(':nth-child(' + (Array.from(element.parentElement.children).indexOf(element) + 1) + ')');
             }
             return {
                 selector: ['body'].concat(path).join(' > '),
-                before: full.slice(Math.max(0, sentence.index - 50), sentence.index),
-                text: sentence.segment.trim(),
+                before: full.slice(Math.max(0, sentence.index - 50), start),
+                text: full.slice(start, end),
             };
         }"""
+
+        /** La frase en un punto, en píxeles físicos, como los da TapEvent. */
+        const val SENTENCE_AT_JS = """function(x, y) {
+            const ratio = window.devicePixelRatio;
+            const caret = document.caretRangeFromPoint(x / ratio, y / ratio);
+            return caret ? ($MARK_JS)(caret.startContainer, caret.startOffset) : null;
+        }"""
+
+        /**
+         * La marca desde la selección (D-TTS-4): lo elegido, sin pasar del final de la frase donde empieza. Si la selección
+         * empieza entre elementos o en el hueco entre dos párrafos, cuenta desde el primer texto que sigue.
+         */
+        const val SELECTION_MARK_JS = """(function () {
+            const selection = window.getSelection();
+            if (!selection || !selection.rangeCount || selection.isCollapsed) return null;
+            const range = selection.getRangeAt(0);
+            let node = range.startContainer, offset = range.startOffset;
+            if (node.nodeType !== Node.TEXT_NODE) {
+                node = node.childNodes[offset] || node;
+                offset = 0;
+            }
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            walker.currentNode = node;
+            while (node && (node.nodeType !== Node.TEXT_NODE || !node.textContent.slice(offset).trim())) {
+                node = walker.nextNode();
+                offset = 0;
+            }
+            if (!node || !range.intersectsNode(node)) return null;
+            return ($MARK_JS)(node, offset, range.endContainer, range.endOffset);
+        })()"""
 
         /** Si el subrayado de la marca cae en la página visible. Readium lo dibuja en un contenedor con el nombre del grupo. */
         const val MARK_VISIBLE_JS = """[...document.querySelectorAll('[data-group="$TTS_DECORATION_GROUP"] *')].some(e => {

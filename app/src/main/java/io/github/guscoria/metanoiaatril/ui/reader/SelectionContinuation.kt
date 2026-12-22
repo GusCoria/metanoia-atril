@@ -29,6 +29,16 @@ internal suspend fun EpubNavigatorFragment.clampSelectionToPage() {
     evaluateJavascript(CLAMP_SELECTION_JS)
 }
 
+/** Impide que la página se mueva mientras haya selección (ver [LOCK_PAGE_JS]). Solo en paginado. */
+internal suspend fun EpubNavigatorFragment.lockPageWhileSelecting() {
+    evaluateJavascript(LOCK_PAGE_JS)
+}
+
+/** Deja desplazar el texto mientras haya selección (ver [SCROLL_WHILE_SELECTING_JS]). Solo en continuo. */
+internal suspend fun EpubNavigatorFragment.allowScrollWhileSelecting() {
+    evaluateJavascript(SCROLL_WHILE_SELECTING_JS)
+}
+
 /** Pulsación larga sobre la primera palabra visible; false si no la encontró. */
 internal suspend fun EpubNavigatorFragment.longPressFirstWord(): Boolean {
     val point = try {
@@ -125,6 +135,42 @@ private const val CLAMP_SELECTION_JS = """
   if (!first) return false;
   s.setBaseAndExtent(first[0], first[1], last[0], last[1] + 1);
   return true;
+})()
+"""
+
+/**
+ * Al arrastrar un tirador en un párrafo que viene de la página anterior, el WebView se desplaza hacia ella, pero Readium
+ * ignora ese movimiento mientras hay selección (R2BasicWebView.onOverScrolled): se ve una página y el dedo selecciona en
+ * otra (S-7). Aquí se deshace cada desplazamiento hasta que la selección termina.
+ */
+private const val LOCK_PAGE_JS = """
+(function () {
+  var page = document.scrollingElement, x = page.scrollLeft;
+  window.removeEventListener('scroll', window.atrilPageLock);
+  window.atrilPageLock = function () {
+    if (window.getSelection().isCollapsed) window.removeEventListener('scroll', window.atrilPageLock);
+    else if (page.scrollLeft !== x) page.scrollLeft = x;
+  };
+  window.addEventListener('scroll', window.atrilPageLock);
+})()
+"""
+
+/**
+ * Readium descarta todo desplazamiento del WebView mientras hay selección (R2BasicWebView.onOverScrolled), para que en
+ * paginado no se cambie de columna al arrastrar un tirador. En continuo eso impide bajar con texto seleccionado (S-9).
+ * Readium lo sabe por su aviso Android.onSelectionStart(); aquí se le avisa de lo contrario tras cada cambio de la
+ * selección, hasta que termina. Con el aviso apagado, Readium también entrega como toque normal el que quita la
+ * selección: el fragmento lo ignora.
+ */
+private const val SCROLL_WHILE_SELECTING_JS = """
+(function () {
+  document.removeEventListener('selectionchange', window.atrilFreeScroll);
+  window.atrilFreeScroll = function () {
+    if (window.getSelection().isCollapsed) document.removeEventListener('selectionchange', window.atrilFreeScroll);
+    else Android.onSelectionEnd();
+  };
+  document.addEventListener('selectionchange', window.atrilFreeScroll);
+  window.atrilFreeScroll();
 })()
 """
 

@@ -119,3 +119,4 @@ Fuente de diccionarios gratuitos sugerida (no incluida): FreeDict (140+ dicciona
 1. Anotar modelo de teléfono y versión de Android de la prueba de WordReference.
 2. Reglas abiertas de la especificación: recuperación de colecciones al reimportar, qué errores de EPUB son reparables, límites de DSL, accesibilidad y pruebas en distintas versiones de Android.
 3. Propuestas de las secciones 2, 4 (umbral de más de 3 palabras) y 6 aún sin aprobar.
+4. **Marca de lectura «dónde me quedé»** (usuario, 2026-12-19; por revisar, sin fecha): se puede poner, pero no quitar ni ver en una lista. Hoy hay una sola por libro (`07`, D-TTS-4). Por decidir: cómo quitarla y si la lista muestra esa marca de cada libro o es la de los marcadores de la Fase 6 (RF-MAR-005/006), que aún no existen. Desde el 2026-12-21 también se pone desde la hoja de selección (`07`, D-TTS-4).

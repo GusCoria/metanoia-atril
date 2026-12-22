@@ -97,7 +97,8 @@ fun LibraryScreen(
     val openCollection = collections?.find { it.id == filters.collection }
     // Atrás sale de la colección antes que de la app.
     BackHandler(enabled = openCollection != null) { viewModel.closeCollection() }
-    var searching by rememberSaveable { mutableStateOf(false) }
+    // La búsqueda sobrevive al cambio de pestaña (el ViewModel es de la actividad): al volver se ve qué se busca.
+    var searching by rememberSaveable { mutableStateOf(filters.query.isNotEmpty()) }
     val closeSearch = {
         searching = false
         viewModel.setQuery("")

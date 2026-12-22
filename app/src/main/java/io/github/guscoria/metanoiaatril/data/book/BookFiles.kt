@@ -72,6 +72,9 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         }
     } catch (e: SecurityException) {
         null
+    } catch (e: IllegalArgumentException) {
+        // Así responden algunos proveedores cuando el documento ya no existe; quien importa lo verá como ilegible.
+        null
     }
 
     /**

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -372,7 +374,7 @@ internal fun SelectRow(card: NoteCard, selected: Boolean, onToggle: () -> Unit) 
 internal val NoteEntity.listTitle: String
     get() = title.ifBlank { automaticTitle }
 
-private val NoteEntity.automaticTitle: String
+internal val NoteEntity.automaticTitle: String
     get() = autoTitle(quote ?: NoteMarkdown.plainText(content))
 
 /** Cabecera de un grupo de la vista por libro. */
@@ -469,7 +471,7 @@ private fun MyTextLabel(modifier: Modifier = Modifier) {
 }
 
 /** Detalle y edición de una nota (RF-NOT-016, RF-NOT-010). [isNew]: recién creada, se abre lista para escribir. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
     val card by viewModel.card.collectAsStateWithLifecycle()
@@ -506,13 +508,25 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         if (showText) editor.edit() else focusEditor = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
+    // Salir con la flecha mientras se escribe, con algo escrito, se confirma: evita salir sin querer. Lo escrito ya está
+    // guardado (RF-NOT-010). Con el teclado abierto, el atrás del sistema solo lo cierra.
+    val writing = WindowInsets.isImeVisible
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    if (confirmLeave) {
+        ConfirmDialog(
+            text = stringResource(R.string.notes_leave_confirm),
+            confirm = stringResource(R.string.notes_leave),
+            onConfirm = onBack,
+            onDismiss = { confirmLeave = false },
+        )
+    }
     Scaffold(
         bottomBar = { if (showText && !inTrash) FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (writing && !inTrash && viewModel.hasWriting()) confirmLeave = true else onBack() }) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -527,7 +541,8 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                         }) {
                             Icon(painterResource(R.drawable.ic_note), contentDescription = stringResource(R.string.notes_edit))
                         }
-                        IconButton(onClick = { context.shareNote(current.note) }) {
+                        // Con lo último que se escribió, aunque aún no se haya guardado.
+                        IconButton(onClick = { scope.launch { viewModel.exported()?.let { context.shareNote(it.note) } } }) {
                             Icon(painterResource(R.drawable.ic_share), contentDescription = stringResource(R.string.notes_share))
                         }
                         IconButton(onClick = { viewModel.delete(onBack) }) {

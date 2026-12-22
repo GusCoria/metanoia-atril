@@ -118,7 +118,7 @@ class TtsController @Inject constructor(
 
     /**
      * Prepara la lectura de [publication] en [from] (o al principio) y la inicia si [play]. Devuelve false si no es
-     * posible. Si [from] lleva texto, empieza en esa frase; si no, al inicio de su párrafo.
+     * posible. Si [from] lleva texto, empieza en la frase que lo contiene; si no, al inicio de su párrafo.
      * También sirve para saltar a otro punto: sustituye a la lectura en curso. No se usa el go() del navegador
      * porque en Readium 3.4.0 mueve la voz sin actualizar su ubicación, y el resaltado se queda en el párrafo anterior.
      */
@@ -165,7 +165,7 @@ class TtsController @Inject constructor(
             Media3AudioAttributes.Builder().setUsage(C.USAGE_VOICE_COMMUNICATION_SIGNALLING).build(),
             false,
         )
-        from?.text?.highlight?.let { navigator.skipToSentence(it) }
+        from?.text?.takeUnless { it.highlight.isNullOrBlank() }?.let { navigator.skipToSentence(it) }
         // Mientras el motor arrancaba, el usuario pudo detener la lectura o pedir otro salto.
         if (_session.value !== replaced) {
             navigator.close()
@@ -285,14 +285,15 @@ class TtsController @Inject constructor(
     }
 
     /**
-     * Readium solo sabe empezar al inicio de un párrafo: desde ahí se avanza, en pausa, hasta [sentence]. Si no aparece
-     * en el párrafo, se vuelve a su inicio.
-     * shortcut: si el párrafo repite una frase idéntica, se queda en la primera; comparar el contexto si molesta.
+     * Readium solo sabe empezar al inicio de un párrafo: desde ahí se avanza, en pausa, hasta la frase que contiene
+     * [mark]. Si no aparece en el párrafo, se vuelve a su inicio.
+     * shortcut: si el párrafo repite una frase idéntica, se queda en la primera; comparar más contexto si molesta.
      */
-    private suspend fun AndroidTtsNavigator.skipToSentence(sentence: String) {
+    private suspend fun AndroidTtsNavigator.skipToSentence(mark: Locator.Text) {
+        val text = mark.highlight.orEmpty()
         val paragraph = location.value.utteranceLocator.locations
         var skipped = 0
-        while (!isSameSentence(location.value.utterance, sentence)) {
+        while (!containsMark(location.value.utterance, text, mark.before.orEmpty())) {
             val before = location.value
             if (hasNextUtterance()) {
                 skipToNextUtterance()
@@ -331,6 +332,21 @@ class TtsController @Inject constructor(
     }
 }
 
-/** El texto tocado viene del WebView y el leído, del XHTML: pueden diferir en espacios y guiones invisibles. */
-internal fun isSameSentence(a: String, b: String): Boolean =
-    a.filter(Char::isLetterOrDigit) == b.filter(Char::isLetterOrDigit)
+/**
+ * La frase leída [utterance] contiene [mark]: entera (una frase tocada) o desde la mitad (la marca puesta desde la
+ * selección), y entonces lo que la precede en la frase es el final de [before]. El texto tocado viene del WebView y el
+ * leído, del XHTML: se comparan solo letras y números, porque pueden diferir en espacios y guiones invisibles.
+ */
+internal fun containsMark(utterance: String, mark: String, before: String): Boolean {
+    val sentence = utterance.letters()
+    val text = mark.letters().ifEmpty { return false }
+    val context = before.letters()
+    var at = sentence.indexOf(text)
+    while (at >= 0) {
+        if (context.endsWith(sentence.substring(0, at))) return true
+        at = sentence.indexOf(text, at + 1)
+    }
+    return false
+}
+
+private fun String.letters() = filter(Char::isLetterOrDigit)

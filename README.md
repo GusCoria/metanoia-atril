@@ -3,13 +3,15 @@
 Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y sin cuentas ni nube.
 Nombre en el launcher: **Atril**.
 
-> **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta) y 3 (notas) completas en código.** APK actual: 0.2.0.
-> Faltan pruebas en un teléfono real: `docs/07-propuesta-fase-2.md`, sección 9, y `docs/10-plan-notas.md`, "Prueba en
-> el teléfono". Funcionan la importación (selector, Compartir y Abrir con; almacenamiento privado o carpeta externa), la
-> biblioteca, el lector con la posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura,
-> orientación…), la lectura en voz alta y las notas: citas, editor con formato, etiquetas, búsqueda, papelera,
-> resaltados en cinco colores y exportación a Markdown.
-> Planes, decisiones y limitaciones: `docs/06-plan-fase-1.md`, `docs/07-propuesta-fase-2.md` y `docs/10-plan-notas.md`.
+> **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas) y 4 (biblioteca completa) completas en
+> código.** APK actual: 0.3.2. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> Funcionan la importación (selector, Compartir y Abrir con; almacenamiento privado, carpeta externa o carpeta vinculada),
+> la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
+> posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
+> voz alta y las notas: citas, editor con formato, etiquetas, búsqueda, papelera, resaltados en cinco colores y
+> exportación a Markdown.
+> Planes, decisiones y limitaciones: `docs/06-plan-fase-1.md`, `docs/07-propuesta-fase-2.md`, `docs/10-plan-notas.md` y
+> `docs/11-plan-fase-4.md`.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -43,24 +45,25 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
-│   ├── db/                Room: tablas books, reading_sessions, finished_readings y notes, con sus DAO
-│   ├── book/              Importación, archivos (EPUB y portadas) y repositorio de libros
-│   ├── note/              Repositorio de notas, título automático y formato de cita
+│   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, etiquetas, colecciones y carpeta vinculada
+│   ├── book/              Importación, archivos (EPUB y portadas), carpeta vinculada y repositorio de libros
+│   ├── highlight/         Resaltados: guardar, unir y quitar
+│   ├── note/              Repositorio de notas, título automático, formato de cita y exportación
 │   ├── reading/           Medición y registro de las sesiones de lectura
 │   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
 ├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
+├── tts/                   Lectura en voz alta: control, servicio multimedia, voces y temporizador
 └── ui/
     ├── navigation/        Navigation 3: rutas, pila y barra inferior (lateral en pantallas anchas)
-    ├── library/           Biblioteca y diálogos (resultado de importación, estado de lectura)
-    ├── notes/             Mis notas y detalle de una nota
+    ├── library/           Biblioteca, colecciones y diálogos (importación, estado de lectura, carpeta)
+    ├── notes/             Mis notas, detalle y editor de una nota, papelera
     ├── reader/            Lector: pantalla, panel de ajustes, hoja de selección, ViewModel, sesión y fragmento de Readium
     ├── settings/          Ajustes generales: tema y ubicación de los libros
     └── theme/             Tema Material 3, letra de los títulos, muestras de los temas y color de las aves
 ```
-`app/schemas/` guarda los esquemas de Room versionados (base de las migraciones). Los paquetes `domain/`,
-`service/` y `worker/` se crearán cuando tengan código real.
+`app/schemas/` guarda los esquemas de Room versionados (base de las migraciones).
 
-## Decisiones técnicas (propuestas, pendientes de verificación en compilación)
+## Decisiones técnicas
 | Tema | Decisión | Motivo |
 |---|---|---|
 | applicationId | `io.github.guscoria.metanoiaatril` (**provisional**) | Basado en el usuario de GitHub. No puede cambiar tras la primera publicación pública. |
@@ -69,7 +72,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 | AGP / Gradle | 9.2.1 / 9.4.1 | Mínimos documentados: Gradle 9.4.1, JDK 17, Build Tools 36.0.0. 9.2.1 corrige un fallo de R8 de la 9.2.0. |
 | Kotlin | Integrado en AGP 9 (2.3.10) | No se aplica `kotlin-android`. La versión del plugin Compose en el catálogo debe coincidir. |
 | KSP / Hilt | 2.3.9 / 2.61 | AGP 9 exige KSP ≥ 2.3.6 y Hilt ≥ 2.59.2. Hilt 2.61 porque Readium 3.4.0 está compilado con Kotlin 2.4 y el procesador de Hilt 2.59.2 solo lee metadatos hasta 2.3. |
-| Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator) y desugaring 2.1.5 | Aprobadas para la Fase 1 y aún sin añadir: Room 2.8.5, DataStore 1.3.0, lifecycle 2.11. WorkManager y Media3 propio, en su fase. |
+| Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator, navigator-media-tts), Room, DataStore, lifecycle, Navigation 3, fragment-compose, Media3 (session) y desugaring | Aprobadas en su fase (`docs/05`, `docs/07`). Versiones: `gradle/libs.versions.toml`. WorkManager, en su fase. |
 | Permisos | Ninguno (sin INTERNET) | Privacidad y funcionamiento local. `ACCESS_NETWORK_STATE` y `WAKE_LOCK`, que añade Media3 vía Readium, se eliminan en el manifiesto con `tools:node="remove"`. |
 | `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
 | Icono | Cuervo sobre un libro | Diseño aprobado (`docs/08-diseno.md`). |
@@ -80,13 +83,14 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
   leer, índice, ajustes, voz, notificación, temporizador, llamada simulada y datos conservados al reabrir.
 - **2026-12-16:** compila (debug y release), lint sin errores y se ejecuta en emulador (API 37).
 - Prototipo de Readium validado en emulador: ver `docs/05-propuesta-fase-1.md`, sección 5.
-- Aún no hay pruebas automatizadas.
-- No hay pruebas automatizadas: aún no existe lógica que probar.
+- **2026-12-21:** 79 pruebas unitarias (JVM) pasan y lint sin errores. Las pruebas instrumentadas (Room y ajustes del
+  lector, en `app/src/androidTest`) borran los datos de la app: se ejecutan en un emulador sin libros propios.
+- Lo verificado en cada etapa está en el documento de su fase.
 
 ## Pendientes
-- Registrar la ejecución en emulador/dispositivo.
+- Prueba en un teléfono real: `docs/pruebas-telefono.md`.
 - Licencia del repositorio (por decidir).
-- Fase 1: aprobar `docs/05-propuesta-fase-1.md` antes de implementar.
+- Siguiente fase: hoja de ruta en `docs/03-propuesta-v1-app-duradera.md`, sección 8.
 
 ## Documentación
 Contexto y requisitos en [`docs/`](docs/README.md); reglas de trabajo para Claude Code en [`CLAUDE.md`](CLAUDE.md).

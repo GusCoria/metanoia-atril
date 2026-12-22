@@ -29,7 +29,8 @@ import io.github.guscoria.metanoiaatril.R
 internal fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Al abrirla se escribe; al volver a una búsqueda ya hecha, se miran los resultados sin teclado.
+    LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onClose) {

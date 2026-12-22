@@ -195,7 +195,8 @@ private fun ReaderContent(
         showToc = false
         listen.onPick(null)
     }
-    WindowBehavior(settings, systemBarsVisible = !settings.distractionFree || controlsVisible)
+    // Al seleccionar, la pantalla se despeja: solo quedan el texto y la hoja de acciones (S-8).
+    WindowBehavior(settings, systemBarsVisible = (!settings.distractionFree || controlsVisible) && !selecting)
 
     // El pie (página y progreso) siempre está a la vista salvo en modo sin distracciones, donde acompaña a los
     // controles. Solo cuando está fijo se le reserva espacio: si apareciera y desapareciera reservándolo, el área de
@@ -222,7 +223,7 @@ private fun ReaderContent(
                     bottom = settings.marginBottomDp.dp + if (footerPinned) footerHeight() else 0.dp,
                 ),
         )
-        AnimatedVisibility(controlsVisible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+        AnimatedVisibility(controlsVisible && !selecting, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
             ReaderTopBar(
                 title = state.title,
                 authors = state.authors,
@@ -232,8 +233,9 @@ private fun ReaderContent(
                 onBack = onBack,
             )
         }
+        // Oculto al seleccionar, su espacio sigue reservado: el texto no se mueve.
         AnimatedVisibility(
-            footerPinned || controlsVisible,
+            (footerPinned || controlsVisible) && !selecting,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),

@@ -60,7 +60,7 @@ Sigue sin pedirse `INTERNET`: el motor TTS de Android funciona sin conexión si 
 | Lectura por frases | División predeterminada de Readium. Al reanudar se repite solo la frase en curso |
 | Anterior y siguiente | De frase en frase |
 | Empezar desde un punto | Botón "Elegir frase" y toque en el texto. Así no choca con el toque central ni con los bordes |
-| Marca "dónde me quedé" (D-TTS-4) | Una por libro, subrayada. Avanza con la voz y queda donde se interrumpe; también se pone a mano tocando una frase. "Ir a la marca" vuelve a ella. Escuchar sigue desde la marca si está a la vista; si no, desde la página visible. Columna `tts_locator_json` (base de datos, versión 2, con migración automática) |
+| Marca "dónde me quedé" (D-TTS-4) | Una por libro, subrayada. Avanza con la voz y queda donde se interrumpe; también se pone a mano tocando una frase, o desde la hoja de selección con «Poner marca» (2026-12-21): se subraya lo elegido, sin pasar del final de la frase donde empieza, y la voz empieza al inicio de esa frase. "Ir a la marca" vuelve a ella. Escuchar sigue desde la marca si está a la vista; si no, desde la página visible. Columna `tts_locator_json` (base de datos, versión 2, con migración automática) |
 | Índice (RF-LECT-002) | Capítulos y secciones. Si se está escuchando, la voz va al capítulo elegido; en pausa, sigue en pausa |
 
 **Verificado a mano:** migración de una base real de la versión 1, siguiente, anterior, pausa, elegir frase, marca (a mano y tras cerrar la app a la fuerza), índice con y sin voz, pantalla apagada (avanza y guarda la posición), horizontal y Volver.

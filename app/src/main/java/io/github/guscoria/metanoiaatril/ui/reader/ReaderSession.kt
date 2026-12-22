@@ -73,6 +73,10 @@ class OpenBook(
     @Volatile
     var clampSelection: (suspend () -> Unit)? = null
 
+    /** La marca "dónde me quedé" a partir de la selección (D-TTS-4); null sin vista o si no se pudo leer. */
+    @Volatile
+    var selectionMark: (suspend () -> Locator?)? = null
+
     /** Se resaltó hasta el final de la página: al pasar a la siguiente se selecciona su primera palabra (S-2). */
     val continueSelection = MutableStateFlow(false)
 

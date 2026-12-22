@@ -56,3 +56,13 @@ Todo pasó salvo lo siguiente. Las soluciones se proponen en el chat del 2026-12
 6. En horizontal, el panel de ajustes a la derecha, de toda la altura.
 7. Modo continuo: tocar los bordes no cambia de página; el toque central muestra los controles.
 8. Borrar y rehacer los resaltados unidos antes de esta versión.
+9. (APK 0.3.1, S-7) En un párrafo que empiece en la página anterior, mantener pulsada una palabra y arrastrar el tirador hacia abajo: la selección no salta hacia arriba ni parpadea la página.
+
+## Cambios del APK 0.3.2 (pendiente, 2026-12-21)
+Comprobados en el emulador; faltan en el teléfono.
+10. Seleccionar texto: desaparecen la cabecera, el pie y las barras del sistema, la hoja queda y el texto no se mueve (S-8).
+11. Modo continuo: seleccionar y deslizar hacia abajo; el texto baja con la selección puesta. Tocar para quitarla: los controles no cambian (S-9).
+12. Seleccionar una parte de una frase (o hasta la frase siguiente) → «Poner marca»: se subraya lo elegido hasta el final de la primera frase. Escuchar: la voz empieza al inicio de esa frase.
+13. Escribir en una nota y pulsar la flecha con el teclado abierto: pregunta «¿Salir de la nota?». En una nota vacía, o sin teclado, sale directamente.
+14. Con el teclado abierto (búsqueda o nota), abrir otra pantalla o cambiar de pestaña: el teclado se cierra.
+15. Importar varios libros y cambiar a Notas mientras tanto: al volver, la importación terminó y salió su resumen.

@@ -243,6 +243,20 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
+    /**
+     * "Poner marca" desde la selección: la marca "dónde me quedé" pasa a lo elegido, sin pasar del final de su frase
+     * (D-TTS-4). Si no se pudo leer, la selección sigue para volver a intentarlo.
+     */
+    fun markSelection() {
+        viewModelScope.launch {
+            val open = openBook ?: return@launch
+            open.clampSelection?.invoke()
+            val mark = open.selectionMark?.invoke() ?: return@launch
+            clearSelection()
+            repository.saveTtsPosition(bookId, mark)
+        }
+    }
+
     /** Cerrar el cuadro del título sin elegir: no se crea la nota. */
     fun cancelNote() {
         _pendingNote.value = null

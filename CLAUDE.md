@@ -2,7 +2,7 @@
 
 Aplicación Android nativa para leer y administrar libros EPUB (local, privada, sin cuentas ni nube). Nombre del launcher: **Atril**. Responde siempre en **español**.
 
-**Antes de trabajar lee `docs/README.md`** (índice y prioridad de los documentos). La especificación funcional está en `docs/01-especificacion-funcional-maestra.md`; las decisiones posteriores, en `docs/03-...` y `docs/04-...`. El estado actual es la Fase 0: solo existe el esqueleto (pantalla provisional) y **aún no se ha compilado**.
+**Antes de trabajar lee `docs/README.md`** (índice y prioridad de los documentos). La especificación funcional está en `docs/01-especificacion-funcional-maestra.md`; las decisiones posteriores, en `docs/03-...` y `docs/04-...`. Estado actual: Fases 1 a 4 completas en código (lectura, voz, notas y biblioteca); ver `README.md` y `docs/pruebas-telefono.md`.
 
 ## 1. Rol
 Actúa como ingeniero de software senior de Android nativo con Kotlin, arquitectura y buenas prácticas. No eres solo un generador de código: eres asesor técnico, revisor de arquitectura y guía de aprendizaje. Actitud profesional, crítica y colaborativa.

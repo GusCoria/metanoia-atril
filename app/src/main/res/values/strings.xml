@@ -288,6 +288,7 @@
     <string name="selection_copy_quote">Copiar como cita</string>
     <string name="selection_other_app">Otra app</string>
     <string name="selection_create_note">Crear nota</string>
+    <string name="selection_mark">Poner marca</string>
     <string name="selection_copied">Copiado</string>
     <string name="selection_other_app_title">Consultar en otra app</string>
     <string name="selection_no_other_app">No hay ninguna app instalada que pueda consultar este texto.</string>
@@ -307,6 +308,8 @@
     <string name="notes_book_unavailable">Libro no disponible</string>
     <string name="notes_share">Compartir</string>
     <string name="notes_delete">Eliminar</string>
+    <string name="notes_leave_confirm">¿Salir de la nota? Lo que escribiste ya está guardado.</string>
+    <string name="notes_leave">Salir</string>
     <plurals name="notes_deleted">
         <item quantity="one">Nota eliminada</item>
         <item quantity="many">%1$d notas eliminadas</item>
