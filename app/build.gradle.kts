@@ -22,8 +22,8 @@ android {
         applicationId = "io.github.guscoria.metanoiaatril"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.2"
+        versionCode = 10
+        versionName = "0.3.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

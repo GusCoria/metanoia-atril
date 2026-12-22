@@ -123,6 +123,7 @@ private fun resultMessage(result: ImportResult): String = when (result) {
             ImportFailure.NOT_EPUB -> R.string.import_failure_not_epub
             ImportFailure.DAMAGED -> R.string.import_failure_damaged
             ImportFailure.DESTINATION_UNAVAILABLE -> R.string.import_failure_destination
+            ImportFailure.NO_SPACE -> R.string.import_failure_no_space
             ImportFailure.UNEXPECTED -> R.string.import_failure_unexpected
         },
     )

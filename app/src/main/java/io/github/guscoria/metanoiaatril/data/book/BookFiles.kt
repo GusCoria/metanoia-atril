@@ -2,10 +2,13 @@ package io.github.guscoria.metanoiaatril.data.book
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteFullException
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
 import android.util.Log
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
@@ -18,6 +21,10 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** El almacenamiento está lleno. Android lo indica con ENOSPC dentro de la IOException; SQLite, con su propia excepción. */
+internal fun Throwable.isOutOfSpace(): Boolean = generateSequence(this) { it.cause }
+    .any { it is SQLiteFullException || (it is ErrnoException && it.errno == OsConstants.ENOSPC) }
+
 /** El EPUB ya guardado en su ubicación definitiva. */
 data class StoredBook(val uri: Uri, val location: StorageLocation)
 
@@ -29,7 +36,7 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
 
     /**
      * Copia [source] (EPUB temporal ya validado) a [destination].
-     * Devuelve null si la carpeta externa ya no es accesible o no se pudo escribir.
+     * Devuelve null si la carpeta externa ya no es accesible o no se pudo escribir. Sin espacio, lanza la IOException.
      */
     fun store(source: File, displayName: String, contentHash: String, destination: BookDestination): StoredBook? =
         when (destination) {
@@ -37,12 +44,13 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
             is BookDestination.ExternalFolder -> storeInFolder(source, displayName, destination.treeUri)
         }
 
-    /** Copia [uri] a [target] y devuelve su SHA-256, o null si no se pudo leer. */
+    /** Copia [uri] a [target] y devuelve su SHA-256, o null si no se pudo leer. Sin espacio, lanza la IOException. */
     fun copyAndHash(uri: Uri, target: File): String? = try {
         context.contentResolver.openInputStream(uri)?.use { input ->
             target.outputStream().use { output -> ContentHasher.copyAndHash(input, output) }
         }
     } catch (e: IOException) {
+        if (e.isOutOfSpace()) throw e
         Log.w(TAG, "No se pudo leer $uri", e)
         null
     } catch (e: SecurityException) {
@@ -132,13 +140,19 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         StorageLocation.EXTERNAL -> deleteDocument(stored.uri)
     }
 
-    private fun storePrivately(source: File, contentHash: String): StoredBook? = try {
-        booksDir.mkdirs()
-        val target = source.copyTo(File(booksDir, "$contentHash.epub"), overwrite = true)
-        StoredBook(Uri.fromFile(target), StorageLocation.PRIVATE)
-    } catch (e: IOException) {
-        Log.w(TAG, "No se pudo copiar al almacenamiento privado", e)
-        null
+    private fun storePrivately(source: File, contentHash: String): StoredBook? {
+        val target = File(booksDir, "$contentHash.epub")
+        return try {
+            booksDir.mkdirs()
+            source.copyTo(target, overwrite = true)
+            StoredBook(Uri.fromFile(target), StorageLocation.PRIVATE)
+        } catch (e: IOException) {
+            // Una copia a medias solo ocuparía el poco espacio que quede.
+            target.delete()
+            if (e.isOutOfSpace()) throw e
+            Log.w(TAG, "No se pudo copiar al almacenamiento privado", e)
+            null
+        }
     }
 
     private fun storeInFolder(source: File, displayName: String, treeUri: Uri): StoredBook? {
@@ -154,8 +168,9 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
             output.use { out -> source.inputStream().use { it.copyTo(out) } }
             StoredBook(document, StorageLocation.EXTERNAL)
         } catch (e: IOException) {
-            Log.w(TAG, "No se pudo escribir en la carpeta externa", e)
             deleteQuietly(document)
+            if (e.isOutOfSpace()) throw e
+            Log.w(TAG, "No se pudo escribir en la carpeta externa", e)
             null
         } catch (e: SecurityException) {
             Log.w(TAG, "Sin permiso sobre la carpeta externa", e)

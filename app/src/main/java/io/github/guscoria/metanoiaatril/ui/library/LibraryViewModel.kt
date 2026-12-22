@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
 import android.net.Uri
+import androidx.annotation.PluralsRes
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,10 +45,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Aviso con el número de libros importados; [text] es un plural. */
+data class ImportedNotice(@param:PluralsRes val text: Int, val count: Int)
+
 sealed interface ImportState {
     data object Idle : ImportState
 
-    data class InProgress(val current: Int, val total: Int) : ImportState
+    data class InProgress(val current: Int, val total: Int, val cancelling: Boolean = false) : ImportState
 
     /** Espera a que el usuario decida si añade la otra edición (docs/11, D-3). */
     data class AskingSimilar(val similar: ImportResult.Similar) : ImportState
@@ -234,24 +238,37 @@ class LibraryViewModel @Inject constructor(
         _folderFindings.value = null
     }
 
+    private var cancelRequested = false
+
     fun import(uris: List<Uri>, allowSimilar: Boolean = false) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             importMutex.withLock {
-                val results = uris.mapIndexed { index, uri ->
+                cancelRequested = false
+                val results = mutableListOf<ImportResult>()
+                for ((index, uri) in uris.withIndex()) {
+                    // Se cancela entre libros: cortar uno a medias podría dejar su copia sin registrar.
+                    if (cancelRequested) break
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
-                    importer.import(uri, allowSimilar)
+                    results += importer.import(uri, allowSimilar)
                 }
                 val finished = results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it }
                 // Si todo entró bien basta un aviso breve: los títulos ya se vieron al elegirlos (docs/11, «Aviso al importar»).
                 if (finished.all { it.added }) {
-                    _imported.value = finished.size
+                    val text = if (finished.size < uris.size) R.plurals.import_cancelled else R.plurals.import_done
+                    _imported.value = ImportedNotice(text, finished.size)
                     close(finished)
                 } else {
                     _importState.value = ImportState.Finished(finished)
                 }
             }
         }
+    }
+
+    /** Termina el libro en curso y no empieza los demás. */
+    fun cancelImport() {
+        cancelRequested = true
+        _importState.update { if (it is ImportState.InProgress) it.copy(cancelling = true) else it }
     }
 
     private var similarAnswer: CompletableDeferred<Boolean>? = null
@@ -312,10 +329,10 @@ class LibraryViewModel @Inject constructor(
     /** Aviso breve sobre el archivo de un libro (recurso de texto). */
     val notice: StateFlow<Int?> = _notice.asStateFlow()
 
-    private val _imported = MutableStateFlow<Int?>(null)
+    private val _imported = MutableStateFlow<ImportedNotice?>(null)
 
     /** Libros de una importación sin problemas: se avisa con [notice] en lugar del resumen. */
-    val imported: StateFlow<Int?> = _imported.asStateFlow()
+    val imported: StateFlow<ImportedNotice?> = _imported.asStateFlow()
 
     fun onNoticeShown() {
         if (_notice.value != null) _notice.value = null else _imported.value = null

@@ -132,7 +132,7 @@ fun LibraryScreen(
     val snackbar = remember { SnackbarHostState() }
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val imported by viewModel.imported.collectAsStateWithLifecycle()
-    val noticeMessage = notice?.let { stringResource(it) } ?: imported?.let { pluralStringResource(R.plurals.import_done, it, it) }
+    val noticeMessage = notice?.let { stringResource(it) } ?: imported?.let { pluralStringResource(it.text, it.count, it.count) }
     LaunchedEffect(noticeMessage) {
         if (noticeMessage == null) return@LaunchedEffect
         snackbar.showSnackbar(noticeMessage, duration = SnackbarDuration.Long)
@@ -237,12 +237,16 @@ fun LibraryScreen(
             val progress = importing ?: folderProgress
             val progressText = if (importing != null) R.string.import_in_progress else R.string.folder_in_progress
             // Con libros, el avance va arriba y se puede seguir usando la biblioteca.
-            if (progress != null && !books.isNullOrEmpty()) ImportProgress(progress, progressText)
+            val onCancel = viewModel::cancelImport.takeIf { importing != null }
+            if (progress != null && !books.isNullOrEmpty()) ImportProgress(progress, progressText, onCancel)
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 emptyList<BookEntity>() -> if (progress != null) {
                     val text = stringResource(progressText, progress.current, progress.total)
-                    BirdMessage(R.drawable.ave_pelicano, 190.dp, stringResource(R.string.import_bringing), text) { ProgressBar(progress) }
+                    BirdMessage(R.drawable.ave_pelicano, 190.dp, stringResource(R.string.import_bringing), text) {
+                        ProgressBar(progress)
+                        onCancel?.let { CancelImport(progress, it) }
+                    }
                 } else {
                     EmptyLibrary(onImport, importOptions)
                 }
@@ -392,13 +396,24 @@ private fun NoMatches(filters: LibraryFilters, emptyCollection: Boolean, onClear
 }
 
 @Composable
-private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int) {
+private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int, onCancel: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Bird(R.drawable.ave_pelicano, 56.dp)
-        Column(Modifier.padding(start = 16.dp)) {
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             ProgressBar(state)
+        }
+        onCancel?.let { CancelImport(state, it) }
+    }
+}
+
+/** Se cancela entre libros: con uno solo, o ya en el último, no queda nada que cancelar. */
+@Composable
+private fun CancelImport(state: ImportState.InProgress, onCancel: () -> Unit) {
+    if (state.current < state.total) {
+        TextButton(onClick = onCancel, enabled = !state.cancelling) {
+            Text(stringResource(if (state.cancelling) R.string.import_cancelling else R.string.action_cancel))
         }
     }
 }

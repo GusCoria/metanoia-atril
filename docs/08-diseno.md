@@ -105,7 +105,7 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 - Importando: el pelícano a pantalla completa con la biblioteca vacía; con libros, en una franja arriba, para seguir usando la biblioteca. La barra muestra el avance real si hay más de un archivo.
 - Un solo archivo que falla: la urraca, con «Elegir otro archivo» si el problema es del archivo. Varios: la lista, con un icono por resultado. Si todos entraron bien, no hay lista: solo el aviso «Se importaron los N libros.» (`11`, «Aviso al importar»).
 - Libro que no está: el carpintero. El mismo aviso sirve para un EPUB dañado.
-- **Sin hacer, porque son funciones nuevas:** «Cancelar» la importación y «Buscar el archivo» (hoy se repone importando el mismo archivo otra vez). «Sustituir» sigue aplazado (docs/11, D-4).
+- **Sin hacer, porque es una función nueva:** «Buscar el archivo» (hoy se repone importando el mismo archivo otra vez). «Sustituir» sigue aplazado (docs/11, D-4). «Cancelar» la importación, hecho el 2026-12-21 (`11`, «Arreglos pequeños»).
 
 **Sonidos al tocar (petición del usuario, 2026-12-18):** interruptor en Ajustes, encendido al principio. Quita el clic de Android en toda la app, también en diálogos y hojas; no afecta a la voz. Usa un indicador experimental de Compose, porque la función estable no alcanza los diálogos: si al actualizar Compose deja de compilar, ver `MainActivity.setTouchSounds`.
 
@@ -116,4 +116,4 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 2. Si la voz suma a la meta de tiempo.
 3. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
 
-**Pendiente de hacer:** portadas sin imagen con su título; imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho).
+**Pendiente de hacer:** imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho). Las portadas sin imagen ya muestran su título en la cuadrícula desde el 2026-12-18 (tela con filete, arriba).

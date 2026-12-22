@@ -56,6 +56,9 @@ enum class ImportFailure {
     /** La carpeta externa elegida ya no es accesible o no se pudo escribir en ella. */
     DESTINATION_UNAVAILABLE,
 
+    /** No queda espacio para copiarlo: no es culpa del archivo. */
+    NO_SPACE,
+
     /** Error no previsto; queda registrado en el log. */
     UNEXPECTED,
 }
@@ -82,9 +85,14 @@ class BookImporter @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Un fallo inesperado en un archivo no debe detener la importación de los demás (RF-IMP-001).
-            Log.e(TAG, "Fallo inesperado al importar $fileName", e)
-            ImportResult.Failed(fileName, ImportFailure.UNEXPECTED)
+            // Un fallo en un archivo no debe detener la importación de los demás (RF-IMP-001).
+            if (e.isOutOfSpace()) {
+                Log.w(TAG, "Sin espacio al importar $fileName", e)
+                ImportResult.Failed(fileName, ImportFailure.NO_SPACE)
+            } else {
+                Log.e(TAG, "Fallo inesperado al importar $fileName", e)
+                ImportResult.Failed(fileName, ImportFailure.UNEXPECTED)
+            }
         } finally {
             temp.delete()
         }
@@ -104,6 +112,8 @@ class BookImporter @Inject constructor(
             return ImportResult.FileReplaced(fileName, known.title)
         }
 
+        // Todo EPUB es un ZIP. La copia lleva la extensión .epub y Readium tomaría cualquier otro archivo por un EPUB dañado.
+        if (!temp.isZip()) return ImportResult.Failed(fileName, ImportFailure.NOT_EPUB)
         val publication = when (val opened = epubOpener.open(Uri.fromFile(temp))) {
             is EpubOpenResult.Success -> opened.publication
             EpubOpenResult.NotEpub -> return ImportResult.Failed(fileName, ImportFailure.NOT_EPUB)
@@ -162,7 +172,13 @@ class BookImporter @Inject constructor(
         }
     }
 
+    private fun File.isZip(): Boolean = inputStream().use { input ->
+        val head = ByteArray(ZIP_SIGNATURE.size)
+        input.read(head) == head.size && head.contentEquals(ZIP_SIGNATURE)
+    }
+
     private companion object {
         const val TAG = "BookImporter"
+        val ZIP_SIGNATURE = byteArrayOf(0x50, 0x4B, 0x03, 0x04)
     }
 }

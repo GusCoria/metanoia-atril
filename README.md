@@ -4,7 +4,7 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas) y 4 (biblioteca completa) completas en
-> código.** APK actual: 0.3.2. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> código.** APK actual: 0.3.3. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir y Abrir con; almacenamiento privado, carpeta externa o carpeta vinculada),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
@@ -83,8 +83,11 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
   leer, índice, ajustes, voz, notificación, temporizador, llamada simulada y datos conservados al reabrir.
 - **2026-12-16:** compila (debug y release), lint sin errores y se ejecuta en emulador (API 37).
 - Prototipo de Readium validado en emulador: ver `docs/05-propuesta-fase-1.md`, sección 5.
-- **2026-12-21:** 79 pruebas unitarias (JVM) pasan y lint sin errores. Las pruebas instrumentadas (Room y ajustes del
-  lector, en `app/src/androidTest`) borran los datos de la app: se ejecutan en un emulador sin libros propios.
+- **2026-12-21:** 79 pruebas unitarias (JVM) y 30 instrumentadas (Room, ajustes del lector e importador, en
+  `app/src/androidTest`) pasan; lint sin errores. `connectedDebugAndroidTest` desinstala la app y borra sus libros: para
+  conservarlos, instala las dos APK con `adb install -r -t` y ejecútalas con `adb shell am instrument -w
+  io.github.guscoria.metanoiaatril.test/androidx.test.runner.AndroidJUnitRunner`. La prueba del importador usa su
+  propia carpeta y no toca los libros.
 - Lo verificado en cada etapa está en el documento de su fase.
 
 ## Pendientes

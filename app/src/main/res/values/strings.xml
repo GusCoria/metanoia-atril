@@ -134,6 +134,12 @@
         <item quantity="many">Se importaron los %1$d libros.</item>
         <item quantity="other">Se importaron los %1$d libros.</item>
     </plurals>
+    <plurals name="import_cancelled">
+        <item quantity="one">Importación cancelada. Se importó %1$d libro.</item>
+        <item quantity="many">Importación cancelada. Se importaron %1$d libros.</item>
+        <item quantity="other">Importación cancelada. Se importaron %1$d libros.</item>
+    </plurals>
+    <string name="import_cancelling">Cancelando…</string>
     <string name="import_result_restored">Vuelve a tu biblioteca, con el progreso, los resaltados y las colecciones que tenía.</string>
     <string name="import_result_file_replaced">Ya estaba en tu biblioteca, pero faltaba su archivo: se ha repuesto.</string>
     <string name="import_result_skipped">No se añadió: ya tienes «%1$s».</string>
@@ -147,6 +153,7 @@
     <string name="import_failure_damaged">El EPUB está dañado y no se puede abrir. El archivo original no se modificó.</string>
     <string name="import_failure_destination">No se pudo guardar en la carpeta elegida. Comprueba que siga disponible o elige otra ubicación.</string>
     <string name="import_failure_unexpected">Error inesperado al importar.</string>
+    <string name="import_failure_no_space">No hay espacio suficiente para guardarlo. Libera espacio y vuelve a importarlo.</string>
 
     <!-- Ajustes generales -->
     <string name="settings_title">Ajustes</string>

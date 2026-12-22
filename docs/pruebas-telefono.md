@@ -67,6 +67,8 @@ El 9 y del 10 al 15 pasaron en el teléfono.
 14. Con el teclado abierto (búsqueda o nota), abrir otra pantalla o cambiar de pestaña: el teclado se cierra.
 15. Importar varios libros y cambiar a Notas mientras tanto: al volver, la importación terminó y salió su resumen.
 
-## Próximo APK (pendiente)
-Comprobado en el emulador; falta en el teléfono.
+## Cambios del APK 0.3.3 (pendiente, 2026-12-21)
+Comprobados en el emulador; faltan en el teléfono.
 16. Importar varios libros nuevos: sin cuadro de resumen, solo el aviso «Se importaron los N libros.». Si uno ya estaba o falla, sale la lista como antes.
+17. Importar tres libros o más y tocar «Cancelar» en la franja del pelícano: dice «Cancelando…», termina el libro en curso y avisa «Importación cancelada. Se importaron N libros.». Los demás no aparecen.
+18. Importar un archivo que no sea EPUB (un PDF, o un texto renombrado a `.epub`): dice «No es un archivo EPUB compatible», no «El EPUB está dañado».

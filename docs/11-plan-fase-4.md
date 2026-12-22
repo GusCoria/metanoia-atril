@@ -307,6 +307,17 @@ Implementadas V-1 a V-8. Concreciones:
 **Código:** `LibraryViewModel.import` y `imported`, el aviso en `LibraryScreen`, el plural `import_done`.
 **Verificación:** en el emulador, con tus datos copiados antes y restaurados después: dos libros nuevos → solo el aviso; uno repetido → la lista. Las 79 pruebas unitarias pasan; lint sin errores.
 
+## Arreglos pequeños (2026-12-21, APK 0.3.3)
+Primer paso del orden aprobado (`03 §8`).
+- **Falta de espacio (hallazgo 6 de la auditoría):** antes salía «No se pudo leer el archivo», como si el libro estuviera dañado. Ahora, si Android responde que no queda espacio (ENOSPC) al copiar o guardar, o SQLite que la base de datos está llena, el resultado es «No hay espacio suficiente para guardarlo. Libera espacio y vuelve a importarlo.», sin «Elegir otro archivo». Una copia a medias en el almacenamiento privado se borra, como ya se hacía en la carpeta externa.
+- **«Cancelar» al importar** (`08`, maqueta): en la franja del pelícano y en la pantalla del pelícano, solo si quedan libros por empezar. Se cancela entre libros: el que está en curso termina, porque cortarlo a medias podría dejar su copia sin registrar. Mientras tanto el botón dice «Cancelando…». Al final: «Importación cancelada. Se importaron N libros.», o la lista si hubo problemas.
+- **Portadas sin imagen con su título:** ya estaba hecho desde el 2026-12-18 (`08`, bloque 2). La nota de pendiente estaba desactualizada.
+- **Prueba automática del importador (hallazgo 5):** `BookImporterTest`, instrumentada, con EPUB mínimos generados en la prueba. Comprueba libro nuevo, repetido, eliminado que vuelve con su progreso y su favorito, archivo perdido que se repone, otra edición que se pregunta, archivo que no es EPUB y la detección de falta de espacio. Usa su propia carpeta, base de datos en memoria y ajustes propios, para no tocar los libros del usuario.
+- **Fallo que encontró la prueba:** un archivo que no es EPUB (un texto o un PDF) salía como «El EPUB está dañado», en contra de RF-IMP-007. La copia temporal lleva la extensión `.epub` y Readium la tomaba por un EPUB. Ahora el importador comprueba antes que sea un ZIP, como todo EPUB, y si no lo es responde «No es un archivo EPUB compatible».
+
+**Verificación:** 79 pruebas unitarias y 30 instrumentadas pasan (las 5 nuevas incluidas), sin desinstalar la app; lint sin errores. En el emulador, con tus datos copiados antes y restaurados después: cinco libros nuevos → «Se importaron los 5 libros.»; cuatro de 300 MB y «Cancelar» durante el segundo → «Cancelando…» y «Importación cancelada. Se importaron 2 libros.»; con el disco lleno salvo 150 MB → «No hay espacio suficiente…», sin copia a medias.
+**Sin probar:** la falta de espacio en una carpeta externa o una tarjeta SD, y un teléfono real.
+
 ## Etapa 8: varios libros a la vez y portada de colecciones (plan, 2026-12-21)
 **Pedido del usuario (2026-12-21):**
 1. Elegir varios libros para ponerlos en una colección o quitarlos, y para añadirlos a favoritos o quitarlos.
@@ -337,7 +348,7 @@ Implementadas V-1 a V-8. Concreciones:
 ### Dudas
 1. «Dejar el conjunto de libros»: ¿es lo de hoy (la portada del último libro leído) o un mosaico con varias portadas de la colección?
 2. ¿Dónde quieres ver la portada? Hoy solo hay una miniatura en la pantalla «Colecciones».
-3. ¿Cuándo se hace? Propuesta: después de los arreglos a–d y antes de las copias de seguridad (P-6).
+3. ~~¿Cuándo se hace?~~ Decidido (usuario, 2026-12-21): después de los arreglos pequeños y antes de las copias de seguridad.
 
 ### Sugerencias (no pedidas)
 - «Seleccionar todo» en la barra. Con la búsqueda permite, por ejemplo, buscar «Dostoyevski», elegir todos y ponerlos en una colección de una vez.
