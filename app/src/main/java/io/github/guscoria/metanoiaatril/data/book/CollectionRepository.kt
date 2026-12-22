@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.book
 
-import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.Rect
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
@@ -16,8 +17,14 @@ import kotlinx.coroutines.flow.combine
 
 const val COLLECTION_MAX_CHARS = 40
 
-/** Una colección con sus libros disponibles en la biblioteca y, si el usuario la eligió, su imagen de portada. */
-data class CollectionWithBooks(val id: String, val name: String, val books: List<BookEntity>, val coverPath: String? = null)
+/** Una colección con sus libros disponibles en la biblioteca, su imagen de portada si el usuario la eligió y si está fijada. */
+data class CollectionWithBooks(
+    val id: String,
+    val name: String,
+    val books: List<BookEntity>,
+    val coverPath: String? = null,
+    val pinned: Boolean = false,
+)
 
 /** Colección borrada, con lo necesario para deshacerlo (docs/11, C-5). */
 class DeletedCollection internal constructor(internal val collection: CollectionEntity, internal val bookHashes: List<String>)
@@ -37,7 +44,7 @@ class CollectionRepository @Inject constructor(
             val hashes = links.groupBy({ it.collectionId }, { it.bookHash }).mapValues { it.value.toSet() }
             collections.sortedWith(compareBy(collator) { it.name }).map { collection ->
                 val inside = hashes[collection.id].orEmpty()
-                CollectionWithBooks(collection.id, collection.name, books.filter { it.contentHash in inside }, collection.coverPath)
+                CollectionWithBooks(collection.id, collection.name, books.filter { it.contentHash in inside }, collection.coverPath, collection.pinned)
             }
         }
 
@@ -51,6 +58,9 @@ class CollectionRepository @Inject constructor(
         val clean = cleanName(name) ?: return
         dao.rename(id, clean, tagKey(clean), System.currentTimeMillis())
     }
+
+    /** Fijada, sale como filtro en la biblioteca. */
+    suspend fun setPinned(id: String, pinned: Boolean) = dao.setPinned(id, pinned, System.currentTimeMillis())
 
     suspend fun addBook(id: String, bookHash: String) = dao.addBooks(listOf(CollectionBookEntity(id, bookHash)))
 
@@ -81,9 +91,9 @@ class CollectionRepository @Inject constructor(
         deleted.collection.coverPath?.let(covers::delete)
     }
 
-    /** Pone la imagen [uri] como portada y borra la anterior (P-1 a P-5). Devuelve false si no se pudo usar. */
-    suspend fun setCover(id: String, uri: Uri): Boolean {
-        val path = covers.save(uri) ?: return false
+    /** Pone la parte [crop] de [image] como portada y borra la anterior (P-1 a P-5). Devuelve false si no se pudo guardar. */
+    suspend fun setCover(id: String, image: Bitmap, crop: Rect): Boolean {
+        val path = covers.save(image, crop) ?: return false
         val old = dao.get(id)
         if (old == null) {
             // La colección se eliminó mientras tanto.

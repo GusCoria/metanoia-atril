@@ -77,9 +77,15 @@ internal fun Cover(book: BookEntity, modifier: Modifier, large: Boolean = false)
         CoverImage(path, stringResource(R.string.library_cover_description, book.title), modifier)
         return
     }
+    ClothCover(book.contentHash, book.title, modifier, large)
+}
+
+/** Tela lisa, siempre la misma para cada [key], con [title] si [large]. También para una colección sin libros. */
+@Composable
+internal fun ClothCover(key: String, title: String, modifier: Modifier, large: Boolean) {
     val bound = modifier.shadow(3.dp, COVER_SHAPE).clip(COVER_SHAPE)
     Box(
-        bound.background(CLOTHS[book.contentHash.hashCode().mod(CLOTHS.size)]).drawWithContent {
+        bound.background(CLOTHS[key.hashCode().mod(CLOTHS.size)]).drawWithContent {
             drawWeave()
             drawSpine(strength = 1f)
             if (large) drawFillet()
@@ -88,7 +94,7 @@ internal fun Cover(book: BookEntity, modifier: Modifier, large: Boolean = false)
     ) {
         if (large) {
             Text(
-                book.title,
+                title,
                 // El título ya se lee debajo.
                 Modifier.padding(start = 17.dp, top = 11.dp, end = 10.dp, bottom = 32.dp).clearAndSetSemantics {},
                 color = CLOTH_TEXT,

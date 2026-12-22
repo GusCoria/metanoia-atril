@@ -344,7 +344,7 @@ Aprobadas las propuestas (usuario, 2026-12-21).
 |---|---|---|
 | P-1 | **De dónde sale la imagen** | Del selector de fotos de Android: no pide permisos y la app solo recibe la imagen elegida. Si el teléfono no lo tiene, se abre el selector de archivos. |
 | P-2 | **Dónde se guarda** | Una copia reducida (unos 600 px de alto, JPEG) en el almacenamiento privado de la app. Sigue ahí aunque borres la foto de la galería, y ocupa poco. |
-| P-3 | **Recorte** | Automático, al centro y con la forma de una portada (2:3). Sin editor de recorte: haría falta una biblioteca nueva o mucho código. |
+| P-3 | **Recorte** | Automático, al centro y con la forma de una portada (2:3). Sin editor de recorte: haría falta una biblioteca nueva o mucho código. **Sustituida por R-1 (2026-12-22):** el usuario elige el encuadre. |
 | P-4 | **Dónde se cambia** | En el menú ⋮ de cada colección: «Cambiar portada», con «Elegir imagen» y «Usar sus libros» (vuelve a la de ahora). |
 | P-5 | **Datos** | Columna nueva `cover` en `collections`, vacía si usa sus libros. Base de datos v15 con migración automática y compatible: las colecciones que ya existen siguen con sus libros. Al eliminar una colección, su imagen se borra cuando ya no se puede deshacer (C-5). |
 | P-6 | **Copias de seguridad** | Las imágenes tendrán que ir en la copia (Fase 7). Por eso conviene hacer esta etapa antes de las copias. |
@@ -402,3 +402,121 @@ Aprobadas las propuestas (usuario, 2026-12-21).
 - Si Android cierra la app mientras dura el aviso de «Deshacer», la imagen de la colección eliminada queda en la carpeta sin uso (unos 10 a 60 KB). No se ve ni molesta.
 - La imagen no se puede recortar a mano (P-3).
 - Las copias de seguridad tendrán que incluir `files/collection-covers/` (P-6, `03` §5).
+
+## Colecciones a juego con la biblioteca y encuadre de la portada (2026-12-22, APK 0.3.5)
+**Pedido del usuario (2026-12-22),** después de probar la 0.3.4 en el teléfono sin problemas:
+1. Que la pantalla «Colecciones» vaya a juego con la biblioteca.
+2. Que el usuario pueda elegir qué parte de la imagen queda de portada.
+
+### Decisiones aprobadas
+Se aprobaron las recomendadas (usuario, cuestionario del 2026-12-22).
+
+| # | Tema | Decisión |
+|---|---|---|
+| A-1 | **Cabecera** | Título grande con el filete doble de la biblioteca, más la flecha para volver. La flecha se quitó al pasar Colecciones a la barra (T-1). |
+| A-2 | **Fichas y opciones** | Nombre y «N libros» bajo la portada, como el título y el autor de un libro, sin el ⋮. Mantener pulsada una colección abre una hoja con iconos como la del libro: «Cambiar nombre», «Elegir portada», «Usar las portadas de sus libros» (solo con imagen elegida) y «Eliminar» («Sus libros siguen en la biblioteca»). |
+| A-3 | **Colección vacía** | Tela con su nombre, como un libro sin portada, en lugar de la caja gris con el icono. |
+| A-4 | **Cuadrícula o lista** | La misma elección que la biblioteca, con el mismo botón arriba. Sin ajustes nuevos. |
+| R-1 | **Encuadre** | Al elegir la foto se abre «Ajustar portada»: un marco fijo con forma de portada; la foto se mueve con un dedo y se amplía con dos. «Usar» sin tocarla la deja centrada, como antes. Pantalla propia, sin bibliotecas nuevas (uCrop y CanHub usan vistas antiguas que no combinan con el diseño). Sustituye a P-3. |
+| R-2 | **Reencuadrar** | Volviendo a «Elegir portada». No se guarda la foto original. |
+
+### Resultado (2026-12-22)
+- **Colecciones:** cabecera, fichas, hoja, tela y lista como se acordó.
+  - `SectionTopBar` acepta la flecha de volver.
+  - La tela de los libros (`ClothCover`) y las filas de la hoja (`Option`) se comparten con las colecciones.
+- **Encuadre:**
+  - La foto se lee una vez, reducida a 2048 px por el lado largo (`CollectionCovers.load`), y queda en el ViewModel mientras se ajusta. Así, girar el teléfono no la vuelve a leer, y el encuadre se conserva.
+  - Se puede ampliar hasta que el recorte mida 200 px de ancho, para que la portada no salga borrosa. El marco nunca sale de la imagen.
+  - Lo que queda en el marco se guarda como antes: JPEG de 400 × 600 (`CollectionCovers.save`).
+  - La cuenta del encuadre está en `CoverFrame` y se prueba sin Android.
+- La ventana de «Ajustar portada» pone los iconos de la barra de estado acordes con el tema, como `MainActivity`.
+
+**Verificación:**
+- 83 pruebas unitarias pasan, 4 de ellas nuevas (`CoverFrameTest`):
+  - centrado;
+  - límites de la imagen;
+  - límite de ampliación;
+  - el punto bajo los dedos no se mueve al ampliar.
+- Las 32 pruebas instrumentadas pasan. `CollectionDaoTest` ahora comprueba la lectura reducida y que la portada sea la parte elegida (lado azul o rojo de una foto partida).
+- Lint sin errores.
+- En el emulador, con tus datos copiados antes y restaurados después (md5 comprobado):
+  - cabecera, tela y hoja;
+  - una foto vertical arrastrada hasta abajo, girada en los dos sentidos y usada: la portada guardada es la parte elegida;
+  - «Cancelar» sin cambios;
+  - «Usar las portadas de sus libros»;
+  - la lista compartida con la biblioteca.
+
+**Sin probar en el emulador:** ampliar con dos dedos, porque `adb` no simula dos dedos. La cuenta está cubierta por las pruebas unitarias; falta el teléfono.
+**Límite:** con TalkBack no se puede mover el encuadre; «Usar» deja la portada centrada.
+
+## Llenar una colección vacía (2026-12-22, APK 0.3.5)
+**Pedido del usuario (2026-12-22):** con una colección vacía abierta, que el botón «Importar» pase a «Seleccionar libros» y permita elegir libros para ponerlos en ella.
+
+**Decisiones mías, pequeñas y revisables:**
+- El botón se llama «Seleccionar libros», como lo pidió el usuario, y solo cambia con la colección vacía. Con libros sigue siendo «Importar».
+- Abre una pantalla «Añadir a «nombre»» con toda la biblioteca, sin filtros, en el orden y la vista (cuadrícula o lista) elegidos. Cada toque marca o quita un libro con la ✓ de la selección de varios (etapa 8).
+- Arriba se ve cuántos hay elegidos. «Añadir» se activa con uno o más; la ✕ o Atrás cierran sin cambiar nada.
+- Al añadir, la colección muestra sus libros y avisa «Se añadieron N libros a la colección.».
+- El mensaje de la colección vacía ahora dice «Toca «Seleccionar libros» para elegir los que van en ella.».
+
+**Código:**
+- `AddBooksDialog`, que es nuevo.
+- `BookCollection` acepta `picking`.
+- `LibraryViewModel`: `library` y `addToCollection`.
+- `DialogSystemBars` en `SectionTopBar.kt`, compartido con «Ajustar portada».
+
+**Verificación:**
+- En el emulador, con tus datos copiados antes y restaurados después (md5 comprobado):
+  - colección vacía → «Seleccionar libros» y el mensaje nuevo;
+  - «Añadir» desactivado sin libros elegidos;
+  - dos libros elegidos, con «2 libros» arriba, también tras girar en los dos sentidos;
+  - «Añadir» → el aviso, los dos libros en la colección y otra vez «Importar».
+- 83 pruebas unitarias pasan; lint sin errores.
+
+**Sugerencia (no pedida):** el mismo botón en una colección que ya tiene libros, mostrando solo los que faltan. Se hizo dentro de la pantalla de una colección (T-6).
+
+## Colecciones en la barra y fijadas en la biblioteca (2026-12-22, APK 0.3.5)
+**Pedido del usuario (2026-12-22):** que las colecciones estén en la parte de abajo y tengan una opción para fijarlas; las fijadas salen como los filtros que hay ahora en la biblioteca.
+
+### Decisiones aprobadas
+Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
+
+| # | Tema | Decisión |
+|---|---|---|
+| T-1 | **Pestaña** | Colecciones vuelve a la barra inferior: Biblioteca, Colecciones, Notas y Ajustes. Deshace lo pedido el 2026-12-18 (`08`). Como pestaña, ya no lleva la flecha de volver. |
+| T-2 | **Abrir una colección** | Desde su pestaña, en una pantalla propia con sus libros, sin salir de Colecciones. Yo recomendaba abrirla en la biblioteca como filtro. |
+| T-3 | **Fijadas al actualizar** | Ninguna. Tras actualizar, la biblioteca solo tiene «Todos» y «Favoritos» hasta que se fije alguna. Las nuevas también empiezan sin fijar. |
+| T-4 | **Chip «Colecciones»** | Se quita de la fila de filtros: la pestaña ya lleva a ellas. |
+| T-5 | **Mantener pulsado un libro dentro de una colección** | La hoja de siempre, con «Quitar de esta colección» y sin «Seleccionar varios». |
+| T-6 | **Añadir libros dentro de una colección** | «Seleccionar libros» siempre, con solo los libros que faltan. No sale si ya están todos. |
+
+**Decisiones mías, pequeñas y revisables:**
+- Se fija y se deja de fijar desde la hoja de la colección: «Fijar en la biblioteca» («Sale como filtro junto a Favoritos») o «Dejar de fijar».
+- Si se deja de fijar la colección cuyo filtro está puesto, su chip sigue hasta que se quita el filtro. Así no desaparece de golpe un filtro activo.
+- En la biblioteca, el chip de una colección fijada y vacía sigue cambiando «Importar» por «Seleccionar libros» («Llenar una colección vacía»).
+- La pantalla de la colección usa el orden y la vista (cuadrícula o lista) de la biblioteca, sin búsqueda ni filtros. La barra inferior no se ve en ella, como en las demás pantallas que se abren desde una pestaña.
+- Tras «Quitar de esta colección» no hay aviso ni «Deshacer»: el libro desaparece de la vista y se puede volver a añadir.
+
+### Resultado (2026-12-22)
+- **Base de datos v16:** `collections.pinned`, con migración automática; las existentes quedan sin fijar.
+- **Pantalla nueva** `CollectionBooksScreen`, con la ruta `Route.CollectionBooks`.
+- **Hoja de un libro y sus diálogos** (colecciones, estado, mover, eliminar, recuperar notas): pasaron de `LibraryScreen` a `BookActions`, que comparten la biblioteca y la colección. También se comparten los avisos breves (`LibraryNotices`) y el botón de cuadrícula o lista (`GridToggle`).
+- **Se quitó lo que ya no se usa:** el paso de la colección elegida de su pantalla a la biblioteca (`pendingCollection`, `openCollection`) y el chip «Colecciones».
+
+### Verificación
+- 83 pruebas unitarias y 33 instrumentadas pasan; lint sin errores. La prueba nueva comprueba que una colección empieza sin fijar y que la marca sobrevive a deshacer su eliminación.
+- **Migración 15 → 16 con tus datos del emulador:** todas las tablas tienen las mismas filas que la copia, y las 2 colecciones quedan sin fijar.
+- **En el emulador:**
+  - la barra tiene cuatro pestañas, y la biblioteca solo «Todos» y «Favoritos»;
+  - fijar «gsdrfg» → aparece su chip;
+  - abrir «fefewfew» → sus libros y «Seleccionar libros»;
+  - mantener pulsado un libro → hoja sin «Seleccionar varios» y con «Quitar de esta colección»; quitarlo → el estado vacío;
+  - añadir uno → aviso;
+  - girar en los dos sentidos;
+  - abrir un libro y volver: lector → colección → Colecciones → Biblioteca;
+  - dejar de fijar con su filtro puesto → el chip sigue hasta tocar «Todos».
+- Tus datos, copiados antes y restaurados después (md5 comprobado).
+
+### Sugerencias (no pedidas; no aprobadas, no se hicieron)
+- Una marca de chincheta en las colecciones fijadas, en la pestaña Colecciones.
+- Las opciones de la colección (nombre, portada, fijar) también dentro de su pantalla.

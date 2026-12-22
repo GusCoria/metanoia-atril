@@ -1,0 +1,128 @@
+package io.github.guscoria.metanoiaatril.ui.library
+
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
+
+/**
+ * La hoja de opciones del libro [optionsId] y lo que se abre desde ella. La usan la biblioteca y la pantalla de una
+ * colección; con [collectionId], la hoja ofrece «Quitar de esta colección» en lugar de «Seleccionar varios».
+ */
+@Composable
+internal fun BookActions(
+    viewModel: LibraryViewModel,
+    optionsId: Long?,
+    onDismissOptions: () -> Unit,
+    onOpenBook: (Long) -> Unit,
+    collectionId: String? = null,
+) {
+    val books by viewModel.books.collectAsStateWithLifecycle()
+    val collections by viewModel.collections.collectAsStateWithLifecycle()
+    val suspendedNotes by viewModel.suspendedNotes.collectAsStateWithLifecycle()
+    val recovering by viewModel.recovering.collectAsStateWithLifecycle()
+    val moving by viewModel.moving.collectAsStateWithLifecycle()
+
+    /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
+    var confirming by remember { mutableStateOf<BookEntity?>(null) }
+
+    /** Libro cuyas colecciones se están eligiendo. */
+    var choosingCollections by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    /** Libro cuya ubicación se está eligiendo. */
+    var movingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    /** Libro cuya eliminación espera confirmación. */
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    books?.find { it.id == optionsId }?.let { book ->
+        BookOptionsSheet(
+            book,
+            collectionNames = collections.orEmpty().filter { group -> group.books.any { it.id == book.id } }.map { it.name },
+            suspendedCount = suspendedNotes[book.contentHash]?.size ?: 0,
+            onSelect = if (collectionId == null) ({ viewModel.toggleSelection(book.id) }) else null,
+            onRemoveFromCollection = collectionId?.let { id -> { viewModel.setInCollection(book, id, inside = false) } },
+            onToggleFavorite = { viewModel.setFavorite(book.id, !book.favorite) },
+            onChooseCollections = { choosingCollections = book.id },
+            onChangeState = { confirming = book },
+            onRecoverNotes = { viewModel.askToRecoverNotes(book.id) },
+            onMove = { movingId = book.id },
+            onDelete = { deletingId = book.id },
+            onDismiss = onDismissOptions,
+        )
+    }
+    books?.find { it.id == choosingCollections }?.let { book ->
+        CollectionPickerDialog(
+            book,
+            collections.orEmpty(),
+            onSet = { id, inside -> viewModel.setInCollection(book, id, inside) },
+            onCreate = { viewModel.addToNewCollection(book, it) },
+            onDismiss = { choosingCollections = null },
+        )
+    }
+    if (moving) MovingDialog()
+    books?.find { it.id == movingId }?.let { book ->
+        MoveBookDialog(
+            book,
+            onMove = { destination ->
+                movingId = null
+                viewModel.moveBook(book, destination)
+            },
+            onDismiss = { movingId = null },
+        )
+    }
+    books?.find { it.id == deletingId }?.let { book ->
+        DeleteBookDialog(
+            book,
+            onConfirm = { alsoExternal ->
+                deletingId = null
+                viewModel.deleteBook(book, alsoExternal)
+            },
+            onDismiss = { deletingId = null },
+        )
+    }
+    // Uno a uno: el primero que siga teniendo notas pendientes.
+    books?.firstOrNull { it.id in recovering && it.contentHash in suspendedNotes }?.let { book ->
+        key(book.id) {
+            RecoverNotesDialog(
+                book,
+                suspendedNotes.getValue(book.contentHash),
+                onConfirm = { recovered, rejected -> viewModel.recoverNotes(book.id, recovered, rejected) },
+                onPostpone = { viewModel.postponeRecovery(book.id) },
+            )
+        }
+    }
+    confirming?.let { book ->
+        ReadingStateDialog(
+            book,
+            onConfirm = {
+                confirming = null
+                if (book.finishedAt == null) viewModel.markFinished(book.id) else viewModel.restart(book.id) { onOpenBook(book.id) }
+            },
+            onDismiss = { confirming = null },
+        )
+    }
+}
+
+/** Los avisos breves de [viewModel] (un archivo, una importación, libros añadidos), en la pantalla que esté a la vista. */
+@Composable
+internal fun LibraryNotices(viewModel: LibraryViewModel, snackbar: SnackbarHostState) {
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val imported by viewModel.imported.collectAsStateWithLifecycle()
+    val message = notice?.let { stringResource(it) } ?: imported?.let { pluralStringResource(it.text, it.count, it.count) }
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        snackbar.showSnackbar(message, duration = SnackbarDuration.Long)
+        viewModel.onNoticeShown()
+    }
+}

@@ -29,14 +29,18 @@ import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.book.languageKey
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 
-/** Hoja que sale al mantener pulsado un libro (docs/diseno/atril-aves.html, «Opciones del libro»). */
+/**
+ * Hoja que sale al mantener pulsado un libro (docs/diseno/atril-aves.html, «Opciones del libro»). Sin [onSelect] no
+ * ofrece «Seleccionar varios»; con [onRemoveFromCollection], «Quitar de esta colección» (dentro de una colección).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BookOptionsSheet(
     book: BookEntity,
     collectionNames: List<String>,
     suspendedCount: Int,
-    onSelect: () -> Unit,
+    onSelect: (() -> Unit)?,
+    onRemoveFromCollection: (() -> Unit)?,
     onToggleFavorite: () -> Unit,
     onChooseCollections: () -> Unit,
     onChangeState: () -> Unit,
@@ -74,7 +78,7 @@ internal fun BookOptionsSheet(
             }
             val finished = book.finishedAt != null
             // Empieza la selección con este libro ya elegido (docs/11, V-1).
-            Option(R.drawable.ic_select, stringResource(R.string.library_select_several), onClick = then(onSelect))
+            onSelect?.let { Option(R.drawable.ic_select, stringResource(R.string.library_select_several), onClick = then(it)) }
             Option(
                 R.drawable.ic_favorite,
                 stringResource(if (book.favorite) R.string.library_favorite_remove else R.string.library_favorite_add),
@@ -86,6 +90,7 @@ internal fun BookOptionsSheet(
                 collectionNames.joinToString(", ").ifEmpty { null },
                 then(onChooseCollections),
             )
+            onRemoveFromCollection?.let { Option(R.drawable.ic_close, stringResource(R.string.collections_remove_book), onClick = then(it)) }
             Option(
                 if (finished) R.drawable.ic_undo else R.drawable.ic_check,
                 stringResource(if (finished) R.string.library_restart else R.string.library_mark_finished),
@@ -101,7 +106,7 @@ internal fun BookOptionsSheet(
 }
 
 @Composable
-private fun Option(@DrawableRes icon: Int, label: String, detail: String? = null, onClick: () -> Unit) {
+internal fun Option(@DrawableRes icon: Int, label: String, detail: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -32,11 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -56,6 +54,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.hideKeyboard
+import io.github.guscoria.metanoiaatril.ui.library.CollectionBooksScreen
 import io.github.guscoria.metanoiaatril.ui.library.CollectionsScreen
 import io.github.guscoria.metanoiaatril.ui.library.CollectionsViewModel
 import io.github.guscoria.metanoiaatril.ui.library.LibraryScreen
@@ -86,6 +85,9 @@ sealed interface Route {
 
     data object Collections : Route
 
+    /** Los libros de una colección, abierta desde la pestaña Colecciones. */
+    data class CollectionBooks(val id: String) : Route
+
     /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
     data class Reader(val bookId: Long, val noteId: String? = null) : Route
 
@@ -93,9 +95,10 @@ sealed interface Route {
     data class Note(val id: String, val isNew: Boolean = false) : Route
 }
 
-/** Pestañas de la barra inferior (docs/10). Marcadores se añadirá en la Fase 6. */
+/** Pestañas de la barra inferior (docs/10; Colecciones, docs/11). Marcadores se añadirá en la Fase 6. */
 private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     LIBRARY(Route.Library, R.drawable.ic_book, R.string.library_title),
+    COLLECTIONS(Route.Collections, R.drawable.ic_collections, R.string.collections_title),
     NOTES(Route.Notes, R.drawable.ic_note, R.string.notes_tab),
     SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
 }
@@ -107,6 +110,7 @@ internal fun Route.key(): String = when (this) {
     Route.Appearance -> "appearance"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
+    is Route.CollectionBooks -> "collection:$id"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
     is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
@@ -119,6 +123,7 @@ internal fun routeOf(key: String): Route {
         "appearance" -> Route.Appearance
         "trash" -> Route.Trash
         "collections" -> Route.Collections
+        "collection" -> Route.CollectionBooks(parts[1])
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
         "note" -> Route.Note(parts[1], parts.getOrNull(2) == "new")
         else -> Route.Library
@@ -214,8 +219,6 @@ private fun Screens(
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
 ) {
-    // Colección tocada en su pantalla, hasta que la biblioteca la abre al volver.
-    var pendingCollection by rememberSaveable { mutableStateOf<String?>(null) }
     val activity = LocalActivity.current
 
     // Toda navegación cierra el teclado: si no, se queda abierto sobre la pantalla siguiente. La que lo necesita (una
@@ -243,20 +246,18 @@ private fun Screens(
                     viewModel = library,
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
-                    pendingCollection = pendingCollection,
-                    onPendingCollectionConsumed = { pendingCollection = null },
                     onOpenBook = { bookId -> open(Route.Reader(bookId)) },
-                    onOpenCollections = dropUnlessResumed { open(Route.Collections) },
                 )
             }
             entry<Route.Collections> {
-                CollectionsScreen(
-                    hiltViewModel<CollectionsViewModel>(),
+                CollectionsScreen(hiltViewModel<CollectionsViewModel>(), onOpen = { id -> open(Route.CollectionBooks(id)) })
+            }
+            entry<Route.CollectionBooks> { route ->
+                CollectionBooksScreen(
+                    library,
+                    route.id,
                     onBack = dropUnlessResumed { back() },
-                    onOpen = { id ->
-                        pendingCollection = id
-                        backStack.remove(Route.Collections)
-                    },
+                    onOpenBook = { bookId -> open(Route.Reader(bookId)) },
                 )
             }
             entry<Route.Notes> {

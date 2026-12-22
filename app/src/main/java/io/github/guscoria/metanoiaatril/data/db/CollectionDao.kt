@@ -32,6 +32,9 @@ interface CollectionDao {
     @Query("UPDATE collections SET cover_path = :coverPath, modified_at = :modifiedAt WHERE id = :id")
     suspend fun setCover(id: String, coverPath: String?, modifiedAt: Long)
 
+    @Query("UPDATE collections SET pinned = :pinned, modified_at = :modifiedAt WHERE id = :id")
+    suspend fun setPinned(id: String, pinned: Boolean, modifiedAt: Long)
+
     /** Sus asociaciones se borran con ella; los libros no se tocan (RF-BIB-006). */
     @Query("DELETE FROM collections WHERE id = :id")
     suspend fun delete(id: String)

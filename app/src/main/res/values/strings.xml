@@ -101,11 +101,25 @@
     <string name="collections_cover_pick">Elegir portada</string>
     <string name="collections_cover_books">Usar las portadas de sus libros</string>
     <string name="collections_cover_failed">No se pudo usar esa imagen.</string>
+    <string name="collections_cover_adjust">Ajustar portada</string>
+    <string name="collections_cover_adjust_hint">Mueve la imagen con un dedo y amplíala con dos. Lo que queda en el marco será la portada.</string>
+    <string name="collections_delete_keeps_books">Sus libros siguen en la biblioteca</string>
+    <string name="collections_pin">Fijar en la biblioteca</string>
+    <string name="collections_pin_detail">Sale como filtro junto a Favoritos</string>
+    <string name="collections_unpin">Dejar de fijar</string>
+    <string name="collections_remove_book">Quitar de esta colección</string>
     <string name="collections_options">Opciones de %1$s</string>
     <string name="collections_empty_title">Aún no hay colecciones</string>
     <string name="collections_empty_body">Agrupa tus libros como quieras.</string>
     <string name="collections_no_books_title">Esta colección no tiene libros</string>
-    <string name="collections_no_books">Para añadir un libro, mantenlo pulsado en la biblioteca y toca «Colecciones».</string>
+    <string name="collections_no_books">Toca «Seleccionar libros» para elegir los que van en ella.</string>
+    <string name="library_select_books">Seleccionar libros</string>
+    <string name="collections_add_books_title">Añadir a «%1$s»</string>
+    <plurals name="collections_books_added">
+        <item quantity="one">Se añadió %1$d libro a la colección.</item>
+        <item quantity="many">Se añadieron %1$d libros a la colección.</item>
+        <item quantity="other">Se añadieron %1$d libros a la colección.</item>
+    </plurals>
     <plurals name="collections_books">
         <item quantity="one">%1$d libro</item>
         <item quantity="many">%1$d libros</item>
@@ -450,4 +464,6 @@
     <string name="action_redo">Rehacer</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_save">Guardar</string>
+    <string name="action_use">Usar</string>
+    <string name="action_add">Añadir</string>
 </resources>

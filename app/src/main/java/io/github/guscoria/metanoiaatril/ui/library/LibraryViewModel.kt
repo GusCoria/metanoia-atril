@@ -103,6 +103,11 @@ class LibraryViewModel @Inject constructor(
         pool.arranged(order, chosen, collator)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Toda la biblioteca en el orden elegido, sin filtros: para llenar una colección vacía. */
+    val library: StateFlow<List<BookEntity>?> = combine(books, sort) { all, order ->
+        if (all == null || order == null) null else all.arranged(order, LibraryFilters(), collator)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
     /** Autores, idiomas y editoriales de la biblioteca para la hoja de filtros. */
     val facets: StateFlow<LibraryFacets?> = books.map { it?.facets(collator) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
@@ -150,6 +155,16 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Pone [bookIds] en la colección [collectionId], desde «Seleccionar libros» de una colección vacía. */
+    fun addToCollection(collectionId: String, bookIds: Set<Long>) {
+        val hashes = books.value.orEmpty().filter { it.id in bookIds }.map { it.contentHash }
+        if (hashes.isEmpty()) return
+        viewModelScope.launch {
+            collectionRepository.setBooks(hashes, mapOf(collectionId to true), emptyList())
+            _imported.value = ImportedNotice(R.plurals.collections_books_added, hashes.size)
+        }
+    }
+
     /** Los libros elegidos que se ven; termina la selección. */
     private fun takeSelection(): List<BookEntity>? {
         val ids = selection.value
@@ -167,11 +182,6 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun toggleFavorites() = _filters.update { it.copy(favorites = !it.favorites) }
-
-    /** Abre una colección entera: quita los demás filtros, que después se pueden combinar (C-3). */
-    fun openCollection(id: String) {
-        _filters.value = LibraryFilters(collection = id)
-    }
 
     /** Añade la colección a los demás filtros, o la quita. */
     fun toggleCollection(id: String) = _filters.update { it.copy(collection = if (it.collection == id) null else id) }
@@ -384,7 +394,7 @@ class LibraryViewModel @Inject constructor(
 
     private val _imported = MutableStateFlow<ImportedNotice?>(null)
 
-    /** Libros de una importación sin problemas: se avisa con [notice] en lugar del resumen. */
+    /** Libros de una importación sin problemas, o añadidos a una colección: un aviso breve con su número. */
     val imported: StateFlow<ImportedNotice?> = _imported.asStateFlow()
 
     fun onNoticeShown() {

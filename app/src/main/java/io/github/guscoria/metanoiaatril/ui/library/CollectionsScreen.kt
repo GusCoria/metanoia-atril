@@ -3,8 +3,6 @@ package io.github.guscoria.metanoiaatril.ui.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -28,12 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -43,7 +37,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,16 +62,16 @@ import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.note.tagKey
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
+import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
 import io.github.guscoria.metanoiaatril.ui.NewNameField
 
 /**
- * Crear, renombrar y eliminar colecciones (RF-BIB-006); tocar una la abre en la biblioteca (docs/11, C-2 y C-3).
- * En cuadrícula, con su imagen de portada o el conjunto de sus libros (etapa 8).
+ * Pestaña Colecciones: crear, renombrar, fijar en la biblioteca y eliminar colecciones (RF-BIB-006); tocar una muestra
+ * sus libros (docs/11, «Colecciones en la barra»). En cuadrícula, con su imagen de portada o el conjunto de sus libros.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CollectionsScreen(viewModel: CollectionsViewModel, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun CollectionsScreen(viewModel: CollectionsViewModel, onOpen: (String) -> Unit) {
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -101,25 +93,23 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onBack: () -> Unit, onOpe
         snackbar.showSnackbar(coverFailedMessage)
         viewModel.onCoverFailedShown()
     }
-    // Selector de fotos de Android: sin permisos, la app solo recibe la imagen elegida (P-1).
+    // Selector de fotos de Android: sin permisos, la app solo recibe la imagen elegida (P-1). Después se encuadra (R-1).
     var coverFor by rememberSaveable { mutableStateOf<String?>(null) }
     val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { image ->
         val id = coverFor
         coverFor = null
-        if (image != null && id != null) viewModel.setCover(id, image)
+        if (image != null && id != null) viewModel.pickCover(id, image)
     }
+    val grid by viewModel.grid.collectAsStateWithLifecycle()
+    var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
+        // Como la biblioteca (A-1): título grande con filete doble y el mismo botón de cuadrícula o lista (A-4).
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.collections_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
-                    }
-                },
-            )
+            SectionTopBar(stringResource(R.string.collections_title)) {
+                grid?.let { if (!collections.isNullOrEmpty()) GridToggle(it, viewModel::setGrid) }
+            }
         },
         floatingActionButton = {
             // Sin colecciones, el botón va junto a la explicación.
@@ -137,30 +127,50 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onBack: () -> Unit, onOpe
         when (val current = collections) {
             null -> Unit
             emptyList<CollectionWithBooks>() -> EmptyCollections(Modifier.padding(padding), onCreate = { creating = true })
-            // Cuadrícula como la de la biblioteca, para que se vea la portada (etapa 8). Abajo, sitio para el botón flotante.
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                items(current, key = { it.id }) { collection ->
-                    CollectionCell(
-                        collection,
-                        onOpen = { onOpen(collection.id) },
-                        onRename = { renamingId = collection.id },
-                        onPickCover = {
-                            coverFor = collection.id
-                            pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        },
-                        onClearCover = { viewModel.clearCover(collection.id) },
-                        onDelete = { viewModel.delete(collection.id) },
-                    )
+            // Sin la vista guardada no se dibuja nada, como en la biblioteca.
+            else -> grid?.let { isGrid ->
+                val side = if (isGrid) 16.dp else 0.dp
+                LazyVerticalGrid(
+                    columns = if (isGrid) GridCells.Adaptive(minSize = 104.dp) else GridCells.Fixed(1),
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(start = side, end = side, top = 4.dp, bottom = 88.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isGrid) 14.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isGrid) 18.dp else 0.dp),
+                ) {
+                    items(current, key = { it.id }) { collection ->
+                        // Como un libro (A-2): tocar la abre y mantenerla pulsada muestra sus opciones.
+                        Box(
+                            Modifier.combinedClickable(
+                                onClick = { onOpen(collection.id) },
+                                onLongClick = { optionsId = collection.id },
+                                onLongClickLabel = stringResource(R.string.collections_options, collection.name),
+                            ),
+                        ) {
+                            if (isGrid) CollectionCell(collection) else CollectionRow(collection)
+                        }
+                    }
                 }
             }
         }
     }
+
+    collections.orEmpty().find { it.id == optionsId }?.let { collection ->
+        CollectionOptionsSheet(
+            collection,
+            onTogglePin = { viewModel.setPinned(collection.id, !collection.pinned) },
+            onRename = { renamingId = collection.id },
+            onPickCover = {
+                coverFor = collection.id
+                pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onClearCover = { viewModel.clearCover(collection.id) },
+            onDelete = { viewModel.delete(collection.id) },
+            onDismiss = { optionsId = null },
+        )
+    }
+
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+    draft?.let { CoverCropDialog(it.image, onCancel = viewModel::cancelCover, onUse = viewModel::useCover) }
 
     val all = collections.orEmpty()
     if (creating) {
@@ -183,25 +193,11 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onBack: () -> Unit, onOpe
     }
 }
 
+/** Como la ficha de un libro: portada, nombre y, en lugar del autor, cuántos libros tiene. */
 @Composable
-private fun CollectionCell(
-    collection: CollectionWithBooks,
-    onOpen: () -> Unit,
-    onRename: () -> Unit,
-    onPickCover: () -> Unit,
-    onClearCover: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    val count = collection.books.size
-    Column(
-        Modifier.combinedClickable(
-            onClick = onOpen,
-            onLongClick = { menu = true },
-            onLongClickLabel = stringResource(R.string.collections_options, collection.name),
-        ),
-    ) {
-        CollectionCover(collection, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+private fun CollectionCell(collection: CollectionWithBooks) {
+    Column {
+        CollectionCover(collection, Modifier.fillMaxWidth().aspectRatio(2f / 3f), large = true)
         Text(
             collection.name,
             style = MaterialTheme.typography.titleMedium,
@@ -209,54 +205,44 @@ private fun CollectionCell(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                pluralStringResource(R.plurals.collections_books, count, count),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.collections_options, collection.name))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    val close = { menu = false }
-                    MenuItem(R.string.collections_rename, close, onRename)
-                    MenuItem(R.string.collections_cover_pick, close, onPickCover)
-                    // P-4: solo si tiene una imagen elegida.
-                    if (collection.coverPath != null) MenuItem(R.string.collections_cover_books, close, onClearCover)
-                    MenuItem(R.string.collections_delete, close, onDelete)
-                }
-            }
+        BookCount(collection)
+    }
+}
+
+@Composable
+private fun CollectionRow(collection: CollectionWithBooks) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        CollectionCover(collection, Modifier.size(width = 58.dp, height = 87.dp), large = false)
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+            Text(collection.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            BookCount(collection)
         }
     }
 }
 
 @Composable
-private fun MenuItem(@StringRes text: Int, close: () -> Unit, action: () -> Unit) = DropdownMenuItem(
-    text = { Text(stringResource(text)) },
-    onClick = {
-        close()
-        action()
-    },
-)
+internal fun BookCount(collection: CollectionWithBooks) {
+    val count = collection.books.size
+    Text(
+        pluralStringResource(R.plurals.collections_books, count, count),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 /**
  * La imagen elegida por el usuario o, si no hay, el conjunto de sus libros: una pila con las portadas de los tres últimos
- * leídos (docs/11, etapa 8). El nombre ya se lee debajo.
+ * leídos (docs/11, etapa 8). Sin libros, tela con su nombre si [large], como un libro sin portada (A-3). El nombre ya se
+ * lee al lado.
  */
 @Composable
-private fun CollectionCover(collection: CollectionWithBooks, modifier: Modifier) {
+internal fun CollectionCover(collection: CollectionWithBooks, modifier: Modifier, large: Boolean) {
     val quiet = modifier.clearAndSetSemantics {}
     val path = collection.coverPath
     when {
         path != null -> CoverImage(path, null, quiet)
-        collection.books.isEmpty() -> Box(
-            quiet.clip(COVER_SHAPE).background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) { Icon(painterResource(R.drawable.ic_collections), contentDescription = null) }
-        collection.books.size == 1 -> Cover(collection.books.single(), quiet, large = true)
+        collection.books.isEmpty() -> ClothCover(collection.id, collection.name, quiet, large)
+        collection.books.size == 1 -> Cover(collection.books.single(), quiet, large)
         else -> BoxWithConstraints(quiet) {
             val books = collection.books.take(3)
             val step = maxWidth * 0.1f

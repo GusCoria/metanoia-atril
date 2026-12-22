@@ -15,13 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,11 +32,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -78,7 +72,6 @@ internal fun FilterRow(
     onToggleFavorites: () -> Unit,
     onToggleState: (StateFilter) -> Unit,
     onToggle: (FacetKind, String) -> Unit,
-    onOpenCollections: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -95,26 +88,16 @@ internal fun FilterRow(
             onClick = onToggleFavorites,
             label = { Text(stringResource(R.string.library_filter_favorites)) },
         )
-        collections.forEach { collection ->
+        // Solo las fijadas (docs/11, «Colecciones en la barra»); la elegida sigue a la vista aunque se deje de fijar.
+        collections.filter { it.pinned || it.id == filters.collection }.forEach { collection ->
             key(collection.id) {
-                val chosen = filters.collection == collection.id
-                // La colección puede haberse abierto desde su pestaña y estar fuera de la vista.
-                val requester = remember { BringIntoViewRequester() }
-                LaunchedEffect(chosen) { if (chosen) requester.bringIntoView() }
                 FilterChip(
-                    selected = chosen,
+                    selected = filters.collection == collection.id,
                     onClick = { onToggleCollection(collection.id) },
                     label = { Text(collection.name) },
-                    modifier = Modifier.bringIntoViewRequester(requester),
                 )
             }
         }
-        // Crear, renombrar y eliminar colecciones.
-        AssistChip(
-            onClick = onOpenCollections,
-            label = { Text(stringResource(R.string.collections_title)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_collections), contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) },
-        )
     }
 }
 

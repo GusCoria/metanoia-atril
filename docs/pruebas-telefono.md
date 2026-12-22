@@ -73,10 +73,23 @@ Del 16 al 18 pasaron en el emulador y en el teléfono.
 17. Importar tres libros o más y tocar «Cancelar» en la franja del pelícano: dice «Cancelando…», termina el libro en curso y avisa «Importación cancelada. Se importaron N libros.». Los demás no aparecen.
 18. Importar un texto renombrado a `.epub`: dice «No es un archivo EPUB compatible», no «El EPUB está dañado». Un PDF no sirve para esta prueba: el selector no deja elegirlo.
 
-## Cambios del APK 0.3.4 (pendiente, 2026-12-21)
-Etapa 8 (`11`). Comprobados en el emulador; faltan en el teléfono. **Instala encima de la 0.3.3 sin desinstalar:** la base de datos pasa a v15 y tus colecciones deben seguir igual.
+## Cambios del APK 0.3.4 (pasaron, usuario, 2026-12-22)
+Etapa 8 (`11`). Del 19 al 23 pasaron en el emulador y en el teléfono. **Instala encima de la 0.3.3 sin desinstalar:** la base de datos pasa a v15 y tus colecciones deben seguir igual.
 19. Mantener pulsado un libro → «Seleccionar varios». Tocar otros dos: arriba «3 libros», y las portadas elegidas teñidas con una ✓. Atrás o la ✕ terminan.
 20. Con varios elegidos, el corazón: «Se añadieron N libros a favoritos.». «Deshacer» los deja como estaban.
 21. Con varios elegidos, el icono de colecciones: escribir una colección nueva, marcar otra y «Aceptar» → «Colecciones actualizadas.». Volver a elegirlos con uno de menos en una colección: su casilla sale con guion.
 22. Colecciones: cuadrícula con la pila de portadas. En el ⋮ de una colección, «Elegir portada» → una foto de la galería, también una vertical hecha con la cámara: sale recortada y derecha. «Usar las portadas de sus libros» la quita.
 23. Eliminar una colección con imagen y «Deshacer»: vuelve con su imagen.
+
+## Cambios del APK 0.3.5 (pendiente, 2026-12-22)
+Colecciones a juego, encuadre, colecciones en la barra y fijadas (`11`). Comprobados en el emulador; faltan en el teléfono. **Instala encima de la 0.3.4 sin desinstalar:** la base de datos pasa a v16; tus colecciones siguen, pero sin fijar.
+24. Colecciones: título grande con filete doble, y debajo de cada portada el nombre y «N libros», sin ⋮. Una colección vacía se ve como tela con su nombre.
+25. Mantener pulsada una colección: hoja con «Fijar en la biblioteca», «Cambiar nombre», «Elegir portada», «Eliminar» y, si tiene imagen, «Usar las portadas de sus libros».
+26. «Elegir portada» → una foto: se abre «Ajustar portada». Moverla con un dedo y **ampliarla con dos** (esto no se pudo probar en el emulador). «Usar»: la portada es justo lo que quedaba en el marco.
+27. Durante el ajuste, girar el teléfono: la foto sigue en el mismo encuadre. «Cancelar» deja la portada anterior.
+28. Cambiar a lista en la biblioteca: Colecciones también sale en lista, y al revés.
+29. Fijar una colección vacía y abrirla desde su chip en la biblioteca: el botón dice «Seleccionar libros». Tocarlo, elegir dos libros y «Añadir»: avisa «Se añadieron 2 libros a la colección.», salen en ella y el botón vuelve a «Importar». La ✕ cierra sin añadir.
+30. La barra inferior tiene Biblioteca, Colecciones, Notas y Ajustes. En la biblioteca solo están «Todos» y «Favoritos», sin el chip «Colecciones».
+31. En Colecciones, mantener pulsada una → «Fijar en la biblioteca»: su chip sale en la biblioteca y filtra como antes. «Dejar de fijar» lo quita (si su filtro está puesto, el chip sigue hasta tocar «Todos»).
+32. Tocar una colección: se abre con sus libros, en tu orden y vista. «Seleccionar libros» ofrece solo los que faltan. Atrás vuelve a Colecciones.
+33. Dentro de una colección, mantener pulsado un libro: la hoja no tiene «Seleccionar varios» y sí «Quitar de esta colección». Quitarlo: desaparece de ella, pero sigue en la biblioteca.

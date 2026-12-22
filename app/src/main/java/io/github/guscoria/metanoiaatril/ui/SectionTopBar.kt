@@ -14,25 +14,48 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 
-/** Cabecera de las pestañas: título grande con un filete doble debajo (docs/diseno/atril-aves.html). */
+/**
+ * Cabecera de las pestañas: título grande con un filete doble debajo (docs/diseno/atril-aves.html). Con [onBack], la
+ * flecha para volver, en las pantallas que se abren desde una pestaña.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SectionTopBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Column {
-        TopAppBar(title = { Text(title, style = MaterialTheme.typography.headlineMedium) }, actions = actions)
+        TopAppBar(
+            title = { Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                if (onBack != null) {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
+                    }
+                }
+            },
+            actions = actions,
+        )
         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
         Spacer(Modifier.height(8.dp))
@@ -81,4 +104,22 @@ internal fun Bird(@DrawableRes bird: Int, width: Dp) {
         modifier = Modifier.width(width),
         colorFilter = ColorFilter.colorMatrix(MaterialTheme.colorScheme.birdTint()),
     )
+}
+
+/**
+ * En un diálogo a pantalla completa: la ventana del diálogo no hereda los iconos de las barras del sistema. Se ponen
+ * acordes con el tema, como en MainActivity. Va dentro del contenido del diálogo.
+ */
+@Composable
+internal fun DialogSystemBars() {
+    val view = LocalView.current
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    LaunchedEffect(light) {
+        (view.parent as? DialogWindowProvider)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
+    }
 }

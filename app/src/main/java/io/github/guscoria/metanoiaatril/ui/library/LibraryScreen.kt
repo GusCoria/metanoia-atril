@@ -49,7 +49,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,10 +88,7 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
-    pendingCollection: String?,
-    onPendingCollectionConsumed: () -> Unit,
     onOpenBook: (Long) -> Unit,
-    onOpenCollections: () -> Unit,
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
@@ -101,6 +97,9 @@ fun LibraryScreen(
     val facets by viewModel.facets.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     val openCollection = collections?.find { it.id == filters.collection }
+    // Una colección vacía cambia «Importar» por «Seleccionar libros» (docs/11, «Llenar una colección vacía»).
+    val emptyCollection = openCollection?.books?.isEmpty() == true
+    var addingBooks by rememberSaveable { mutableStateOf(false) }
     // Atrás sale de la colección antes que de la app.
     BackHandler(enabled = openCollection != null) { viewModel.closeCollection() }
     // La búsqueda sobrevive al cambio de pestaña (el ViewModel es de la actividad): al volver se ve qué se busca.
@@ -122,16 +121,6 @@ fun LibraryScreen(
     val importState by viewModel.importState.collectAsStateWithLifecycle()
     /** Libro cuya hoja de opciones está abierta. */
     var optionsId by rememberSaveable { mutableStateOf<Long?>(null) }
-
-    /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
-    var confirming by remember { mutableStateOf<BookEntity?>(null) }
-
-    /** Libro cuyas colecciones se están eligiendo. */
-    var choosingCollections by rememberSaveable { mutableStateOf<Long?>(null) }
-
-    /** Libro cuya eliminación espera confirmación. */
-    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val suspendedNotes by viewModel.suspendedNotes.collectAsStateWithLifecycle()
     val recovering by viewModel.recovering.collectAsStateWithLifecycle()
 
     // Varios libros a la vez (docs/11, etapa 8). Atrás termina la selección antes que la búsqueda o la colección.
@@ -141,14 +130,7 @@ fun LibraryScreen(
     var choosingSelectionCollections by rememberSaveable { mutableStateOf(false) }
 
     val snackbar = remember { SnackbarHostState() }
-    val notice by viewModel.notice.collectAsStateWithLifecycle()
-    val imported by viewModel.imported.collectAsStateWithLifecycle()
-    val noticeMessage = notice?.let { stringResource(it) } ?: imported?.let { pluralStringResource(it.text, it.count, it.count) }
-    LaunchedEffect(noticeMessage) {
-        if (noticeMessage == null) return@LaunchedEffect
-        snackbar.showSnackbar(noticeMessage, duration = SnackbarDuration.Long)
-        viewModel.onNoticeShown()
-    }
+    LibraryNotices(viewModel, snackbar)
     val favoritesChanged by viewModel.favoritesChanged.collectAsStateWithLifecycle()
     val favoritesMessage = favoritesChanged?.let {
         pluralStringResource(if (it.favorite) R.plurals.library_favorites_added else R.plurals.library_favorites_removed, it.count, it.count)
@@ -159,18 +141,6 @@ fun LibraryScreen(
         val result = snackbar.showSnackbar(favoritesMessage, undo, duration = SnackbarDuration.Long)
         viewModel.onFavoritesNoticeClosed(undo = result == SnackbarResult.ActionPerformed)
     }
-    /** Libro cuya ubicación se está eligiendo. */
-    var movingId by rememberSaveable { mutableStateOf<Long?>(null) }
-    val moving by viewModel.moving.collectAsStateWithLifecycle()
-
-    // Colección tocada en la pantalla Colecciones.
-    LaunchedEffect(pendingCollection) {
-        if (pendingCollection != null) {
-            viewModel.openCollection(pendingCollection)
-            onPendingCollectionConsumed()
-        }
-    }
-
     // Archivos recibidos por Compartir o Abrir con.
     LaunchedEffect(pendingImport) {
         if (pendingImport.isNotEmpty()) {
@@ -239,20 +209,20 @@ fun LibraryScreen(
                             Icon(painterResource(R.drawable.ic_filter), contentDescription = stringResource(R.string.library_sort_and_filter))
                         }
                     }
-                    grid?.let { isGrid ->
-                        IconButton(onClick = { viewModel.setGrid(!isGrid) }) {
-                            Icon(
-                                painterResource(if (isGrid) R.drawable.ic_list else R.drawable.ic_grid),
-                                contentDescription = stringResource(if (isGrid) R.string.library_show_list else R.string.library_show_grid),
-                            )
-                        }
-                    }
+                    grid?.let { GridToggle(it, viewModel::setGrid) }
                 }
             }
         },
         floatingActionButton = {
             // Con la biblioteca vacía, el botón va junto a la explicación. Mientras se eligen libros, no se importa.
-            if (!books.isNullOrEmpty() && !selecting) {
+            if (!books.isNullOrEmpty() && !selecting && emptyCollection) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.library_select_books)) },
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.library_select_books)) },
+                    onClick = { addingBooks = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                )
+            } else if (!books.isNullOrEmpty() && !selecting) {
                 Box {
                     ExtendedFloatingActionButton(
                         text = { Text(stringResource(R.string.library_import)) },
@@ -294,12 +264,11 @@ fun LibraryScreen(
                         onToggleFavorites = viewModel::toggleFavorites,
                         onToggleState = viewModel::toggleFilter,
                         onToggle = onToggleFacet,
-                        onOpenCollections = onOpenCollections,
                     )
                     val visible = shelf
                     when {
                         visible == null -> Unit
-                        visible.isEmpty() -> NoMatches(filters, emptyCollection = openCollection?.books?.isEmpty() == true, viewModel::clearFilters)
+                        visible.isEmpty() -> NoMatches(filters, emptyCollection, viewModel::clearFilters)
                         else -> grid?.let {
                             BookCollection(
                                 visible,
@@ -315,6 +284,19 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    val library by viewModel.library.collectAsStateWithLifecycle()
+    val pickFrom = library
+    val pickInto = openCollection
+    if (addingBooks && pickInto != null && pickFrom != null) {
+        AddBooksDialog(
+            pickInto.name,
+            pickFrom.filter { book -> pickInto.books.none { it.id == book.id } },
+            grid = grid != false,
+            onAdd = { viewModel.addToCollection(pickInto.id, it) },
+            onDismiss = { addingBooks = false },
+        )
     }
 
     if (filterSheet) {
@@ -341,78 +323,13 @@ fun LibraryScreen(
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onPickAnother = onPickFiles, onDismiss = viewModel::dismissImportResults)
     }
-    books?.find { it.id == optionsId }?.let { book ->
-        BookOptionsSheet(
-            book,
-            collectionNames = collections.orEmpty().filter { group -> group.books.any { it.id == book.id } }.map { it.name },
-            suspendedCount = suspendedNotes[book.contentHash]?.size ?: 0,
-            onSelect = { viewModel.toggleSelection(book.id) },
-            onToggleFavorite = { viewModel.setFavorite(book.id, !book.favorite) },
-            onChooseCollections = { choosingCollections = book.id },
-            onChangeState = { confirming = book },
-            onRecoverNotes = { viewModel.askToRecoverNotes(book.id) },
-            onMove = { movingId = book.id },
-            onDelete = { deletingId = book.id },
-            onDismiss = { optionsId = null },
-        )
-    }
-    books?.find { it.id == choosingCollections }?.let { book ->
-        CollectionPickerDialog(
-            book,
-            collections.orEmpty(),
-            onSet = { id, inside -> viewModel.setInCollection(book, id, inside) },
-            onCreate = { viewModel.addToNewCollection(book, it) },
-            onDismiss = { choosingCollections = null },
-        )
-    }
+    BookActions(viewModel, optionsId, onDismissOptions = { optionsId = null }, onOpenBook)
     if (choosingSelectionCollections) {
         CollectionsBatchDialog(
             shelf.orEmpty().filter { it.id in selection },
             collections.orEmpty(),
             onApply = viewModel::setSelectionCollections,
             onDismiss = { choosingSelectionCollections = false },
-        )
-    }
-    if (moving) MovingDialog()
-    books?.find { it.id == movingId }?.let { book ->
-        MoveBookDialog(
-            book,
-            onMove = { destination ->
-                movingId = null
-                viewModel.moveBook(book, destination)
-            },
-            onDismiss = { movingId = null },
-        )
-    }
-    books?.find { it.id == deletingId }?.let { book ->
-        DeleteBookDialog(
-            book,
-            onConfirm = { alsoExternal ->
-                deletingId = null
-                viewModel.deleteBook(book, alsoExternal)
-            },
-            onDismiss = { deletingId = null },
-        )
-    }
-    // Uno a uno: el primero que siga teniendo notas pendientes.
-    books?.firstOrNull { it.id in recovering && it.contentHash in suspendedNotes }?.let { book ->
-        key(book.id) {
-            RecoverNotesDialog(
-                book,
-                suspendedNotes.getValue(book.contentHash),
-                onConfirm = { recovered, rejected -> viewModel.recoverNotes(book.id, recovered, rejected) },
-                onPostpone = { viewModel.postponeRecovery(book.id) },
-            )
-        }
-    }
-    confirming?.let { book ->
-        ReadingStateDialog(
-            book,
-            onConfirm = {
-                confirming = null
-                if (book.finishedAt == null) viewModel.markFinished(book.id) else viewModel.restart(book.id) { onOpenBook(book.id) }
-            },
-            onDismiss = { confirming = null },
         )
     }
 }
@@ -486,10 +403,11 @@ private fun EmptyLibrary(onImport: () -> Unit, importOptions: @Composable () -> 
 
 /**
  * Lista y cuadrícula comparten contenedor: la lista es una cuadrícula de una columna. Mantener pulsado abre las opciones;
- * mientras se eligen varios (V-1), tocar o mantener pulsado elige o quita.
+ * mientras se eligen varios (V-1), tocar o mantener pulsado elige o quita. Con [picking], cada toque elige o quita
+ * aunque no haya ninguno elegido (para llenar una colección).
  */
 @Composable
-private fun BookCollection(
+internal fun BookCollection(
     books: List<BookEntity>,
     grid: Boolean,
     arrangement: Any,
@@ -497,6 +415,7 @@ private fun BookCollection(
     onOptions: (BookEntity) -> Unit,
     selection: Set<Long>,
     onToggle: (Long) -> Unit,
+    picking: Boolean = false,
 ) {
     val state = rememberLazyGridState()
     // Con otros filtros u otro orden se vuelve arriba; si no, la lista seguiría al libro que estaba el primero.
@@ -518,7 +437,7 @@ private fun BookCollection(
         horizontalArrangement = Arrangement.spacedBy(if (grid) 14.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(if (grid) 18.dp else 0.dp),
     ) {
-        val selecting = selection.isNotEmpty()
+        val selecting = picking || selection.isNotEmpty()
         items(books, key = { it.id }) { book ->
             val chosen = book.id in selection
             Box(
@@ -534,6 +453,17 @@ private fun BookCollection(
                 if (grid) BookCell(book, chosen) else BookRow(book, chosen)
             }
         }
+    }
+}
+
+/** Cuadrícula o lista: el mismo botón en la biblioteca y en las colecciones (docs/11, A-4). */
+@Composable
+internal fun GridToggle(grid: Boolean, onSet: (Boolean) -> Unit) {
+    IconButton(onClick = { onSet(!grid) }) {
+        Icon(
+            painterResource(if (grid) R.drawable.ic_list else R.drawable.ic_grid),
+            contentDescription = stringResource(if (grid) R.string.library_show_list else R.string.library_show_grid),
+        )
     }
 }
 

@@ -61,7 +61,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
 | Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
 | Barra inferior | Biblioteca, Notas y Ajustes (docs/10); lateral en pantallas anchas. Marcadores llegará en la Fase 6 |
-| Colecciones | Cuadrícula con portadas grandes, como la biblioteca: la imagen elegida o una pila de las portadas de sus libros (`11`, etapa 8, 2026-12-21) |
+| Colecciones | A juego con la biblioteca: cabecera con filete doble, cuadrícula o lista, fichas con nombre y número de libros, hoja de opciones al mantener pulsada (con «Fijar en la biblioteca»); tocar una muestra sus libros en una pantalla propia. Es una pestaña de la barra inferior desde el 2026-12-22. Portada: la imagen elegida y encuadrada por el usuario o una pila de las de sus libros; vacía, tela con su nombre (`11`, etapa 8 y «Colecciones a juego», 2026-12-22) |
 
 **Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.
 - Quien ya hubiera cambiado algún ajuste conserva su tema: la app los guarda todos juntos.
@@ -73,9 +73,9 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 **Bloque 1, hecho:**
 - Cabecera de las pestañas con título grande y filete doble; iconos de la barra inferior como en la maqueta.
 - Portadas encuadernadas: lomo, canto y sombra. Sin portada: tela lisa con el título y filete dorado, sin dibujo (RF-IMP-003).
-- Chips: Todos, Favoritos y las colecciones. «Ordenar y filtrar» en una sola hoja; sustituye al menú de orden y al chip «Filtros».
+- Chips: Todos, Favoritos y las colecciones fijadas (`11`, T-3, desde el 2026-12-22; antes, todas). «Ordenar y filtrar» en una sola hoja; sustituye al menú de orden y al chip «Filtros».
 - Opciones del libro en una hoja con iconos, en lugar de un menú.
-- Colecciones: se quita de la barra inferior (petición del usuario) y se abre desde el último chip.
+- Colecciones: se quita de la barra inferior (petición del usuario) y se abre desde el último chip. **2026-12-22:** vuelve a la barra y el chip se quita (`11`, T-1 y T-4).
 - Ajustes: lista con iconos y los temas en «Aspecto». Solo salen los apartados que ya existen.
 - Búsqueda sin resultados con el carpintero; Notas vacía con su botón.
 
@@ -120,3 +120,27 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 3. Colores de resaltado: amarillo, verde, azul, rosa y naranja, más los personalizados.
 
 **Pendiente de hacer:** imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho). Las portadas sin imagen ya muestran su título en la cuadrícula desde el 2026-12-18 (tela con filete, arriba).
+
+## Maqueta v2 del usuario y decisiones (2026-12-22)
+El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y donaciones y la pestaña Voz del lector con solo las voces fijadas (`diseno/atril-aves-v2.html`). Se comparó pantalla por pantalla con la app 0.3.5 y se decidió por cuestionario. Las decisiones con «(R)» son las que yo recomendé.
+
+| # | Tema | Decisión |
+|---|---|---|
+| M-1 | **Barra inferior** | Con Mis marcadores (Fase 6), cinco pestañas: Biblioteca, Colecciones, Notas, Marcadores y Ajustes (R). Comprobar que los nombres caben en un teléfono estrecho. |
+| M-2 | **Barra del lector** | Con la cinta de marcadores, seis iconos: índice, nueva nota, cinta, escuchar, marca y «Aa» (R). |
+| M-3 | **«Poner marca»** | Interruptor en Ajustes, «Poner la marca al seleccionar texto», encendido al principio (R). Apagado, la marca solo se pone desde la bandera de la barra. Con el diccionario (Fase 5), la selección tiene siete acciones en dos filas, de 4 y 3; sin «Poner marca», seis en dos filas de 3. |
+| M-4 | **Aspecto de la marca** | Bandera para la marca «dónde me quedé»; cinta (listón) para los marcadores de la Fase 6 (R). |
+| M-5 | **Hoja de un resaltado** | La de la app (botones como en la selección, «Ver nota» si ya tiene una). La maqueta se actualiza (R). |
+| M-6 | **Colores propios de resaltado** (RF-MAR-003) | El «+» abre un selector con barras R, G y B y el código (#RRGGBB), con una frase resaltada de muestra (R). Hasta cinco propios, en una segunda fila; uno nuevo con la fila llena sustituye al más antiguo; mantener pulsado uno lo quita de la lista, sin cambiar sus resaltados (R). Sin bibliotecas nuevas: el color ya se guarda como un valor cualquiera y Readium lo pinta. Entra con la Fase 6. |
+| M-7 | **Voz** | Se adopta el diseño del usuario (R): Ajustes › Voz con los idiomas desplegables, probar y fijar con alfiler; en el lector, velocidad, tono (si el motor lo admite) y chips con las voces fijadas. |
+| M-8 | **Voz: al actualizar** | La voz ya elegida en cada idioma queda fijada y elegida (R). |
+| M-9 | **Voz: chip «Del sistema»** | Primero entre las fijadas, para volver siempre a la voz predeterminada (R). |
+| M-10 | **Voz: propuestas de la maqueta** | Aprobadas las tres (R): al cambiar de voz mientras se escucha, la frase en curso se repite con la voz nueva; nombre propio para cada voz desde Ajustes; frase de prueba fija por idioma y, para un idioma sin frase, su nombre en ese idioma («Deutsch»). |
+| M-11 | **«Lectura» en Ajustes** | No por ahora (R): se crea cuando tenga algo propio, como «Sumar la voz al tiempo leído». |
+| M-12 | **Contacto y donaciones** | GitHub (`GusCoria/metanoia-atril`, público), un enlace de donación de PayPal y un correo creado solo para la app. La pantalla se prepara ya; **el enlace de PayPal y el correo los da el usuario antes de distribuir la app** (pendiente). Mientras falten, sus filas no salen. |
+| M-13 | **Orden** | Actualizar la maqueta; luego lo pequeño (voz fijada, contacto y donaciones, interruptor de la marca); después Fase 7 (copias), Fase 5 (diccionario) y Fase 6 (Mis marcadores, con los colores propios) (R). |
+| M-14 | **Archivo de referencia** | Los cambios de la v2 pasan a `diseno/atril-aves.html`, que sigue siendo la referencia, y la v2 se borra. |
+
+**Cambia un requisito:** RF-TTS-002 y RF-TTS-003 siguen (probar voces con la misma velocidad y tono, sin elegir la probada), pero la elección pasa a ser entre voces fijadas (M-7 a M-9), aprobado por el usuario.
+
+**Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
