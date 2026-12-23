@@ -307,6 +307,7 @@
     <string name="sleep_timer_other">Otro tiempo…</string>
     <string name="sleep_timer_other_label">Minutos</string>
     <string name="sleep_timer_other_range">De %1$d a %2$d</string>
+    <string name="sleep_timer_other_invalid">Tiempo no válido: escribe de %1$d a %2$d minutos</string>
     <string name="sleep_timer_chapter">Al final del capítulo</string>
     <string name="sleep_timer_off">Quitar temporizador</string>
     <string name="sleep_timer_active_minutes">Temporizador: quedan %1$d min</string>

@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -95,7 +97,7 @@ internal fun sleepStatus(limit: SleepLimit): String = when (limit) {
     is SleepLimit.Minutes -> stringResource(R.string.sleep_timer_active_minutes, limit.left)
 }
 
-/** «Otro tiempo…»: los minutos se escriben (docs/08, M-33). */
+/** «Otro tiempo…»: los minutos se escriben (docs/08, M-33) y avisa si no valen (M-39). */
 @Composable
 private fun SleepMinutesDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: () -> Unit) {
     // Con el número anterior seleccionado: escribir lo sustituye.
@@ -104,6 +106,12 @@ private fun SleepMinutesDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: ()
         mutableStateOf(TextFieldValue(text, TextRange(0, text.length)))
     }
     val minutes = sleepMinutesOrNull(field.text)
+    val invalid = minutes == null && field.text.isNotEmpty()
+    val hint = stringResource(
+        if (invalid) R.string.sleep_timer_other_invalid else R.string.sleep_timer_other_range,
+        CUSTOM_SLEEP_MINUTES.first,
+        CUSTOM_SLEEP_MINUTES.last,
+    )
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
@@ -114,12 +122,13 @@ private fun SleepMinutesDialog(initial: Int, onSet: (Int) -> Unit, onDismiss: ()
                 value = field,
                 onValueChange = { if (it.text.length <= 3 && it.text.all(Char::isDigit)) field = it },
                 label = { Text(stringResource(R.string.sleep_timer_other_label)) },
-                supportingText = { Text(stringResource(R.string.sleep_timer_other_range, CUSTOM_SLEEP_MINUTES.first, CUSTOM_SLEEP_MINUTES.last)) },
-                isError = minutes == null && field.text.isNotEmpty(),
+                // TalkBack recibe el aviso como error del campo; sin quitarlo de aquí, lo leería dos veces.
+                supportingText = { Text(hint, if (invalid) Modifier.clearAndSetSemantics {} else Modifier) },
+                isError = invalid,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { minutes?.let(onSet) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { if (invalid) error(hint) },
             )
         },
         confirmButton = { TextButton(onClick = { minutes?.let(onSet) }, enabled = minutes != null) { Text(stringResource(R.string.action_accept)) } },

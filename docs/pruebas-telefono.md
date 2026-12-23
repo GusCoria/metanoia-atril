@@ -197,3 +197,7 @@ Texto secundario más claro en «Gris pizarra» (`08`, M-37). Incluye lo de la 0
 ## Cambios del APK 0.3.19 (pasaron, usuario, 2026-12-23)
 Acento un poco más oscuro en «Sepia» (`08`, M-38). Incluye lo de la 0.3.15 a la 0.3.18.
 88. Con «Sepia», los botones de los diálogos («Cancelar», «Aceptar», «Cerrar») se leen bien y el tema se ve como antes.
+
+## Cambios del APK 0.3.20 (pasó, usuario, 2026-12-23)
+Aviso de tiempo no válido en «Otro tiempo…» (`08`, M-39).
+89. Con la voz sonando, reloj › «Otro tiempo…»: con 0 o 181, debajo sale en rojo «Tiempo no válido: escribe de 1 a 180 minutos» y no deja aceptar. Al borrar todo vuelve «De 1 a 180», sin aviso, y tampoco deja aceptar. Con 2, acepta. Si usas TalkBack, lee el aviso al escribir el 0.

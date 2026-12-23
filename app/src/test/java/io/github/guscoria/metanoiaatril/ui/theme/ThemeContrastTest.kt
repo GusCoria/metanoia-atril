@@ -32,6 +32,7 @@ class ThemeContrastTest {
             check(theme, "texto secundario en una hoja", s.onSurfaceVariant, s.surfaceContainer, 4.5)
             check(theme, "texto secundario en un diálogo", s.onSurfaceVariant, s.surfaceContainerHigh, 4.5)
             check(theme, "botón de texto en un diálogo", s.primary, s.surfaceContainerHigh, 4.5)
+            check(theme, "aviso de error en un diálogo", s.error, s.surfaceContainerHigh, 4.5)
             check(theme, "texto en contenedor primario", s.onPrimaryContainer, s.primaryContainer, 4.5)
         }
     }
