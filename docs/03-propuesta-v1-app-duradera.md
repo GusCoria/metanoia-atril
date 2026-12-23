@@ -63,6 +63,8 @@ Fecha: 2026-11-05 · Complementa `02-informe-revision-especificacion.md`. Donde 
 - Efecto: desaparecen modos de traducción, panel propio, historial de proveedores, descargas de modelos y la dependencia de servicios externos.
 
 ## 5. Copias de seguridad: diseño (Confirmado)
+**Modificado el 2026-12-23** en `12-plan-fase-7.md`: puntos 5 (lo borrado se puede recuperar), 7 (automáticas al abrir Atril, sin tarea periódica) y 10 (contraseña opcional). Se añaden las letras importadas y «Deshacer la última restauración».
+
 Con copias de **solo datos**, pesan poco: las cadenas incrementales dejan de justificarse. El diseño aprobado es:
 1. **Un archivo por copia**, comprimido, con: instantánea de la base de datos, imágenes de portada de las colecciones (`files/collection-covers/`, desde el 2026-12-21), preferencias en JSON, manifiesto (versión de la app y del esquema, fecha, conteos, suma SHA-256) y una **exportación legible de las notas en Markdown**.
 2. **Escritura atómica:** archivo temporal, verificación y solo entonces renombrar. Nunca queda una copia parcial válida; cancelar siempre es seguro.

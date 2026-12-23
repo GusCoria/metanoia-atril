@@ -69,6 +69,8 @@ import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppFontScreen
+import io.github.guscoria.metanoiaatril.ui.settings.BackupScreen
+import io.github.guscoria.metanoiaatril.ui.settings.BackupViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.FontsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
@@ -98,6 +100,9 @@ sealed interface Route {
 
     /** Ajustes > Lectura. */
     data object ReadingSettings : Route
+
+    /** Ajustes > Copias de seguridad (docs/12). */
+    data object Backups : Route
 
     data object Trash : Route
 
@@ -135,6 +140,7 @@ internal fun Route.key(): String = when (this) {
     Route.FontSettings -> "fonts"
     Route.AppFont -> "app-font"
     Route.ReadingSettings -> "reading"
+    Route.Backups -> "backups"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
@@ -152,6 +158,7 @@ internal fun routeOf(key: String): Route {
         "fonts" -> Route.FontSettings
         "app-font" -> Route.AppFont
         "reading" -> Route.ReadingSettings
+        "backups" -> Route.Backups
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
@@ -313,6 +320,7 @@ private fun Screens(
                     onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
                     onOpenFonts = dropUnlessResumed { open(Route.FontSettings) },
                     onOpenReading = dropUnlessResumed { open(Route.ReadingSettings) },
+                    onOpenBackups = dropUnlessResumed { open(Route.Backups) },
                 )
             }
             entry<Route.VoiceSettings> {
@@ -330,6 +338,9 @@ private fun Screens(
             }
             entry<Route.ReadingSettings> {
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
+            }
+            entry<Route.Backups> {
+                BackupScreen(hiltViewModel<BackupViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Appearance> {
                 AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })

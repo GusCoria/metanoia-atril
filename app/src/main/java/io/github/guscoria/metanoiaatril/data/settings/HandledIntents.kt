@@ -28,7 +28,7 @@ class HandledIntents @Inject constructor(
         return isNew
     }
 
-    private companion object {
+    internal companion object {
         val LAST_SIGNATURE = stringPreferencesKey("last_external_intent")
     }
 }

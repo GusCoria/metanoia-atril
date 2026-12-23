@@ -210,3 +210,12 @@ Letra de la app (`08`, M-25).
 93. Con OpenDyslexic, la más ancha: los nombres de las pestañas de abajo, los botones y los ajustes se leen enteros.
 94. Con otra letra, abrir una nota y escribir: el texto sale con esa letra; la negrita y la cursiva se distinguen.
 95. Volver a «De Atril»: todo queda como al principio.
+
+## Cambios del APK 0.3.22 (pasaron, usuario, 2026-12-23)
+Copia de seguridad manual (`12`, etapa 1). Aún no se puede restaurar: llega en la etapa 3.
+96. Ajustes › Copias de seguridad › «Crear copia ahora»: pide una carpeta (crea una, por ejemplo «Atril», dentro de Documentos) y, al aceptarla, sale «Copia creada y comprobada». La copia aparece en la lista con su fecha y lo que ocupa.
+97. Volver a Ajustes: la fila dice «Última:» y la fecha de hoy. Cerrar Atril y abrirlo: la carpeta y la lista siguen ahí.
+98. Con el gestor de archivos, abrir la carpeta: está el archivo «Atril», la fecha y «.zip». Dentro, `notas.md` tiene tus notas legibles; `fonts` y `collection-covers`, tus letras importadas y las portadas de tus colecciones.
+99. Tocar la copia › «Compartir»: avisa de que quien la reciba podrá leer tus notas y sale el menú de Android. Enviarla a otro sitio tuyo y ver que llega.
+100. Crear otra, tocar una de las dos › «Eliminar»: pide confirmación y desaparece de la lista y de la carpeta. Tus libros y notas siguen igual.
+101. Borrar o cambiar de nombre la carpeta con el gestor de archivos y volver a entrar: avisa de que no se puede abrir y deja elegir otra.

@@ -20,4 +20,13 @@ object ContentHasher {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    /** Solo la huella. No cierra el flujo. */
+    fun hash(input: InputStream): String = copyAndHash(input, Nowhere)
+
+    private object Nowhere : OutputStream() {
+        override fun write(b: Int) = Unit
+
+        override fun write(b: ByteArray, off: Int, len: Int) = Unit
+    }
 }

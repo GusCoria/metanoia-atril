@@ -3,6 +3,8 @@ package io.github.guscoria.metanoiaatril.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
+import io.github.guscoria.metanoiaatril.data.backup.BackupStore
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -21,6 +23,7 @@ class SettingsViewModel @Inject constructor(
     private val readerSettings: ReaderSettingsRepository,
     private val storageSettings: StorageSettings,
     private val ttsController: TtsController,
+    backupStore: BackupStore,
 ) : ViewModel() {
 
     /** null hasta leer el guardado. */
@@ -69,6 +72,10 @@ class SettingsViewModel @Inject constructor(
     fun pauseListening() = ttsController.pause()
 
     val destination: StateFlow<BookDestination?> = storageSettings.destination
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** null hasta leer la carpeta. */
+    val backups: StateFlow<BackupFolder?> = backupStore.folder
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun setTheme(theme: ReaderTheme) {

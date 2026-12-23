@@ -15,6 +15,7 @@ Contexto reunido para continuar el desarrollo (también para Claude Code). Orden
 | `09-sesiones-de-lectura.md` | Registro del tiempo leído y escuchado: reglas, datos y pendientes | Máxima para las sesiones |
 | `10-plan-notas.md` | Fase 3 (notas) por etapas: decisiones aprobadas y estado de cada etapa | Máxima para las notas |
 | `11-plan-fase-4.md` | Fase 4 (biblioteca completa) por etapas; empieza con ordenar | Máxima para la Fase 4 |
+| `12-plan-fase-7.md` | Fase 7 (copias de seguridad): decisiones aprobadas, combinación y etapas. Modifica 03, §5 | Máxima para la Fase 7 |
 | `pruebas-telefono.md` | Qué ya se comprobó y qué falta probar en el teléfono real (APK 0.2.0) | Pruebas pendientes |
 | `00-descripcion-proyecto.md` | Descripción y alcance de la primera etapa | Contexto |
 

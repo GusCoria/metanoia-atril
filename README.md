@@ -46,6 +46,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
 │   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, etiquetas, colecciones y carpeta vinculada
+│   ├── backup/            Copias de seguridad: el archivo ZIP y la carpeta donde se guardan
 │   ├── book/              Importación, archivos (EPUB y portadas), carpeta vinculada y repositorio de libros
 │   ├── highlight/         Resaltados: guardar, unir y quitar
 │   ├── note/              Repositorio de notas, título automático, formato de cita y exportación
@@ -58,7 +59,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
     ├── library/           Biblioteca, colecciones y diálogos (importación, estado de lectura, carpeta)
     ├── notes/             Mis notas, detalle y editor de una nota, papelera
     ├── reader/            Lector: pantalla, panel de ajustes, hoja de selección, ViewModel, sesión y fragmento de Readium
-    ├── settings/          Ajustes generales: tema y ubicación de los libros
+    ├── settings/          Ajustes generales: tema, voces, letras, ubicación de los libros y copias de seguridad
     └── theme/             Tema Material 3, letra de la app, muestras de los temas y color de las aves
 ```
 `app/schemas/` guarda los esquemas de Room versionados (base de las migraciones).

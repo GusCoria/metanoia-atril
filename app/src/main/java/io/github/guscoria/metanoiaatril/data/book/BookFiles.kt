@@ -155,7 +155,14 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         }
     }
 
-    private fun storeInFolder(source: File, displayName: String, treeUri: Uri): StoredBook? {
+    private fun storeInFolder(source: File, displayName: String, treeUri: Uri): StoredBook? =
+        copyToFolder(source, displayName, EPUB_MIME, treeUri)?.let { StoredBook(it, StorageLocation.EXTERNAL) }
+
+    /**
+     * Copia [source] a la carpeta [treeUri] y devuelve el documento creado; null si la carpeta ya no es accesible o no se
+     * pudo escribir. Sin espacio, lanza la IOException.
+     */
+    fun copyToFolder(source: File, displayName: String, mime: String, treeUri: Uri): Uri? {
         val resolver = context.contentResolver
         val canWrite = resolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
         if (!canWrite) return null
@@ -163,10 +170,10 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         return try {
             val folder = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
             // Si ya existe un archivo con ese nombre, el proveedor añade un sufijo; nunca se sobrescribe.
-            document = DocumentsContract.createDocument(resolver, folder, EPUB_MIME, displayName) ?: return null
+            document = DocumentsContract.createDocument(resolver, folder, mime, displayName) ?: return null
             val output = resolver.openOutputStream(document) ?: throw IOException("Sin flujo de escritura")
             output.use { out -> source.inputStream().use { it.copyTo(out) } }
-            StoredBook(document, StorageLocation.EXTERNAL)
+            document
         } catch (e: IOException) {
             deleteQuietly(document)
             if (e.isOutOfSpace()) throw e
@@ -188,7 +195,8 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         if (document != null) deleteDocument(document)
     }
 
-    private fun deleteDocument(document: Uri): Boolean = try {
+    /** Devuelve false si no se pudo borrar. */
+    fun deleteDocument(document: Uri): Boolean = try {
         DocumentsContract.deleteDocument(context.contentResolver, document)
     } catch (e: IOException) {
         Log.w(TAG, "No se pudo eliminar el documento $document", e)

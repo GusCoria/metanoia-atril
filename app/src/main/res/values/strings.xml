@@ -254,6 +254,39 @@
     <string name="storage_choose_folder">Elegir carpeta…</string>
     <string name="storage_scope_note">Los libros que ya tienes no se mueven. Para mover uno, mantenlo pulsado en la biblioteca.</string>
 
+    <!-- Copias de seguridad (docs/12) -->
+    <string name="backup_title">Copias de seguridad</string>
+    <string name="backup_last">Última: %1$s</string>
+    <string name="backup_empty">Aún no hay ninguna copia</string>
+    <string name="backup_content">Guardan tu progreso, notas, resaltados, colecciones con sus portadas, letras y ajustes. No guardan los EPUB.</string>
+    <string name="backup_manual">Manuales</string>
+    <string name="backup_folder">Carpeta</string>
+    <string name="backup_folder_none">Elige dónde guardarlas</string>
+    <string name="backup_folder_unavailable">No se puede abrir la carpeta. Elige otra.</string>
+    <string name="backup_not_encrypted">Sin contraseña: quien tenga el archivo puede leer tus notas.</string>
+    <string name="backup_create">Crear copia ahora</string>
+    <string name="backup_creating">Creando y comprobando la copia…</string>
+    <string name="backup_created">Copia creada y comprobada</string>
+    <plurals name="backup_total">
+        <item quantity="one">%1$d copia, %2$s</item>
+        <item quantity="many">%1$d copias, %2$s en total</item>
+        <item quantity="other">%1$d copias, %2$s en total</item>
+    </plurals>
+    <string name="backup_options">Opciones de la copia</string>
+    <string name="backup_share">Compartir</string>
+    <string name="backup_share_detail">Quien la reciba podrá leer tus notas</string>
+    <string name="backup_delete">Eliminar</string>
+    <string name="backup_delete_detail">Se borra de la carpeta</string>
+    <string name="backup_delete_title">¿Eliminar esta copia?</string>
+    <string name="backup_delete_text">La del %1$s se borrará de la carpeta y no se podrá recuperar. Tus datos en Atril no cambian.</string>
+    <string name="backup_failed_title">No se creó la copia</string>
+    <string name="backup_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
+    <string name="backup_failed_folder">No se puede escribir en la carpeta. Quizá se movió o se borró: elige otra.</string>
+    <string name="backup_failed">Algo falló al guardarla. Vuelve a intentarlo o elige otra carpeta.</string>
+    <string name="backup_delete_failed_title">No se pudo eliminar la copia</string>
+    <string name="backup_read_failed_title">No se pudo leer la copia</string>
+    <string name="backup_file_unavailable">Quizá ya no está en la carpeta, o la carpeta no está disponible.</string>
+
     <!-- Lector -->
     <string name="reader_error_unavailable_title">No encuentro este libro</string>
     <string name="reader_error_damaged_title">No se puede abrir este libro</string>
