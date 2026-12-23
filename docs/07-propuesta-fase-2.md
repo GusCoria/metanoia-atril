@@ -127,13 +127,13 @@ Pedidas por el usuario el 2026-12-17. El emulador no permite hacerlas.
 ## 10. Resultado de la etapa 5, temporizador (2026-12-17, emulador API 37)
 | Requisito | Cómo queda |
 |---|---|
-| Dónde está (RF-TTS-007) | Botón de reloj en la fila de controles de voz. Con un temporizador activo cambia de color, y el menú dice cuánto queda y permite quitarlo |
-| Duración | 15, 30, 45 o 60 minutos |
+| Dónde está (RF-TTS-007) | Botón de reloj en la fila de controles de voz. Con un temporizador activo cambia de color, y la hoja que abre (un menú hasta la 0.3.15; `08`, M-34) dice cuánto queda y permite quitarlo |
+| Duración | 15, 30, 45 o 60 minutos; desde la 0.3.15, también otra, de 1 a 180 (`08`, M-33) |
 | Final del capítulo | Se pausa al terminar el capítulo, con el siguiente ya preparado: al reanudar, empieza ahí |
 | Al llegar al límite | Pausa, no detiene. El temporizador se quita solo |
 
 **Propuestas aplicadas (revisables):**
-- Duraciones fijas, sin escribir un número a mano.
+- Duraciones fijas, sin escribir un número a mano. Cambiado por el usuario el 2026-12-23 (`08`, M-33).
 - Solo cuenta el tiempo escuchado: en pausa o durante una llamada, el temporizador se detiene.
 - Se conserva al saltar a otro capítulo o frase, y se quita al detener la lectura. No se recuerda para la próxima vez.
 

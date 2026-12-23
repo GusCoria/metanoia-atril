@@ -16,7 +16,7 @@ Tinta azul es el tema inicial.
 | Nogal noche | #1A1510 | #E9DCC3 | #D9A25F |
 | Claro | #FFFFFF | #1B1B1B | #3F5AA9 |
 | Oscuro | #1E1E1E | #E2E2E2 | #A8C0FF |
-| Sepia | #FAF4E8 | #3C2F23 | #8B5E34 |
+| Sepia | #FAF4E8 | #3C2F23 | #875B32 |
 | Negro puro | #000000 | #CFCFCF | #9FB4FF |
 | Papel crema | #FFF8E7 | #3B2F2F | #7A5230 |
 | Gris pizarra | #3A3F44 | #D8DCDF | #9CC3E6 |

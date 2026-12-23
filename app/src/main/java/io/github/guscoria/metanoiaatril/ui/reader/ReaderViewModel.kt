@@ -392,6 +392,12 @@ class ReaderViewModel @AssistedInject constructor(
     /** null quita el temporizador. */
     fun setSleepLimit(limit: SleepLimit?) = ttsController.sleepTimer.set(limit)
 
+    /** Minutos escritos a mano: se recuerdan para la próxima vez. */
+    fun setCustomSleep(minutes: Int) {
+        setSleepLimit(SleepLimit.Minutes(minutes))
+        updateSettings { it.copy(sleepMinutes = minutes) }
+    }
+
     /** null cancela la elección. */
     fun pickSentence(pick: SentencePick?) {
         openBook?.picking?.value = pick

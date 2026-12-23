@@ -12,6 +12,12 @@ sealed interface SleepLimit {
     data class Minutes(val left: Int) : SleepLimit
 }
 
+/** Duraciones que se pueden escribir a mano (docs/08, M-33). */
+val CUSTOM_SLEEP_MINUTES = 1..180
+
+/** null si [text] no es un número de [CUSTOM_SLEEP_MINUTES]. */
+fun sleepMinutesOrNull(text: String): Int? = text.toIntOrNull()?.takeIf { it in CUSTOM_SLEEP_MINUTES }
+
 /** Temporizador de la lectura. Solo cuenta el tiempo escuchado: en pausa, se detiene. Al cumplirse, se quita. */
 class SleepTimer {
 

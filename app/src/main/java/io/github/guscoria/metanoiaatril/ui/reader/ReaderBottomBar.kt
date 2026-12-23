@@ -8,14 +8,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -25,22 +24,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
+import io.github.guscoria.metanoiaatril.ui.library.Option
+import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
 
 /** Controles de la lectura en voz alta que ve la pantalla. */
 data class ListenControls(
@@ -52,6 +50,9 @@ data class ListenControls(
     /** Temporizador activo; null si no hay. */
     val sleepLimit: SleepLimit?,
     val onSleepLimit: (SleepLimit?) -> Unit,
+    /** Últimos minutos escritos a mano, con los que abre «Otro tiempo…». */
+    val customSleepMinutes: Int,
+    val onCustomSleep: (Int) -> Unit,
     /** Pide elegir una frase con un toque; null cancela. */
     val onPick: (SentencePick?) -> Unit,
     /** null si el libro aún no tiene marca. */
@@ -69,6 +70,8 @@ fun ReaderBottomBar(
     onToc: (() -> Unit)?,
     onNewNote: () -> Unit,
     onSettings: () -> Unit,
+    onSleepTimer: () -> Unit,
+    onMark: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Android 13+: la notificación con controles necesita permiso. Si se niega, la voz funciona igual, sin notificación.
@@ -93,7 +96,14 @@ fun ReaderBottomBar(
                         )
                     }
                     BarButton(R.drawable.ic_skip_next, R.string.tts_next, listen.onNext)
-                    SleepTimerMenu(listen)
+                    // Con un temporizador activo, el icono cambia de color y dice lo que queda.
+                    IconButton(onClick = onSleepTimer) {
+                        Icon(
+                            painterResource(R.drawable.ic_timer),
+                            contentDescription = listen.sleepLimit?.let { sleepStatus(it) } ?: stringResource(R.string.sleep_timer),
+                            tint = if (listen.sleepLimit != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +118,7 @@ fun ReaderBottomBar(
                         if (needsPermission) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else listen.onListen()
                     }
                     // Durante la lectura no se ofrece: la marca avanza con la voz.
-                    MarkMenu(listen)
+                    BarButton(R.drawable.ic_flag, R.string.mark, onMark)
                 }
                 // "Aa" es un icono tipográfico: el lector de pantalla anuncia su función, no las letras.
                 val settingsLabel = stringResource(R.string.reader_settings)
@@ -120,72 +130,26 @@ fun ReaderBottomBar(
     }
 }
 
-/** Temporizador (RF-TTS-007). Con uno activo, el icono cambia de color y el menú muestra lo que queda. */
+/** Marca "dónde me quedé": volver a ella, si el libro tiene una, o ponerla en otra frase (docs/08, M-35). */
 @Composable
-private fun SleepTimerMenu(listen: ListenControls) {
-    var open by remember { mutableStateOf(false) }
-    val choose = { limit: SleepLimit? ->
-        open = false
-        listen.onSleepLimit(limit)
-    }
-    val active = when (val limit = listen.sleepLimit) {
-        null -> null
-        SleepLimit.EndOfChapter -> stringResource(R.string.sleep_timer_active_chapter)
-        is SleepLimit.Minutes -> stringResource(R.string.sleep_timer_active_minutes, limit.left)
-    }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                painterResource(R.drawable.ic_timer),
-                contentDescription = active ?: stringResource(R.string.sleep_timer),
-                tint = if (active != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-            )
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+internal fun MarkPanel(listen: ListenControls, onDismiss: () -> Unit) {
+    ReaderSheet(onDismiss, MARK_MAX_HEIGHT_FRACTION) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                active ?: stringResource(R.string.sleep_timer_title),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                stringResource(R.string.mark),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).semantics { heading() },
             )
-            SLEEP_MINUTES.forEach { minutes ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.sleep_timer_minutes, minutes)) },
-                    onClick = { choose(SleepLimit.Minutes(minutes)) },
-                )
+            listen.onGoToMark?.let { goToMark ->
+                Option(R.drawable.ic_flag, stringResource(R.string.mark_go)) {
+                    onDismiss()
+                    goToMark()
+                }
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.sleep_timer_chapter)) },
-                onClick = { choose(SleepLimit.EndOfChapter) },
-            )
-            if (active != null) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.sleep_timer_off)) }, onClick = { choose(null) })
+            Option(R.drawable.ic_pick, stringResource(R.string.mark_set)) {
+                onDismiss()
+                listen.onPick(SentencePick.MARK)
             }
-        }
-    }
-}
-
-/** Marca "dónde me quedé": volver a ella o ponerla en otra frase. */
-@Composable
-private fun MarkMenu(listen: ListenControls) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        BarButton(R.drawable.ic_flag, R.string.mark) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.mark_go)) },
-                enabled = listen.onGoToMark != null,
-                onClick = {
-                    open = false
-                    listen.onGoToMark?.invoke()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.mark_set)) },
-                onClick = {
-                    open = false
-                    listen.onPick(SentencePick.MARK)
-                },
-            )
         }
     }
 }
@@ -207,7 +171,14 @@ fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifie
 
 @Composable
 internal fun FloatingCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp, content = content)
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 12.dp,
+        border = sheetEdge(),
+        content = content,
+    )
 }
 
 @Composable
@@ -215,4 +186,4 @@ private fun BarButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: ()
     IconButton(onClick = onClick) { Icon(painterResource(icon), contentDescription = stringResource(label)) }
 }
 
-private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
+private const val MARK_MAX_HEIGHT_FRACTION = 0.75f

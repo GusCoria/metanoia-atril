@@ -62,6 +62,7 @@ fun SettingsScreen(
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
     var showStorageDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -73,6 +74,11 @@ fun SettingsScreen(
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
             touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
+            settings?.let {
+                SwitchEntry(R.drawable.ic_flag, R.string.settings_mark_on_selection, R.string.settings_mark_on_selection_detail, it.markOnSelection) { on ->
+                    viewModel.updateSettings { current -> current.copy(markOnSelection = on) }
+                }
+            }
         }
     }
 

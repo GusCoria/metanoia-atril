@@ -21,6 +21,12 @@ class SleepTimerTest {
     }
 
     @Test
+    fun soloAceptaMinutosDentroDelLimite() {
+        assertEquals(listOf(1, 20, 180), listOf("1", "020", "180").map(::sleepMinutesOrNull))
+        assertEquals(listOf(null, null, null, null), listOf("", "0", "181", "2a").map(::sleepMinutesOrNull))
+    }
+
+    @Test
     fun elFinalDelCapituloIgnoraElTiempoYRetroceder() {
         timer.set(SleepLimit.EndOfChapter)
         assertFalse(timer.onSecondPlayed())

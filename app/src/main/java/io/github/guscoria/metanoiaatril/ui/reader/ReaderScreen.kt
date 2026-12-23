@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -140,6 +139,8 @@ fun ReaderScreen(
                     onNext = viewModel::nextSentence,
                     sleepLimit = sleepLimit,
                     onSleepLimit = viewModel::setSleepLimit,
+                    customSleepMinutes = it.sleepMinutes,
+                    onCustomSleep = viewModel::setCustomSleep,
                     onPick = viewModel::pickSentence,
                     onGoToMark = viewModel::goToMark.takeIf { hasMark },
                 ),
@@ -154,7 +155,7 @@ fun ReaderScreen(
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
-            SelectionLayer(viewModel, current, selecting, onOpenNote)
+            SelectionLayer(viewModel, current, selecting, showMark = it.markOnSelection, onOpenNote)
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
@@ -191,6 +192,9 @@ private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
     }
 }
 
+/** Hoja abierta sobre el libro: solo una a la vez. */
+private enum class ReaderPanel { SETTINGS, TOC, SLEEP, MARK }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderContent(
@@ -212,8 +216,9 @@ private fun ReaderContent(
     val progress by state.progress.collectAsStateWithLifecycle()
     // Con el modo sin distracciones el libro se abre sin controles (RF-LECT-004); un toque central los muestra.
     var controlsVisible by rememberSaveable { mutableStateOf(!settings.distractionFree) }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showToc by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf<ReaderPanel?>(null) }
+    // Sin voz no hay nada que pausar.
+    LaunchedEffect(listen.state) { if (listen.state == ListenState.INACTIVE && panel == ReaderPanel.SLEEP) panel = null }
     val picking by state.picking.collectAsStateWithLifecycle()
     // Con la hoja de selección o la de un resaltado abierta, la barra podría tapar el texto (la hoja ya se aparta).
     val selecting by state.selecting.collectAsStateWithLifecycle()
@@ -221,14 +226,10 @@ private fun ReaderContent(
 
     LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
     LaunchedEffect(state.settingsGestures) {
-        state.settingsGestures.collect {
-            showToc = false
-            showSettings = true
-        }
+        state.settingsGestures.collect { panel = ReaderPanel.SETTINGS }
     }
-    BackHandler(enabled = showSettings || showToc || picking != null) {
-        showSettings = false
-        showToc = false
+    BackHandler(enabled = panel != null || picking != null) {
+        panel = null
         listen.onPick(null)
     }
     // Al seleccionar, la pantalla se despeja: solo quedan el texto y la hoja de acciones (S-8).
@@ -294,32 +295,31 @@ private fun ReaderContent(
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
         AnimatedVisibility(
-            controlsVisible && picking == null && !showSettings && !showToc && !selecting && tappedHighlight == null,
+            controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = bottomOverlay.padding(bottom = footerHeight() + 12.dp),
         ) {
             ReaderBottomBar(
                 listen = listen,
-                onToc = { showToc = true }.takeIf { state.toc.isNotEmpty() },
+                onToc = { panel = ReaderPanel.TOC }.takeIf { state.toc.isNotEmpty() },
                 onNewNote = onNewNote,
-                onSettings = { showSettings = true },
+                onSettings = { panel = ReaderPanel.SETTINGS },
+                onSleepTimer = { panel = ReaderPanel.SLEEP },
+                onMark = { panel = ReaderPanel.MARK },
             )
         }
         picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + 12.dp)) }
-        if (showSettings || showToc) {
+        if (panel != null) {
             // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTapGestures {
-                        showSettings = false
-                        showToc = false
-                    }
+                    detectTapGestures { panel = null }
                 },
             )
         }
         AnimatedVisibility(
-            showToc,
+            panel == ReaderPanel.TOC,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -329,17 +329,29 @@ private fun ReaderContent(
                 pages = pages,
                 current = currentEntry,
                 onSelect = {
-                    showToc = false
+                    panel = null
                     onChapter(it)
                 },
-                onDismiss = { showToc = false },
+                onDismiss = { panel = null },
             )
         }
+        AnimatedVisibility(
+            panel == ReaderPanel.SLEEP,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) { SleepPanel(listen, onDismiss = { panel = null }) }
+        AnimatedVisibility(
+            panel == ReaderPanel.MARK,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) { MarkPanel(listen, onDismiss = { panel = null }) }
         // En horizontal, abajo apenas cabe: va a la derecha, con toda la altura (S-6).
         val window = LocalWindowInfo.current.containerSize
         val side = window.width > window.height
         AnimatedVisibility(
-            showSettings,
+            panel == ReaderPanel.SETTINGS,
             enter = (if (side) slideInHorizontally { it } else slideInVertically { it }) + fadeIn(),
             exit = (if (side) slideOutHorizontally { it } else slideOutVertically { it }) + fadeOut(),
             modifier = Modifier.align(if (side) Alignment.CenterEnd else Alignment.BottomCenter),
@@ -350,7 +362,7 @@ private fun ReaderContent(
                 language = state.language,
                 onOpenVoices = onOpenVoices,
                 onOpenFonts = onOpenFonts,
-                onDismiss = { showSettings = false },
+                onDismiss = { panel = null },
                 side = side,
             )
         }
@@ -477,10 +489,7 @@ private fun ReaderFooter(
 /** Lo que queda del temporizador de la voz (docs/08, M-30). */
 @Composable
 private fun SleepLimitLabel(limit: SleepLimit) {
-    val description = when (limit) {
-        SleepLimit.EndOfChapter -> stringResource(R.string.sleep_timer_active_chapter)
-        is SleepLimit.Minutes -> stringResource(R.string.sleep_timer_active_minutes, limit.left)
-    }
+    val description = sleepStatus(limit)
     // Con la letra del sistema muy grande no cabe: el icono y la cifra.
     val large = LocalDensity.current.fontScale > 1.5f
     val text = when (limit) {
@@ -598,7 +607,7 @@ private val SCRUB_TOUCH_MARGIN = 20.dp
 @Composable
 private fun ScrubPreview(chapter: String?, page: Int, pages: Int, percent: Int) {
     Popup(alignment = Alignment.BottomCenter, offset = with(LocalDensity.current) { IntOffset(0, -SCRUB_PREVIEW_OFFSET.roundToPx()) }) {
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+        FloatingCard(Modifier) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 chapter?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Text(

@@ -61,6 +61,7 @@ class ReaderSettingsRepository @Inject constructor(
             readingClockManual = this[READING_CLOCK_MANUAL] ?: d.readingClockManual,
             listeningClockManual = this[LISTENING_CLOCK_MANUAL] ?: d.listeningClockManual,
             sumListening = this[SUM_LISTENING] ?: d.sumListening,
+            markOnSelection = this[MARK_ON_SELECTION] ?: d.markOnSelection,
             ttsSpeed = this[TTS_SPEED] ?: d.ttsSpeed,
             ttsPitch = this[TTS_PITCH] ?: d.ttsPitch,
             ttsVoices = voices,
@@ -68,6 +69,7 @@ class ReaderSettingsRepository @Inject constructor(
             pinnedVoices = this[PINNED_VOICES] ?: voices.values.toSet(),
             voiceNames = this[VOICE_NAMES]?.toPairs() ?: d.voiceNames,
             showAllPinned = this[SHOW_ALL_PINNED] ?: d.showAllPinned,
+            sleepMinutes = this[SLEEP_MINUTES] ?: d.sleepMinutes,
         )
     }
 
@@ -101,12 +103,14 @@ class ReaderSettingsRepository @Inject constructor(
         this[READING_CLOCK_MANUAL] = s.readingClockManual
         this[LISTENING_CLOCK_MANUAL] = s.listeningClockManual
         this[SUM_LISTENING] = s.sumListening
+        this[MARK_ON_SELECTION] = s.markOnSelection
         this[TTS_SPEED] = s.ttsSpeed
         this[TTS_PITCH] = s.ttsPitch
         this[TTS_VOICES] = s.ttsVoices.toStrings()
         this[PINNED_VOICES] = s.pinnedVoices
         this[VOICE_NAMES] = s.voiceNames.toStrings()
         this[SHOW_ALL_PINNED] = s.showAllPinned
+        this[SLEEP_MINUTES] = s.sleepMinutes
     }
 
     private fun Set<String>.toPairs() = associate { it.substringBefore('=') to it.substringAfter('=') }
@@ -147,11 +151,13 @@ class ReaderSettingsRepository @Inject constructor(
         val READING_CLOCK_MANUAL = booleanPreferencesKey("reading_clock_manual")
         val LISTENING_CLOCK_MANUAL = booleanPreferencesKey("listening_clock_manual")
         val SUM_LISTENING = booleanPreferencesKey("sum_listening")
+        val MARK_ON_SELECTION = booleanPreferencesKey("mark_on_selection")
         val TTS_SPEED = doublePreferencesKey("tts_speed")
         val TTS_PITCH = doublePreferencesKey("tts_pitch")
         val TTS_VOICES = stringSetPreferencesKey("tts_voices")
         val PINNED_VOICES = stringSetPreferencesKey("tts_pinned_voices")
         val VOICE_NAMES = stringSetPreferencesKey("tts_voice_names")
         val SHOW_ALL_PINNED = booleanPreferencesKey("tts_show_all_pinned")
+        val SLEEP_MINUTES = intPreferencesKey("tts_sleep_minutes")
     }
 }

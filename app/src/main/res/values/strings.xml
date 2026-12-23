@@ -239,6 +239,8 @@
     <string name="settings_storage">Ubicación de los libros</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>
     <string name="settings_touch_sounds_detail">El clic de los botones. No afecta a la lectura en voz alta.</string>
+    <string name="settings_mark_on_selection">Poner la marca al seleccionar texto</string>
+    <string name="settings_mark_on_selection_detail">Apagado, solo desde la bandera</string>
     <string name="settings_themes_atril">Temas de Atril</string>
     <string name="settings_themes_more">Más temas</string>
 
@@ -301,7 +303,10 @@
 
     <string name="sleep_timer">Temporizador</string>
     <string name="sleep_timer_title">Pausar la lectura</string>
-    <string name="sleep_timer_minutes">En %1$d minutos</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_other">Otro tiempo…</string>
+    <string name="sleep_timer_other_label">Minutos</string>
+    <string name="sleep_timer_other_range">De %1$d a %2$d</string>
     <string name="sleep_timer_chapter">Al final del capítulo</string>
     <string name="sleep_timer_off">Quitar temporizador</string>
     <string name="sleep_timer_active_minutes">Temporizador: quedan %1$d min</string>

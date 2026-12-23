@@ -64,6 +64,8 @@ data class ReaderSettings(
     val listeningClockManual: Boolean = false,
     /** Un solo tiempo en el pie, leído más escuchado (docs/08, M-31). */
     val sumListening: Boolean = false,
+    /** «Poner marca» entre las acciones del texto seleccionado (docs/08, M-3). */
+    val markOnSelection: Boolean = true,
     // Voz (RF-TTS-002, RF-TTS-006)
     val ttsSpeed: Double = 1.0,
     val ttsPitch: Double = 1.0,
@@ -75,6 +77,8 @@ data class ReaderSettings(
     val voiceNames: Map<String, String> = emptyMap(),
     /** El lector ofrece las voces fijadas de todos los idiomas, y no solo las del libro (docs/08, M-27). */
     val showAllPinned: Boolean = false,
+    /** Últimos minutos escritos en «Otro tiempo…» del temporizador (docs/08, M-33). */
+    val sleepMinutes: Int = 20,
 ) {
     /** Voces fijadas o con nombre: salen siempre, aunque ya no se ofrezcan (docs/08, S-5 y M-26). */
     val keptVoices: Set<String> get() = pinnedVoices + voiceNames.keys

@@ -29,7 +29,22 @@ class ThemeContrastTest {
             check(theme, "texto/fondo", s.onBackground, s.background, 4.5)
             check(theme, "texto/contenedor alto", s.onSurface, s.surfaceContainerHigh, 4.5)
             check(theme, "texto secundario", s.onSurfaceVariant, s.background, 4.5)
+            check(theme, "texto secundario en una hoja", s.onSurfaceVariant, s.surfaceContainer, 4.5)
+            check(theme, "texto secundario en un diálogo", s.onSurfaceVariant, s.surfaceContainerHigh, 4.5)
+            check(theme, "botón de texto en un diálogo", s.primary, s.surfaceContainerHigh, 4.5)
             check(theme, "texto en contenedor primario", s.onPrimaryContainer, s.primaryContainer, 4.5)
+        }
+    }
+
+    /** Con fondo negro puro, las hojas salían del mismo negro (docs/08, M-36). Los mínimos son los de los demás temas. */
+    @Test
+    fun `las hojas y sus lineas se distinguen del fondo en todos los temas`() {
+        ReaderTheme.entries.forEach { theme ->
+            val s = theme.colorScheme()
+            check(theme, "hoja/fondo", s.surfaceContainer, s.background, 1.08)
+            check(theme, "diálogo/fondo", s.surfaceContainerHigh, s.background, 1.15)
+            check(theme, "línea/hoja", s.outlineVariant, s.surfaceContainer, 1.3)
+            check(theme, "elegido/hoja", s.secondaryContainer, s.surfaceContainer, 1.1)
         }
     }
 

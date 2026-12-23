@@ -57,7 +57,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { readerSettings.update { it.copy(listeningClockManual = manual) } }
     }
 
-    /** Para Ajustes > Voz. null hasta leer los guardados. */
+    /** Para Ajustes, Voz y Letra. null hasta leer los guardados. */
     val settings: StateFlow<ReaderSettings?> = readerSettings.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 

@@ -101,12 +101,19 @@ import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
+import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Hoja de acciones sobre el texto seleccionado (RF-SEL-001) y sus avisos. */
 @Composable
-internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Ready, selecting: Boolean, onOpenNote: (String) -> Unit) {
+internal fun SelectionLayer(
+    viewModel: ReaderViewModel,
+    state: ReaderUiState.Ready,
+    selecting: Boolean,
+    showMark: Boolean,
+    onOpenNote: (String) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
@@ -143,14 +150,14 @@ internal fun SelectionLayer(viewModel: ReaderViewModel, state: ReaderUiState.Rea
         if (selecting) {
             AnchoredPanel(selectionArea, hideWhileMoving = true) { onTop ->
                 SelectionSheet(
-                    listOf(
+                    listOfNotNull(
                         SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
                         SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
                         // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
                         SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
                         SheetAction(R.drawable.ic_highlight, R.string.selection_highlight, tint = lastColor) { viewModel.highlight() },
                         SheetAction(R.drawable.ic_note, R.string.selection_create_note, onClick = viewModel::createNote),
-                        SheetAction(R.drawable.ic_flag, R.string.selection_mark, onClick = viewModel::markSelection),
+                        SheetAction(R.drawable.ic_flag, R.string.selection_mark, onClick = viewModel::markSelection).takeIf { showMark },
                     ),
                     onTop = onTop,
                     colors = { HighlightColors(enclosingColor, onPick = viewModel::highlight) },
@@ -248,7 +255,13 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
     // En dos filas, como en la maqueta; en horizontal taparía media página.
     val window = LocalWindowInfo.current.containerSize
     val columns = if (window.width > window.height) actions.size else minOf(actions.size, 3)
-    Surface(Modifier.fillMaxWidth(), shape = corners, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = corners,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 12.dp,
+        border = sheetEdge(),
+    ) {
         val bars = if (onTop) WindowInsets.statusBarsIgnoringVisibility else WindowInsets.navigationBarsIgnoringVisibility
         Column(Modifier.windowInsetsPadding(bars).padding(horizontal = 16.dp, vertical = 8.dp)) {
             actions.chunked(columns).forEach { row ->

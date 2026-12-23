@@ -153,23 +153,47 @@ Letra (`08`, M-24). Hace falta algún archivo TTF u OTF en el teléfono.
   - No se pierde nada: la sesión de 16 min 50 s y 6 páginas quedó guardada.
 - **F-2. Girar la pantalla desde «Aa». Corregido en la 0.3.12.** En «Aa» › Pantalla, cambiar de vertical a horizontal lleva a la pestaña Texto; debe seguir en Pantalla. Causa, vista en el código: al girar, Android recrea la pantalla, y `ReaderSettingsPanel.kt` guarda la pestaña con `remember`, que no sobrevive a eso; el panel abierto sí se conserva (`rememberSaveable`).
 
-## Cambios del APK 0.3.13 (pasaron 65 a 67, usuario, 2026-12-22; faltan 68 a 72)
+## Cambios del APK 0.3.13 (pasaron, usuario, 2026-12-23)
 Arreglos de F-2 (ya en la 0.3.12) y de F-1, y temporizador en el pie (`08`, M-30).
 65. «Aa» › Pantalla: cambiar de vertical a horizontal y al revés: sigue en Pantalla. También al girar el teléfono con la orientación automática.
 66. Cerrar «Aa» y volver a abrirlo: empieza en Texto, como siempre.
 67. Sin voces fijadas en el idioma del libro: «Aa» › Voz, «Fijar voces en Ajustes» y volver atrás: el panel sigue en Voz.
-68. **Pendiente.** Escuchar unos minutos y poner el temporizador en 15: el tiempo escuchado sigue igual y al lado sale «quedan 15 min», que va bajando.
-69. **Pendiente.** Al cumplirse: la voz se pausa y el pie conserva el tiempo escuchado, en pausa. Al reanudar antes de diez minutos, sigue desde ahí.
-70. **Pendiente.** Repetirlo y, al cumplirse, pasar de página: sale el tiempo de lectura.
-71. **Pendiente.** «Al final del capítulo»: el pie dice «fin de cap.» y al terminar el capítulo pasa lo mismo que en el 69.
-72. **Pendiente.** Pausar la voz a mano: sale el tiempo de lectura, como antes. Quitar el temporizador: desaparece del pie y vuelven las páginas.
+68. Escuchar unos minutos y poner el temporizador en 15: el tiempo escuchado sigue igual y al lado sale «quedan 15 min», que va bajando.
+69. Al cumplirse: la voz se pausa y el pie conserva el tiempo escuchado, en pausa. Al reanudar antes de diez minutos, sigue desde ahí.
+70. Repetirlo y, al cumplirse, pasar de página: sale el tiempo de lectura.
+71. «Al final del capítulo»: el pie dice «fin de cap.» y al terminar el capítulo pasa lo mismo que en el 69.
+72. Pausar la voz a mano: sale el tiempo de lectura, como antes. Quitar el temporizador: desaparece del pie y vuelven las páginas.
 
-## Cambios del APK 0.3.14 (pasaron 73 y 74, usuario, 2026-12-23; faltan 75 a 79)
+## Cambios del APK 0.3.14 (pasaron, usuario, 2026-12-23)
 Enlace a las voces y tiempo leído y escuchado, juntos (`08`, M-31 y M-32). Las pruebas 68 a 72 son con «Sumar la voz al tiempo leído» apagado.
 73. «Aa» › Voz con voces fijadas en el idioma del libro: abajo dice «Más voces en Ajustes» y abre Ajustes › Voz. Al quitarlas, dice «Fijar voces en Ajustes».
 74. Ajustes › Lectura: «Sumar la voz al tiempo leído» empieza apagado, y así el pie sigue como antes.
-75. **Pendiente.** Encenderlo, abrir un libro, leer unos minutos y empezar la voz: el tiempo y las páginas siguen, sin volver a cero. Tampoco cambian al pausar o detener la voz.
-76. **Pendiente.** Escuchar más de diez minutos con el temporizador: al cumplirse sigue el mismo tiempo, con lo que habías leído antes.
-77. **Pendiente.** Tocar el tiempo mientras suena la voz: queda en pausa, también al parar la voz. Pasar de página lo reanuda.
-78. **Pendiente.** Con «Al abrir un libro» en Manual: sale «Empezar». Escuchar y pausar la voz: se ve el tiempo escuchado, en pausa; al tocarlo, sigue contando.
-79. **Pendiente.** Apagarlo otra vez y abrir el libro: vuelven los dos tiempos separados.
+75. Encenderlo, abrir un libro, leer unos minutos y empezar la voz: el tiempo y las páginas siguen, sin volver a cero. Tampoco cambian al pausar o detener la voz.
+76. Escuchar más de diez minutos con el temporizador: al cumplirse sigue el mismo tiempo, con lo que habías leído antes.
+77. Tocar el tiempo mientras suena la voz: queda en pausa, también al parar la voz. Pasar de página lo reanuda.
+78. Con «Al abrir un libro» en Manual: sale «Empezar». Escuchar y pausar la voz: se ve el tiempo escuchado, en pausa; al tocarlo, sigue contando.
+79. Apagarlo otra vez y abrir el libro: vuelven los dos tiempos separados.
+
+## Cambios del APK 0.3.15 (pasaron, usuario, 2026-12-23)
+«Otro tiempo…» en el temporizador y el interruptor de «Poner marca» (`08`, M-33 y M-3). Sirve también para lo pendiente de antes: con 1 o 2 minutos, las pruebas 68 a 70 ya no necesitan 15.
+80. Con la voz sonando, reloj › «Otro tiempo…»: sale 20 seleccionado. Escribir 2 y aceptar: el pie dice «quedan 2 min», y la voz se pausa a los dos minutos.
+81. Volver a abrirlo: sale el 2. Con 0, 181 o vacío no deja aceptar. El usuario pide que además avise de que el tiempo no es válido (`08`, M-39).
+82. Ajustes › «Poner la marca al seleccionar texto» empieza encendido. Al apagarlo, la selección ya no tiene «Poner marca»; la bandera de la barra sigue igual.
+
+## Cambios del APK 0.3.16 (pasaron, usuario, 2026-12-23)
+El temporizador se abre en una hoja como la de «Aa» (`08`, M-34). Incluye lo de la 0.3.15.
+83. Con la voz sonando, tocar el reloj: sale la hoja «Pausar la lectura» y la voz sigue. Elegir 15 min la cierra; al volver a abrirla dice cuánto queda y ofrece «Quitar temporizador».
+84. Se cierra tocando fuera, deslizando el asa hacia abajo o con atrás.
+
+## Cambios del APK 0.3.17 (pasaron, usuario, 2026-12-23)
+La marca se abre también en una hoja (`08`, M-35) y los temas de fondo negro se distinguen mejor (`08`, M-36). Incluye lo de la 0.3.15 y la 0.3.16.
+85. Sin la voz, tocar la bandera: sale la hoja «Marca de lectura». «Poner la marca en una frase» pide tocar una, y la frase queda subrayada; «Ir a la marca» vuelve a ella desde otra página. En un libro sin marca solo sale «Poner la marca en una frase».
+86. Con «Nocturno ámbar», también a oscuras y con poco brillo: se distinguen la barra de abajo, las hojas, los diálogos, las líneas y los botones sin elegir. Lo mismo con «Negro puro».
+
+## Cambios del APK 0.3.18 (pasaron, usuario, 2026-12-23)
+Texto secundario más claro en «Gris pizarra» (`08`, M-37). Incluye lo de la 0.3.15 a la 0.3.17.
+87. Con «Gris pizarra», los textos pequeños (autor, detalles de Ajustes, opciones de una hoja o un diálogo) se leen bien.
+
+## Cambios del APK 0.3.19 (pasaron, usuario, 2026-12-23)
+Acento un poco más oscuro en «Sepia» (`08`, M-38). Incluye lo de la 0.3.15 a la 0.3.18.
+88. Con «Sepia», los botones de los diálogos («Cancelar», «Aceptar», «Cerrar») se leen bien y el tema se ve como antes.

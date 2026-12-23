@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
 
 /**
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
@@ -88,6 +89,7 @@ internal fun ReaderSheet(
         shape = if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 12.dp,
+        border = sheetEdge(),
     ) {
         Column(if (side) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
             DragHandle(
