@@ -76,6 +76,7 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.notes.SelectionBar
+import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 import kotlin.math.roundToInt
 
 /**
@@ -509,6 +510,7 @@ private fun StateBadge(book: BookEntity, modifier: Modifier) {
             Text(
                 if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
                 style = MaterialTheme.typography.labelMedium,
+                autoSize = MaterialTheme.typography.labelMedium.shrinkToFit(),
                 maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )

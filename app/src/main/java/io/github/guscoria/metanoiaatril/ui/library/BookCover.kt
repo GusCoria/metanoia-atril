@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
-import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -98,7 +97,7 @@ internal fun ClothCover(key: String, title: String, modifier: Modifier, large: B
                 // El título ya se lee debajo.
                 Modifier.padding(start = 17.dp, top = 11.dp, end = 10.dp, bottom = 32.dp).clearAndSetSemantics {},
                 color = CLOTH_TEXT,
-                style = MaterialTheme.typography.labelLarge.copy(fontFamily = Newsreader),
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily),
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -6,9 +6,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.reader.palette
 import kotlin.math.sqrt
@@ -18,8 +20,9 @@ import kotlin.math.sqrt
  * panel y diálogos comparten así los colores de la página del libro. Sustituye al color dinámico del sistema.
  */
 @Composable
-fun MetanoiaAtrilTheme(theme: ReaderTheme, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = theme.colorScheme(), typography = AtrilTypography, content = content)
+fun MetanoiaAtrilTheme(theme: ReaderTheme, font: ReaderFont, content: @Composable () -> Unit) {
+    val family = appFontFamily(font)
+    MaterialTheme(colorScheme = theme.colorScheme(), typography = remember(family) { atrilTypography(family) }, content = content)
 }
 
 /** Color de acento de cada tema: botones, selección y progreso. */

@@ -160,7 +160,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
 
 ## Cronómetro, colecciones fijadas y letras (2026-12-22)
-**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-26 a M-28, en la 0.3.9; M-29, en la 0.3.10; M-24, en la 0.3.11; M-30, en la 0.3.13; M-31 y M-32, en la 0.3.14; M-3 y M-33, en la 0.3.15; M-34, en la 0.3.16; M-35 y M-36, en la 0.3.17; M-37, en la 0.3.18; M-38, en la 0.3.19; M-39, en la 0.3.20; M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
+**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-26 a M-28, en la 0.3.9; M-29, en la 0.3.10; M-24, en la 0.3.11; M-30, en la 0.3.13; M-31 y M-32, en la 0.3.14; M-3 y M-33, en la 0.3.15; M-34, en la 0.3.16; M-35 y M-36, en la 0.3.17; M-37, en la 0.3.18; M-38, en la 0.3.19; M-39, en la 0.3.20; M-25, en la 0.3.21.
 
 | # | Tema | Decisión |
 |---|---|---|
@@ -169,7 +169,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-22 | **Horas** | A los 60 minutos, los dos cronómetros pasan a horas para ahorrar espacio: «1 h». Después, «1 h 05», sin «min» (el formato de los minutos es propuesta mía). |
 | M-23 | **Colecciones fijadas** | Un alfiler sobre la portada y, en la lista, a la derecha. Solo informa; se fija donde siempre (`11`, T-3). TalkBack dice «fijada». |
 | M-24 | **Letra del lector** | Ajustes › Letra: sugeridas (las cinco de hoy y Newsreader) y «Tus letras», con «Importar letra» (TTF u OTF), muestra antes de añadir, nombre y alfiler. El lector enseña «Del libro» y las fijadas. Al actualizar quedan fijadas las cinco de hoy; una importada, también. Para eliminar la que está en uso, antes se elige otra. Retoma lo aplazado de RF-LECT-006. |
-| M-25 | **Letra de la app** | Opción para cambiar la tipografía de toda la app, aparte de la del libro, con las letras que ya trae. **El usuario dirá después cuáles quedan por defecto.** Usar también las importadas es una idea para más adelante, no aprobada. Detalles propuestos por mí: entra en Ajustes › Letra y empieza en «De Atril», la combinación de hoy. |
+| M-25 | **Letra de la app** | Opción para cambiar la tipografía de toda la app, aparte de la del libro, con las letras que ya trae. Por defecto quedan las de hoy, «De Atril»: Newsreader en los títulos y la del sistema en lo demás (usuario, 2026-12-23). Usar también las importadas es una idea para más adelante, no aprobada. Detalle propuesto por mí: entra en Ajustes › Letra. **Hecho en la 0.3.21.** |
 | M-26 | **Voces repetidas** | Fallo encontrado por el usuario en la 0.3.8: cada voz sale una sola vez. Causa y arreglo, debajo de la tabla. |
 | M-27 | **Voces fijadas por idioma** | En el lector, las voces fijadas se separan por idioma, y una opción decide si salen todas, sea cual sea el idioma del libro (pedido por el usuario). Diseño aprobado por el usuario (2026-12-22): el interruptor «Mostrar todas las fijadas» va en Ajustes › Voz, empieza apagado y, al encenderlo, el idioma del libro sale primero. La voz elegida se sigue guardando por idioma del libro. |
 
@@ -216,7 +216,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 **Visto en el código (sin tocar nada):**
 - `SessionMeter` reanuda al pasar de página. La voz pasa páginas sola: si el cronómetro de la voz se pausa a mano, esa regla lo reanudaría sin querer.
 - `TtsController` guarda el medidor de la voz en privado; el pie necesita poder leerlo.
-- Newsreader está puesta directamente en `BookCover`, `NotesScreen` (dos sitios) y `ReaderScreen`, además de `Typography.kt`: M-25 debe alcanzarlos.
+- Newsreader está puesta directamente en `BookCover`, `NotesScreen` (dos sitios) y `ReaderScreen`, además de `Typography.kt`. Desde M-25, esos sitios usan la letra de los títulos del tema.
 - OpenDyslexic, AccessibleDfA e iA Writer Duo vienen dentro de Readium, en `assets/readium/`: no hay que descargarlas.
 
 **M-24, hecha en la 0.3.11 (2026-12-22).** Lo que había que comprobar antes:
@@ -230,4 +230,11 @@ Detalles que faltaban:
 - Una letra que no está en uso se elimina sin preguntar; el archivo del teléfono no se toca. La que está en uso pide elegir otra (RF-LECT-006).
 - Tocar una de «Tus letras» abre las mismas opciones que mantenerla pulsada.
 - De una letra variable importada se usa solo su grosor normal; la negrita se imita.
-- La fila «Letra de la app» de la maqueta llegará con M-25.
+- La fila «Letra de la app» de la maqueta llegó con M-25.
+
+**M-25, hecha en la 0.3.21 (2026-12-23).** Detalles que faltaban:
+- **Dónde se aplica:** en toda la app, incluidos el índice, las hojas y el pie del lector, los títulos de las portadas sin imagen y el texto de tus notas. No cambia el texto de los libros ni el teclado.
+- **Dónde está:** `atrilTypography` (`ui/theme/Typography.kt`) pone la letra en todos los estilos de Material. El editor de notas es un campo de Android y la recibe aparte (`NoteEditor.kt`).
+- **Negrita y cursiva:** OpenDyslexic, AccessibleDfA e iA Writer Duo solo traen el grosor normal, y Newsreader no trae cursiva: Android las imita.
+- **Letras anchas:** los nombres de las pestañas y «Terminado» se encogen si no caben en una línea (`shrinkToFit`). Con OpenDyslexic y la letra del sistema al 130 % se partían o se cortaban.
+- **Cabecera del lector:** con OpenDyslexic ocupa unos 4 dp más y, con las barras a la vista, roza la primera línea del libro.

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.font.fontsDir
@@ -42,7 +43,9 @@ internal fun rememberFontFamily(id: String): FontFamily {
     }
 }
 
-private fun assetFont(context: Context, path: String) = Typeface.Builder(context.assets, path).build().family()
+/** Solo traen el grosor normal: declaradas así, Android imita la negrita y la cursiva que pida la app (docs/08, M-25). */
+private fun assetFont(context: Context, path: String) =
+    if (Typeface.Builder(context.assets, path).build() == null) FontFamily.Default else FontFamily(Font(path, context.assets))
 
 internal fun fileFont(file: File) = Typeface.Builder(file).build().family()
 

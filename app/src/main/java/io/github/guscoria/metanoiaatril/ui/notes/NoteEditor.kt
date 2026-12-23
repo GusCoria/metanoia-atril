@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
+import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +69,9 @@ fun NoteEditor(
     readOnly: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    val textSize = MaterialTheme.typography.bodyLarge.fontSize.value
+    val style = MaterialTheme.typography.bodyLarge
+    // Es un campo de Android: no hereda la letra de la app.
+    val typeface = LocalFontFamilyResolver.current.resolve(style.fontFamily).value as? Typeface
     val currentOnChange by rememberUpdatedState(onChange)
     val hint = stringResource(R.string.notes_text_hint)
     AndroidView(
@@ -79,7 +83,8 @@ fun NoteEditor(
                 textCursorDrawable?.setTint(colors.primary.toArgb())
                 setHintTextColor(colors.onSurfaceVariant.toArgb())
                 this.hint = hint
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSize.value)
+                typeface?.let(::setTypeface)
                 markdown = initial
                 onContentChanged = { currentOnChange(it) }
                 onFormatChanged = { styles, block ->

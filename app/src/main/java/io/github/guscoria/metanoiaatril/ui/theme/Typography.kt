@@ -1,27 +1,65 @@
 package io.github.guscoria.metanoiaatril.ui.theme
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
+import io.github.guscoria.metanoiaatril.ui.reader.rememberFontFamily
 
 /** Letra de los títulos (docs/08). Fuente variable incluida en la app; licencia OFL en assets/licenses. */
-val Newsreader = FontFamily(
-    Font(
-        R.font.newsreader,
-        FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.Setting("opsz", 24f)),
-    ),
+val Newsreader = FontFamily(newsreader(FontWeight.Medium, opticalSize = 24f))
+
+/** Newsreader para toda la app: con los grosores que los títulos no usan. */
+private val NewsreaderEverywhere = FontFamily(
+    newsreader(FontWeight.Normal, opticalSize = 16f),
+    newsreader(FontWeight.Medium, opticalSize = 24f),
+    newsreader(FontWeight.Bold, opticalSize = 16f),
 )
 
-// titleSmall se queda con la del sistema: Material la usa en las pestañas y los ajustes en sus etiquetas.
-internal val AtrilTypography = Typography().run {
+private fun newsreader(weight: FontWeight, opticalSize: Float) = Font(
+    R.font.newsreader,
+    weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight), FontVariation.Setting("opsz", opticalSize)),
+)
+
+/** Letra elegida para toda la app (docs/08, M-25); null en «De Atril», que combina dos. */
+@Composable
+internal fun appFontFamily(font: ReaderFont): FontFamily? = when (font) {
+    ReaderFont.ORIGINAL -> null
+    ReaderFont.NEWSREADER -> NewsreaderEverywhere
+    else -> rememberFontFamily(font.name)
+}
+
+/** Con [family] null, «De Atril»: Newsreader en los títulos y la del sistema en lo demás. */
+internal fun atrilTypography(family: FontFamily?): Typography = Typography().run {
+    fun TextStyle.text() = if (family == null) this else copy(fontFamily = family)
+    fun TextStyle.title() = copy(fontFamily = family ?: Newsreader, fontWeight = FontWeight.Medium)
     copy(
-        headlineMedium = headlineMedium.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
-        headlineSmall = headlineSmall.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
-        titleLarge = titleLarge.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
-        titleMedium = titleMedium.copy(fontFamily = Newsreader, fontWeight = FontWeight.Medium),
+        displayLarge = displayLarge.text(),
+        displayMedium = displayMedium.text(),
+        displaySmall = displaySmall.text(),
+        headlineLarge = headlineLarge.text(),
+        headlineMedium = headlineMedium.title(),
+        headlineSmall = headlineSmall.title(),
+        titleLarge = titleLarge.title(),
+        titleMedium = titleMedium.title(),
+        // No es de título: Material la usa en las pestañas y los ajustes en sus etiquetas.
+        titleSmall = titleSmall.text(),
+        bodyLarge = bodyLarge.text(),
+        bodyMedium = bodyMedium.text(),
+        bodySmall = bodySmall.text(),
+        labelLarge = labelLarge.text(),
+        labelMedium = labelMedium.text(),
+        labelSmall = labelSmall.text(),
     )
 }
+
+/** Para etiquetas de una línea con poco sitio: se encogen, sin cortarse, con una letra ancha o la del sistema grande. */
+internal fun TextStyle.shrinkToFit() = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = fontSize)

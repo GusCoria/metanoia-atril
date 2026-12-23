@@ -13,6 +13,7 @@ class RouteKeyTest {
             Route.ReadingSettings,
             Route.VoiceSettings,
             Route.FontSettings,
+            Route.AppFont,
             Route.Trash,
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),

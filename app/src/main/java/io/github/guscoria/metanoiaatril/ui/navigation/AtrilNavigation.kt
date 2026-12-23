@@ -68,12 +68,14 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
+import io.github.guscoria.metanoiaatril.ui.settings.AppFontScreen
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.FontsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.VoiceSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 
 /** Pantallas de la app. */
 sealed interface Route {
@@ -90,6 +92,9 @@ sealed interface Route {
 
     /** Ajustes > Letra. */
     data object FontSettings : Route
+
+    /** Ajustes > Letra > Letra de la app (docs/08, M-25). */
+    data object AppFont : Route
 
     /** Ajustes > Lectura. */
     data object ReadingSettings : Route
@@ -116,6 +121,11 @@ private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @para
     SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
 }
 
+@Composable
+private fun TabLabel(tab: Tab) {
+    Text(stringResource(tab.label), maxLines = 1, autoSize = MaterialTheme.typography.labelMedium.shrinkToFit())
+}
+
 internal fun Route.key(): String = when (this) {
     Route.Library -> "library"
     Route.Notes -> "notes"
@@ -123,6 +133,7 @@ internal fun Route.key(): String = when (this) {
     Route.Appearance -> "appearance"
     Route.VoiceSettings -> "voice"
     Route.FontSettings -> "fonts"
+    Route.AppFont -> "app-font"
     Route.ReadingSettings -> "reading"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
@@ -139,6 +150,7 @@ internal fun routeOf(key: String): Route {
         "appearance" -> Route.Appearance
         "voice" -> Route.VoiceSettings
         "fonts" -> Route.FontSettings
+        "app-font" -> Route.AppFont
         "reading" -> Route.ReadingSettings
         "trash" -> Route.Trash
         "collections" -> Route.Collections
@@ -197,7 +209,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                         selected = it == tab,
                         onClick = { showTab(it.route) },
                         icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                        label = { Text(stringResource(it.label)) },
+                        label = { TabLabel(it) },
                         colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
                     )
                 }
@@ -221,7 +233,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                             selected = it == tab,
                             onClick = { showTab(it.route) },
                             icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                            label = { Text(stringResource(it.label)) },
+                            label = { TabLabel(it) },
                             colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
                         )
                     }
@@ -307,7 +319,14 @@ private fun Screens(
                 VoiceSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.FontSettings> {
-                FontSettingsScreen(hiltViewModel<FontsViewModel>(), onBack = dropUnlessResumed { back() })
+                FontSettingsScreen(
+                    hiltViewModel<FontsViewModel>(),
+                    onOpenAppFont = dropUnlessResumed { open(Route.AppFont) },
+                    onBack = dropUnlessResumed { back() },
+                )
+            }
+            entry<Route.AppFont> {
+                AppFontScreen(hiltViewModel<FontsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.ReadingSettings> {
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })

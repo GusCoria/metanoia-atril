@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -28,6 +30,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,11 +60,13 @@ import io.github.guscoria.metanoiaatril.ui.reader.fileFont
 import io.github.guscoria.metanoiaatril.ui.reader.fontName
 import io.github.guscoria.metanoiaatril.ui.reader.offeredFonts
 import io.github.guscoria.metanoiaatril.ui.reader.rememberFontFamily
+import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
+import io.github.guscoria.metanoiaatril.ui.theme.appFontFamily
 import java.io.File
 
-/** Ajustes > Letra: fijar las que ofrece el lector e importar, nombrar y eliminar las propias (docs/08, M-24). */
+/** Ajustes > Letra: la de la app, y fijar las que ofrece el lector e importar, nombrar y eliminar las propias (docs/08, M-24 y M-25). */
 @Composable
-fun FontSettingsScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
+fun FontSettingsScreen(viewModel: FontsViewModel, onOpenAppFont: () -> Unit, onBack: () -> Unit) {
     val saved by viewModel.settings.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
@@ -87,6 +93,10 @@ fun FontSettingsScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
         val setPinned = { id: String, pinned: Boolean -> viewModel.update { it.withFontPinned(id, pinned) } }
         // Abajo, sitio para que el botón flotante no tape la última.
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
+            item {
+                SettingsEntry(icon = null, R.string.settings_app_font, appFontName(settings.appFont, settings), onOpenAppFont)
+                HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            }
             item { Section(R.string.settings_fonts_suggested, before = R.string.settings_fonts_hint) }
             items(SUGGESTED_FONTS, key = { it }) { id -> FontRow(id, settings, onPin = { setPinned(id, it) }) }
             item {
@@ -152,6 +162,55 @@ fun FontSettingsScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
         )
     }
 }
+
+/** Ajustes > Letra > Letra de la app: toda la app menos el texto de los libros (docs/08, M-25). */
+@Composable
+fun AppFontScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
+    val saved by viewModel.settings.collectAsStateWithLifecycle()
+    Scaffold(topBar = { SubscreenTopBar(R.string.settings_app_font, onBack) }) { padding ->
+        val settings = saved ?: return@Scaffold
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Detail(R.string.settings_app_font_hint) }
+            Column(Modifier.selectableGroup()) {
+                APP_FONTS.forEach { font ->
+                    AppFontRow(font, settings, onSelect = { viewModel.update { it.copy(appFont = font) } })
+                }
+            }
+        }
+    }
+}
+
+/** Cada letra se ve escrita con ella misma. */
+@Composable
+private fun AppFontRow(font: ReaderFont, settings: ReaderSettings, onSelect: () -> Unit) {
+    val family = appFontFamily(font) ?: Newsreader
+    val selected = settings.appFont == font
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.padding(start = 16.dp)) {
+            Text(appFontName(font, settings), style = MaterialTheme.typography.bodyLarge, fontFamily = family)
+            Text(
+                stringResource(if (font == ReaderFont.ORIGINAL) R.string.settings_app_font_atril_detail else R.string.settings_app_font_sample),
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = family,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun appFontName(font: ReaderFont, settings: ReaderSettings): String =
+    if (font == ReaderFont.ORIGINAL) stringResource(R.string.settings_app_font_atril) else fontName(font.name, settings)
+
+/** Newsreader, la segunda: es la que ya usan los títulos. */
+private val APP_FONTS = listOf(ReaderFont.ORIGINAL, ReaderFont.NEWSREADER).let { it + (ReaderFont.entries - it.toSet()) }
 
 @Composable
 private fun rememberDraftFamily(file: File) = remember(file) { fileFont(file) }

@@ -94,13 +94,13 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsEntry(@DrawableRes icon: Int, @StringRes title: Int, value: String?, onClick: () -> Unit) {
+internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null)
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+        icon?.let { Icon(painterResource(it), contentDescription = null) }
+        Column(Modifier.weight(1f).padding(start = if (icon == null) 0.dp else 16.dp, end = 16.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

@@ -387,6 +387,11 @@
     <string name="font_accessible_dfa">AccessibleDfA</string>
     <string name="font_ia_writer">iA Writer Duo</string>
     <string name="font_newsreader">Newsreader</string>
+    <string name="settings_app_font">Letra de la app</string>
+    <string name="settings_app_font_hint">Cambia toda la app menos el texto de los libros.</string>
+    <string name="settings_app_font_atril">De Atril</string>
+    <string name="settings_app_font_atril_detail">Newsreader en los títulos</string>
+    <string name="settings_app_font_sample">Biblioteca, Colecciones, Notas</string>
     <string name="settings_fonts">Letra</string>
     <string name="settings_fonts_detail">Fijar las del lector y añadir las tuyas</string>
     <string name="settings_fonts_more">Más letras en Ajustes</string>

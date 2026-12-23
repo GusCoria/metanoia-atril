@@ -99,7 +99,6 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
-import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -679,7 +678,7 @@ private fun ReaderTopBar(
             )
         }
         val muted = content.copy(alpha = 0.65f)
-        val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = Newsreader, fontStyle = FontStyle.Italic)
+        val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily, fontStyle = FontStyle.Italic)
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(authors.orEmpty(), Modifier.weight(1f), color = muted, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
             section?.let {

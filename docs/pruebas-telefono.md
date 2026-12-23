@@ -201,3 +201,12 @@ Acento un poco más oscuro en «Sepia» (`08`, M-38). Incluye lo de la 0.3.15 a 
 ## Cambios del APK 0.3.20 (pasó, usuario, 2026-12-23)
 Aviso de tiempo no válido en «Otro tiempo…» (`08`, M-39).
 89. Con la voz sonando, reloj › «Otro tiempo…»: con 0 o 181, debajo sale en rojo «Tiempo no válido: escribe de 1 a 180 minutos» y no deja aceptar. Al borrar todo vuelve «De 1 a 180», sin aviso, y tampoco deja aceptar. Con 2, acepta. Si usas TalkBack, lee el aviso al escribir el 0.
+
+## Cambios del APK 0.3.21 (pasaron, usuario, 2026-12-23)
+Letra de la app (`08`, M-25).
+90. Tras actualizar, la app se ve como antes. Ajustes › Letra: arriba sale «Letra de la app», con «De Atril».
+91. Abrirla y elegir otra: cambia al momento en toda la app. Se mantiene al cerrar Atril y volver a abrirlo.
+92. Con otra letra, abrir un libro: cambian las barras, el pie, el índice y las hojas, pero no el texto del libro. En «Aa» › Texto, la letra del libro sigue siendo la que tenías.
+93. Con OpenDyslexic, la más ancha: los nombres de las pestañas de abajo, los botones y los ajustes se leen enteros.
+94. Con otra letra, abrir una nota y escribir: el texto sale con esa letra; la negrita y la cursiva se distinguen.
+95. Volver a «De Atril»: todo queda como al principio.

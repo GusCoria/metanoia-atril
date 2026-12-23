@@ -99,7 +99,6 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.library.Cover
-import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -435,7 +434,7 @@ private fun NoteCardContent(card: NoteCard, showBook: Boolean, side: Dp) {
         Text(
             "«${it.trim()}»",
             padded.padding(top = 10.dp).highlightBar(note.highlightColor),
-            fontFamily = Newsreader,
+            fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
             fontSize = 17.sp,
             lineHeight = 27.sp,
             maxLines = 8,
@@ -568,7 +567,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                 Text(
                     "«${it.trim()}»",
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp).highlightBar(current.note.highlightColor),
-                    fontFamily = Newsreader,
+                    fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
                     fontSize = 22.sp,
                     lineHeight = 35.sp,
                 )
