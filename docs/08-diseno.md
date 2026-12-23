@@ -160,7 +160,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 **Detalle encontrado (sin investigar):** con la hoja de un resaltado abierta, un deslizamiento hacia arriba abrió además el panel «Aa» y quedaron los dos superpuestos.
 
 ## Cronómetro, colecciones fijadas y letras (2026-12-22)
-**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-26 a M-28, en la 0.3.9; M-24 y M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
+**Diseño aprobado por el usuario.** M-20 a M-23, hechas en la 0.3.7 (2026-12-22); M-26 a M-28, en la 0.3.9; M-29, en la 0.3.10; M-24, en la 0.3.11; M-30, en la 0.3.13; M-31 y M-32, en la 0.3.14; M-25, sin programar (en `diseno/atril-aves.html`, «Aprobada»).
 
 | # | Tema | Decisión |
 |---|---|---|
@@ -174,7 +174,10 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-27 | **Voces fijadas por idioma** | En el lector, las voces fijadas se separan por idioma, y una opción decide si salen todas, sea cual sea el idioma del libro (pedido por el usuario). Diseño aprobado por el usuario (2026-12-22): el interruptor «Mostrar todas las fijadas» va en Ajustes › Voz, empieza apagado y, al encenderlo, el idioma del libro sale primero. La voz elegida se sigue guardando por idioma del libro. |
 
 | M-28 | **Panel «Aa» hasta arriba** (petición del usuario, 2026-12-22) | Arrastrar el asa hacia arriba lo sube hasta la barra de estado, para ver más ajustes a la vez. Hacia abajo vuelve a su altura de siempre (45 %) y, otra vez hacia abajo, se cierra. Siempre abre a su altura de siempre. TalkBack ofrece expandir y contraer. En horizontal no cambia: ya ocupa toda la altura. |
-| M-29 | **Bordes que pasan de página, más estrechos** (petición del usuario, 2026-12-22) | Al tocar para mostrar los controles, a veces pasa de página sin querer. Hoy cada borde ocupa el 30 % del ancho y el centro, el 40 %. Medida propuesta por mí, **a confirmar al probarla en el teléfono**: 20 % cada borde y 60 % el centro. Solo cambia el modo paginado; en continuo los bordes ya no cuentan (S-6). Deslizar y las teclas siguen igual. Sin programar. |
+| M-29 | **Bordes que pasan de página** (petición del usuario, 2026-12-22) | Al tocar para mostrar los controles, a veces pasaba de página sin querer: cada borde ocupaba el 30 % del ancho. Ahora lo elige el usuario, **del 10 al 30 %** (usuario, 2026-12-22), en «Aa» › Pantalla, con una muestra que enseña cómo queda mientras se mueve. Detalles propuestos por mí: va de 5 en 5 y empieza en el 20 %. Solo cuenta en paginado; en continuo los bordes no pasan de página (S-6). Deslizar y las teclas siguen igual. **Hecho en la 0.3.10.** |
+| M-30 | **Temporizador en el pie** (usuario, 2026-12-22) | Con la voz sonando y el temporizador puesto, el pie enseña lo que queda, junto a lo escuchado. Ponerlo no reinicia el tiempo. Al cumplirse queda a la vista lo escuchado, en pausa, hasta pasar de página, reanudar o detener la voz; antes pasaba al de lectura y parecía un reinicio (F-1, opción A). En la pausa a mano sigue M-21. Detalles propuestos por mí: con el temporizador puesto se ocultan las páginas de la sesión, porque no cabe todo; con la letra del sistema a más de 1,5 sale solo la cifra; al cumplirse, tocar el tiempo no hace nada. La regla de los diez minutos (`09`) no cambia. **Hecho en la 0.3.13.** |
+| M-31 | **Tiempo leído y escuchado, juntos** (usuario, 2026-12-22) | Con «Sumar la voz al tiempo leído» (M-16) encendido, el pie enseña un solo tiempo, leído más escuchado: empezar, pausar o detener la voz no lo cambia por otro. Apagado, como empieza, sigue M-21. El ajuste estaba en la Fase 9 y se adelantó a Ajustes › Lectura. Detalles propuestos por mí: también se suman las páginas; el icono dice qué se está contando (audífonos o reloj); en la base de datos se siguen guardando aparte, así que se puede apagar sin perder nada. **Hecho en la 0.3.14.** Reglas, debajo de la tabla. |
+| M-32 | **Ir a las voces desde el lector** (usuario, 2026-12-22) | En «Aa» › Voz, el enlace a Ajustes › Voz solo salía sin voces fijadas en el idioma del libro; al fijar una desaparecía. Debe salir siempre. Textos propuestos por mí: «Más voces en Ajustes» si hay fijadas, como «Más letras en Ajustes», y «Fijar voces en Ajustes» si no. **Hecho en la 0.3.14.** Si el teléfono no tiene ninguna voz para el idioma del libro, sigue el aviso con el enlace a los ajustes de voz de Android. |
 
 **Voces repetidas (M-26), comprobado el 2026-12-22 en el emulador con el motor de Google:** el motor ofrece una voz genérica por región (`es-US-language`) además de las que tienen nombre propio (`es-us-x-esc-local`). Al guardar la misma frase con las 46 voces instaladas, cada una de las 13 genéricas dio un audio idéntico, byte por byte, al de otra voz de su región. No se comprobó en el teléfono del usuario ni en coreano y portugués, que no están instalados en el emulador.
 - La genérica se reconoce por la característica `legacySetLanguageVoice` (`Voice.getFeatures()`), que solo llevaban ellas. Propuesta: `ofLanguage` no la ofrece si hay otra voz de su misma región; `InstalledVoice` tiene que guardar ese dato.
@@ -184,14 +187,22 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 
 **Comprobado antes de M-27 (2026-12-22):** Readium 3.4.0 acepta leer un libro con una voz de otro idioma. Busca la voz elegida por su nombre, sin comparar idiomas (`AndroidTtsEngine.setupVoice`), y en el emulador leyó un libro en español con una voz inglesa. **Límite:** exige que el idioma del libro tenga alguna voz instalada; si no, sale el aviso de siempre (RF-TTS-002), aunque haya voces fijadas de otros idiomas.
 
-**M-29, visto en el código:** el 30 % es el valor de fábrica de `DirectionalNavigationAdapter` (Readium), que `ReaderFragment` crea sin indicar medidas. Basta con pasarle `horizontalEdgeThresholdPercent = 0.2`.
+**M-29, encontrado al probarlo:** no bastaba con pasarle otro valor a `DirectionalNavigationAdapter` (Readium), porque mide los bordes sobre el texto y no cuenta los márgenes laterales. Los toques en el margen tampoco llegaban al libro: con el máximo, 64 dp, el filo de la pantalla no respondía. Ahora `ReaderFragment.turnPageAt` mide sobre toda la pantalla y el margen lateral cuenta como el texto. El adaptador queda solo para las teclas.
+
+**M-31, con el ajuste encendido** (las tres primeras, elegidas por el usuario, 2026-12-22):
+- **Inicio Manual:** un solo «Empezar» vale para leer y escuchar mientras el libro siga abierto. Lo que esté en Automático cuenta sin él. Si ya hay tiempo sumado, se enseña en pausa en lugar de «Empezar».
+- **Pausa a mano:** una sola para los dos. Sigue aunque empiece o pare la voz; la quita otro toque o pasar de página sin la voz.
+- **Diez minutos:** vuelve a cero solo tras diez minutos sin leer ni escuchar. Escuchar mucho rato no reinicia lo leído.
+- **Temporizador:** al cumplirse, sigue el mismo tiempo y cuenta como lectura mientras el libro esté a la vista, igual que en cualquier pausa de la voz; si nadie pasa de página en diez minutos, ese rato se descuenta. Lo de M-30 (dejarlo en pausa) es solo para el ajuste apagado.
+- **Páginas:** la que acaba de sumar la voz no se cuenta otra vez al pasarla a mano.
+- El ajuste se aplica al abrir el libro. En la base de datos no cambia nada (`JointSession` solo es para el pie).
 
 **M-26 y M-27, hechas en la 0.3.9.** Detalles que faltaban:
 - **Una voz con nombre** sale siempre, como una fijada, aunque sea genérica o de otra región: así no se pierde el nombre. Para que deje de salir hay que quitarle el alfiler y el nombre.
 - **Al apagar «Mostrar todas las fijadas»,** los libros que usaban una voz de otro idioma vuelven a «Del sistema»; si no, sonaría una voz que el lector ya no enseña.
 - **Otros motores:** la marca de voz genérica es del motor de Google. En otro que no la use, pueden seguir saliendo repetidas.
 
-**Reglas que faltaban (usuario, 2026-12-22):** en Manual, una vez tocado «Empezar», pasar de página reanuda una pausa como en Automático. La pausa del cronómetro de la voz solo la quita otro toque, y es independiente de la de lectura. Con la voz en pausa se enseña el de lectura. Empezar la voz de nuevo tras detenerla aplica otra vez el ajuste.
+**Reglas que faltaban (usuario, 2026-12-22):** en Manual, una vez tocado «Empezar», pasar de página reanuda una pausa como en Automático. La pausa del cronómetro de la voz solo la quita otro toque, y es independiente de la de lectura. Con la voz en pausa se enseña el de lectura (salvo si la pausó el temporizador, M-30). Empezar la voz de nuevo tras detenerla aplica otra vez el ajuste.
 
 **Orden:** M-20 a M-23 ahora, con lo pequeño. M-24 después de las voces fijadas (M-7), porque funciona igual. M-25 no tiene momento fijado; propuesta: junto a M-24.
 
@@ -201,4 +212,15 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 - Newsreader está puesta directamente en `BookCover`, `NotesScreen` (dos sitios) y `ReaderScreen`, además de `Typography.kt`: M-25 debe alcanzarlos.
 - OpenDyslexic, AccessibleDfA e iA Writer Duo vienen dentro de Readium, en `assets/readium/`: no hay que descargarlas.
 
-**Por comprobar antes de M-24:** cómo cargar en Readium una letra guardada en el teléfono y cómo se ven la negrita y la cursiva si solo se importa un archivo.
+**M-24, hecha en la 0.3.11 (2026-12-22).** Lo que había que comprobar antes:
+- **Cargar una letra del teléfono:** Readium solo da a las páginas los archivos del libro y los de la app. `EpubOpener` añade las letras a los del libro (`WithFonts`), con el mismo origen que las páginas, y `ReaderFragment` las declara. Sin permisos ni dependencias nuevas.
+- **Negrita y cursiva con un solo archivo:** el WebView las imita, y se leen bien. Newsreader es variable y tiene su propia negrita; la cursiva también se imita, porque la app no trae la suya.
+
+Detalles que faltaban:
+- La letra se copia en `files/fonts`. Las copias de seguridad (Fase 7) deben incluir esa carpeta.
+- Vale por su contenido, no por su extensión. Las colecciones (TTC) y las WOFF no se admiten. Dos archivos con el mismo nombre conviven (`-2`).
+- Newsreader empieza sin fijar. Dejar de fijar la letra en uso vuelve a «Del libro», como en Voz.
+- Una letra que no está en uso se elimina sin preguntar; el archivo del teléfono no se toca. La que está en uso pide elegir otra (RF-LECT-006).
+- Tocar una de «Tus letras» abre las mismas opciones que mantenerla pulsada.
+- De una letra variable importada se usa solo su grosor normal; la negrita se imita.
+- La fila «Letra de la app» de la maqueta llegará con M-25.

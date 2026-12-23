@@ -12,6 +12,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
+import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
 import java.io.IOException
@@ -59,7 +60,7 @@ class BookImporterTest {
         dao = database.bookDao()
         files = BookFiles(context)
         val settings = StorageSettings(PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") })
-        importer = BookImporter(context, dao, files, EpubOpener(context), settings)
+        importer = BookImporter(context, dao, files, EpubOpener(context, FontStore(context, files)), settings)
     }
 
     @After

@@ -53,7 +53,7 @@ class ReaderPreferencesTest {
 
     @Test
     fun traduceAlineacionColumnasModoYFuente() {
-        val p = ReaderSettings(justify = false, columns = ColumnMode.TWO, scroll = true, font = ReaderFont.OPEN_DYSLEXIC)
+        val p = ReaderSettings(justify = false, columns = ColumnMode.TWO, scroll = true, font = ReaderFont.OPEN_DYSLEXIC.name)
             .toEpubPreferences()
         assertEquals(TextAlign.START, p.textAlign)
         assertEquals(ColumnCount.TWO, p.columnCount)

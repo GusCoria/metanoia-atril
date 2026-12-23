@@ -37,6 +37,9 @@ class OpenBook(
     /** Toques en la zona central del texto (los bordes pasan página): muestran u ocultan los controles. */
     val centerTaps = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    /** Toques en los márgenes laterales, que están fuera del navegador: su x en la ventana. */
+    val marginTaps = MutableSharedFlow<Float>(extraBufferCapacity = 1)
+
     /** Botón Escuchar: el fragmento empieza la lectura en voz alta desde el primer elemento visible. */
     val listenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

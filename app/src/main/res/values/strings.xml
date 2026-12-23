@@ -233,6 +233,8 @@
     <string name="settings_clock_reading_auto">Empieza a contar en cuanto se abre.</string>
     <string name="settings_clock_listening_auto">Empieza a contar en cuanto suena.</string>
     <string name="settings_clock_manual_detail">No cuenta hasta que toques «Empezar» en el pie del lector.</string>
+    <string name="settings_sum_listening">Sumar la voz al tiempo leído</string>
+    <string name="settings_sum_listening_detail">Cuando está apagado se cuentan aparte</string>
     <string name="settings_clock_note">Lo que no se cuenta tampoco entra en las estadísticas ni en las metas.</string>
     <string name="settings_storage">Ubicación de los libros</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>
@@ -271,6 +273,8 @@
         <item quantity="many">%1$s · %2$d págs.</item>
         <item quantity="other">%1$s · %2$d págs.</item>
     </plurals>
+    <string name="reader_sleep_minutes">quedan %1$d min</string>
+    <string name="reader_sleep_chapter">fin de cap.</string>
     <string name="reader_clock">Cronómetro de esta sesión</string>
     <string name="reader_clock_listening">Cronómetro de lo escuchado</string>
     <string name="reader_clock_start">Empezar</string>
@@ -324,6 +328,7 @@
     <string name="settings_tts_pitch">Tono</string>
     <string name="settings_tts_pinned">Voces fijadas</string>
     <string name="settings_tts_none_pinned">Aún no has fijado voces de este idioma.</string>
+    <string name="settings_tts_more_voices">Más voces en Ajustes</string>
     <string name="settings_tts_pin_voices">Fijar voces en Ajustes</string>
     <string name="settings_tts_voice_default">Del sistema</string>
     <string name="settings_tts_voice_name">Voz %1$d</string>
@@ -355,6 +360,10 @@
     <string name="settings_reading_mode">Modo de lectura</string>
     <string name="settings_mode_paginated">Paginado</string>
     <string name="settings_mode_scroll">Continuo</string>
+    <string name="settings_tap_edge">Bordes que pasan de página</string>
+    <string name="settings_tap_edge_center">Controles</string>
+    <string name="settings_tap_edge_detail">Toca un borde para pasar de página y el centro para ver los controles.</string>
+    <string name="settings_tap_edge_scroll">Solo en modo paginado. En continuo se desliza.</string>
     <string name="settings_orientation">Orientación</string>
     <string name="settings_orientation_auto">Auto</string>
     <string name="settings_orientation_portrait">Vertical</string>
@@ -371,6 +380,30 @@
     <string name="font_open_dyslexic">OpenDyslexic</string>
     <string name="font_accessible_dfa">AccessibleDfA</string>
     <string name="font_ia_writer">iA Writer Duo</string>
+    <string name="font_newsreader">Newsreader</string>
+    <string name="settings_fonts">Letra</string>
+    <string name="settings_fonts_detail">Fijar las del lector y añadir las tuyas</string>
+    <string name="settings_fonts_more">Más letras en Ajustes</string>
+    <string name="settings_fonts_hint">Las que fijes aparecen en el lector. «Del libro» sale siempre, la primera.</string>
+    <string name="settings_fonts_suggested">Sugeridas</string>
+    <string name="settings_fonts_own">Tus letras</string>
+    <string name="settings_fonts_own_hint">Mantén pulsada una para cambiarle el nombre o eliminarla.</string>
+    <string name="settings_fonts_none">Aún no has importado ninguna.</string>
+    <string name="settings_fonts_sample">El veloz murciélago, ¿qué comió?</string>
+    <string name="settings_fonts_import">Importar letra</string>
+    <string name="settings_fonts_add">Añadir letra</string>
+    <string name="settings_fonts_add_sample">En un lugar de la Mancha, de cuyo nombre no quiero acordarme…\náéíóú üñ ¿? ¡! «» 0123456789</string>
+    <string name="settings_fonts_name">Nombre</string>
+    <string name="settings_fonts_invalid_title">No se puede añadir</string>
+    <string name="settings_fonts_invalid">El archivo no es una letra TTF u OTF, está dañado o no se pudo copiar.</string>
+    <string name="settings_fonts_options">Opciones</string>
+    <string name="settings_fonts_pin">Fijar en el lector</string>
+    <string name="settings_fonts_unpin">Dejar de fijar</string>
+    <string name="settings_fonts_rename">Cambiar nombre</string>
+    <string name="settings_fonts_delete">Eliminar</string>
+    <string name="settings_fonts_delete_detail">Se borra de Atril, no de tu teléfono</string>
+    <string name="settings_fonts_in_use">%1$s está en uso</string>
+    <string name="settings_fonts_in_use_detail">Elige con qué letra seguirás leyendo.</string>
     <string name="theme_ink">Tinta azul</string>
     <string name="theme_ink_night">Tinta azul noche</string>
     <string name="theme_wax">Lacre</string>

@@ -79,7 +79,11 @@ internal fun VoiceSettings(s: ReaderSettings, language: Locale, onChange: ((Read
     }
     if (groups.isEmpty()) {
         Text(stringResource(R.string.settings_tts_none_pinned), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = onOpenVoices) { Text(stringResource(R.string.settings_tts_pin_voices)) }
+    }
+    // Con «Mostrar todas las fijadas» puede haber grupos y ninguno del idioma del libro.
+    val pinnedForBook = groups.any { (_, pinned) -> isSameLanguage(pinned.first().value.locale, language) }
+    TextButton(onClick = onOpenVoices) {
+        Text(stringResource(if (pinnedForBook) R.string.settings_tts_more_voices else R.string.settings_tts_pin_voices))
     }
 }
 

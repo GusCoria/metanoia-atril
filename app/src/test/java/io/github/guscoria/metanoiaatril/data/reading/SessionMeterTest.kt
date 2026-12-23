@@ -198,7 +198,6 @@ class SessionMeterTest {
 
     @Test
     fun `la voz no reanuda sola una pausa y volver a empezarla si`() {
-        val voice = SessionMeter(elapsed = { now }, wallClock = { START + now }, resumesOnTurn = false) { saved[it.startedAt] = it }
         voice.arm(manual = false)
         voice.resume()
         voice.onMoved(1)
@@ -212,6 +211,102 @@ class SessionMeterTest {
         voice.resume()
         minutes(1)
         assertEquals(ReadingClock(2, pages = 0, paused = false), voice.clock())
+    }
+
+    private val joint = JointSession()
+    private val savedVoice = linkedMapOf<Long, SessionProgress>()
+    private val voice = SessionMeter(elapsed = { now }, wallClock = { START + now }, resumesOnTurn = false) { savedVoice[it.startedAt] = it }
+
+    private fun join() {
+        meter.joint = joint
+        voice.joint = joint
+    }
+
+    /** La voz va página a página, una por minuto. */
+    private fun listen(from: Int, minutes: Int) {
+        voice.resume()
+        meter.suspend()
+        voice.onMoved(from)
+        repeat(minutes) {
+            minutes(1)
+            voice.onMoved(from + it + 1)
+        }
+        meter.resume()
+        voice.suspend()
+    }
+
+    @Test
+    fun `sumados, el tiempo no se reinicia al escuchar mas de diez minutos y se guardan aparte`() {
+        join()
+        meter.resume()
+        meter.onMoved(1)
+        minutes(5)
+        meter.onMoved(2)
+        listen(from = 2, minutes = 20)
+        assertEquals(ReadingClock(25, pages = 21, paused = false), meter.clock())
+        assertEquals(25, voice.clock().minutes)
+        minutes(3)
+        meter.onJump()
+        meter.onMoved(21) // El lector va una por detrás de la voz: la 22 ya está contada.
+        meter.onMoved(22)
+        assertEquals(21, meter.clock().pages)
+        meter.onMoved(23)
+        assertEquals(22, meter.clock().pages)
+        meter.suspend()
+        assertEquals(28, meter.clock().minutes)
+        assertEquals(listOf(5 * 60_000L, 3 * 60_000L), saved.values.map { it.durationMs })
+        assertEquals(listOf(20 * 60_000L), savedVoice.values.map { it.durationMs })
+    }
+
+    @Test
+    fun `sumados, vuelve a cero tras diez minutos sin leer ni escuchar`() {
+        join()
+        meter.resume()
+        listen(from = 1, minutes = 4)
+        meter.suspend()
+        minutes(9)
+        meter.resume()
+        assertEquals(4, meter.clock().minutes)
+        minutes(12)
+        assertEquals(ReadingClock(4, pages = 4, paused = true), meter.clock())
+        meter.suspend()
+        listen(from = 5, minutes = 1)
+        assertEquals(ReadingClock(1, pages = 1, paused = false), meter.clock())
+    }
+
+    @Test
+    fun `sumados, la pausa a mano vale para los dos hasta pasar de pagina`() {
+        join()
+        voice.arm(manual = false)
+        meter.resume()
+        meter.onMoved(1)
+        minutes(2)
+        meter.togglePause()
+        voice.arm(manual = false) // Empieza la voz: sigue en pausa.
+        listen(from = 1, minutes = 15)
+        assertEquals(ReadingClock(2, pages = 0, paused = true), meter.clock())
+        meter.onMoved(2)
+        minutes(1)
+        assertEquals(ReadingClock(3, pages = 1, paused = false), meter.clock())
+        listen(from = 2, minutes = 1)
+        assertEquals(4, voice.clock().minutes)
+    }
+
+    @Test
+    fun `sumados, un solo Empezar y con tiempo ya contado se ensena en pausa`() {
+        join()
+        meter.arm(manual = true)
+        meter.resume()
+        assertTrue(meter.clock().waiting)
+        listen(from = 1, minutes = 3) // La voz, en automático.
+        assertEquals(ReadingClock(3, pages = 3, paused = true), meter.clock())
+        minutes(1)
+        meter.togglePause()
+        minutes(1)
+        assertEquals(ReadingClock(4, pages = 3, paused = false), meter.clock())
+        voice.arm(manual = true) // Ya se empezó: no lo vuelve a pedir.
+        listen(from = 4, minutes = 1)
+        assertEquals(5, meter.clock().minutes)
     }
 
     @Test

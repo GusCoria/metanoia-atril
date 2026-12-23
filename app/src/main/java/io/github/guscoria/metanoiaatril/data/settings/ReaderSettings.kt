@@ -9,8 +9,8 @@ enum class ReaderTheme {
     LIGHT, DARK, SEPIA, BLACK, CREAM, SLATE, GREEN, AMBER,
 }
 
-/** Familias tipográficas predeterminadas (RF-LECT-006). ORIGINAL = la que define el libro. */
-enum class ReaderFont { ORIGINAL, SERIF, SANS_SERIF, OPEN_DYSLEXIC, ACCESSIBLE_DFA, IA_WRITER_DUOSPACE }
+/** Letras que trae la app (RF-LECT-006; docs/08, M-24). ORIGINAL = la que define el libro. */
+enum class ReaderFont { ORIGINAL, SERIF, SANS_SERIF, OPEN_DYSLEXIC, ACCESSIBLE_DFA, IA_WRITER_DUOSPACE, NEWSREADER }
 
 /** Columnas en modo paginado: AUTO deja que Readium decida según el ancho (dos en horizontal o tablet). */
 enum class ColumnMode { AUTO, ONE, TWO }
@@ -26,7 +26,12 @@ enum class ReaderOrientation { AUTO, PORTRAIT, LANDSCAPE }
 data class ReaderSettings(
     // Texto
     val fontSize: Double = 1.0,
-    val font: ReaderFont = ReaderFont.ORIGINAL,
+    /** Nombre de un [ReaderFont] o clave de [importedFonts]. */
+    val font: String = ReaderFont.ORIGINAL.name,
+    /** Las que ofrece el lector además de la del libro. Al principio, las cinco que había antes de poder fijarlas. */
+    val pinnedFonts: Set<String> = (ReaderFont.entries - ReaderFont.ORIGINAL - ReaderFont.NEWSREADER).map { it.name }.toSet(),
+    /** Letras del usuario: archivo dentro de la app → nombre que les puso. */
+    val importedFonts: Map<String, String> = emptyMap(),
     val lineHeight: Double = 1.5,
     val paragraphSpacing: Double = 0.0,
     val paragraphIndent: Double = 1.0,
@@ -44,6 +49,8 @@ data class ReaderSettings(
     // Pantalla
     val theme: ReaderTheme = ReaderTheme.INK,
     val scroll: Boolean = false,
+    /** Parte del ancho, a cada lado, que pasa de página al tocarla en modo paginado; de 0.1 a 0.3 (docs/08, M-29). */
+    val tapEdge: Double = 0.2,
     val orientation: ReaderOrientation = ReaderOrientation.AUTO,
     val keepScreenOn: Boolean = false,
     val distractionFree: Boolean = false,
@@ -55,6 +62,8 @@ data class ReaderSettings(
     /** Inicio manual del cronómetro, al abrir un libro y al escucharlo (docs/08, M-20). */
     val readingClockManual: Boolean = false,
     val listeningClockManual: Boolean = false,
+    /** Un solo tiempo en el pie, leído más escuchado (docs/08, M-31). */
+    val sumListening: Boolean = false,
     // Voz (RF-TTS-002, RF-TTS-006)
     val ttsSpeed: Double = 1.0,
     val ttsPitch: Double = 1.0,
@@ -73,6 +82,16 @@ data class ReaderSettings(
     /** Aplica un cambio de texto que solo tiene efecto sin los estilos del libro. */
     fun withTextOverride(change: (ReaderSettings) -> ReaderSettings): ReaderSettings =
         change(this).copy(publisherStyles = false)
+
+    /** Al dejar de fijar la letra elegida, vuelve la del libro: el lector ya no la ofrece. */
+    fun withFontPinned(id: String, pinned: Boolean): ReaderSettings =
+        if (pinned) copy(pinnedFonts = pinnedFonts + id) else copy(pinnedFonts = pinnedFonts - id, font = if (font == id) ReaderFont.ORIGINAL.name else font)
+
+    fun withFontName(id: String, name: String): ReaderSettings = copy(importedFonts = importedFonts + (id to name.trim()))
+
+    /** Quita una letra importada; si era la elegida, se sigue leyendo con [replacement]. */
+    fun withoutFont(id: String, replacement: String): ReaderSettings =
+        copy(font = if (font == id) replacement else font, pinnedFonts = pinnedFonts - id, importedFonts = importedFonts - id)
 
     /** Al dejar de fijar la voz elegida, vuelve a leer la del sistema: el lector ya no la ofrece. */
     fun withVoicePinned(id: String, pinned: Boolean): ReaderSettings =

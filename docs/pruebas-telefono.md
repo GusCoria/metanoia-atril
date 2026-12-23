@@ -99,13 +99,13 @@ El 34 y el 35 pasaron en el teléfono.
 34. Cronómetro en el pie del lector: tiempo y páginas de esta sesión. Tocarlo lo pausa (se resalta) y otro toque lo reanuda. En pausa, ir a un capítulo desde el índice no lo reanuda; pasar de página sí.
 35. Con la voz sonando, el tiempo no avanza. En modo sin distracciones, sale y se oculta con los controles.
 
-## Cambios del APK 0.3.7 (pasaron, usuario, 2026-12-22; falta el 40)
+## Cambios del APK 0.3.7 (pasaron, usuario, 2026-12-22)
 Cronómetro y colecciones fijadas (`08`, M-20 a M-23). Sustituye al punto 35: ahora la voz tiene su propio cronómetro.
 36. Ajustes › Lectura: «Al abrir un libro» en Manual. Al abrir uno, el pie dice «Empezar»; pasar de página no lo pone en marcha. Al tocarlo, cuenta.
 37. Poner la voz: el pie cambia a unos audífonos con el tiempo escuchado. Al pausarla o detenerla vuelve el de lectura, donde estaba.
 38. Con la voz sonando, tocar el tiempo: se pausa, y sigue en pausa aunque la voz pase de página. Otro toque lo reanuda.
 39. «Al leer con voz» en Manual: al darle a escuchar, el pie dice «Empezar».
-40. **Pendiente.** Leer o escuchar una hora seguida: «1 h» y después «1 h 01».
+40. Leer o escuchar una hora seguida: «1 h» y después «1 h 01».
 41. Colecciones: las fijadas llevan un alfiler, en cuadrícula sobre la portada y en lista a la derecha.
 
 ## Cambios del APK 0.3.8 (pasaron, usuario, 2026-12-22)
@@ -119,7 +119,7 @@ Voces fijadas (`08`, M-7 a M-10 y M-17).
 47. Sin voces fijadas en el idioma del libro: «Fijar voces en Ajustes» abre Ajustes › Voz, y Atrás vuelve al libro.
 
 ## Cambios del APK 0.3.9 (pasaron, usuario, 2026-12-22)
-Del 48 al 53 pasaron. En el 48 siguen saliendo las repetidas que el usuario había nombrado, como se esperaba (`08`, M-26). El 40 (0.3.7) sigue pendiente.
+Del 48 al 53 pasaron. En el 48 siguen saliendo las repetidas que el usuario había nombrado, como se esperaba (`08`, M-26).
 Voces sin repetir, voces fijadas por idioma y panel «Aa» hasta arriba (`08`, M-26 a M-28).
 48. Ajustes › Voz: desplegar un idioma y probar sus voces: ninguna suena igual que otra. Las que ya tenías fijadas o con nombre siguen ahí. Los números pueden haber cambiado.
 49. «Mostrar todas las fijadas» empieza apagado: en el lector, «Aa» › Voz enseña solo las fijadas del idioma del libro, con el nombre del idioma encima.
@@ -127,3 +127,49 @@ Voces sin repetir, voces fijadas por idioma y panel «Aa» hasta arriba (`08`, M
 51. Escuchando un libro en español, elegir una voz de otro idioma: repite la frase con ella y sigue leyendo.
 52. Con esa voz elegida, apagar «Mostrar todas las fijadas»: el libro vuelve a «Del sistema».
 53. «Aa»: arrastrar el asa hacia arriba: el panel llega hasta arriba. Hacia abajo vuelve a su altura; otra vez hacia abajo, se cierra. Probarlo en las cuatro pestañas.
+
+## Cambios del APK 0.3.10 (pasaron, usuario, 2026-12-22)
+Bordes que pasan de página (`08`, M-29).
+54. «Aa» › Pantalla: «Bordes que pasan de página» empieza en 20 %. Al moverlo entre 10 y 30 %, la muestra cambia a la vez.
+55. Con el 20 %: tocar el centro muestra los controles sin pasar de página; tocar un borde, también en el mismo filo de la pantalla, pasa.
+56. Probar el 10 % y el 30 %, y quedarse con el más cómodo. Cerrar la app y volver: se conserva.
+57. Modo continuo: el ajuste dice que solo cuenta en paginado, y tocar los bordes no cambia de página.
+
+## Cambios del APK 0.3.11 (pasaron, usuario, 2026-12-22)
+Letra (`08`, M-24). Hace falta algún archivo TTF u OTF en el teléfono.
+58. Tras instalar encima: en el lector, «Aa» › Texto, salen «Del libro» y las cinco de siempre, cada una escrita con su letra. La que usabas sigue elegida.
+59. Ajustes › Letra: fijar Newsreader y dejar de fijar otra: el lector cambia igual.
+60. «Importar letra» con un TTF y con un OTF: se ve la muestra, se le pone nombre y queda fijada. Elegirla en el lector: el libro cambia, también la negrita y la cursiva.
+61. Importar un archivo que no es una letra (una foto): avisa y no añade nada.
+62. Mantener pulsada una de «Tus letras»: dejar de fijar, cambiar el nombre y eliminar. Si es la que estás usando, pide elegir otra.
+63. Con un libro abierto, «Más letras en Ajustes», importar una y volver atrás: el libro sigue donde estaba y la letra nueva funciona.
+64. Cerrar la app y volver a abrir: el libro sigue con tu letra.
+
+## Fallos encontrados con la 0.3.11 (usuario, 2026-12-22)
+- **F-1. Temporizador con la voz. Corregido en la 0.3.13 (opción A, `08`, M-30).** Escuchando con la voz, al poner el temporizador «se resetea».
+  - En el código, poner el temporizador no toca el cronómetro (`TtsController.sleepTimer` y `SessionMeter` van aparte).
+  - Al cumplirse sí cambia el pie: la voz se pausa y vuelve el tiempo de lectura (M-21). Si se reanuda a los diez minutos o más, el tiempo escuchado empieza de cero (`SessionMeter.start`).
+  - Reproducido (2026-12-22) con 15 minutos reales. Al ponerlo no cambia nada, tampoco al girar, apagar la pantalla o salir de la app. Al cumplirse, el pie pasa de «16 min · 6 págs.» (audífonos) a «0 min · 0 págs.» (reloj): es M-21. Al reanudar enseguida vuelven los 16 min; tras más de diez minutos en pausa, el tiempo escuchado empieza de cero.
+  - No se pierde nada: la sesión de 16 min 50 s y 6 páginas quedó guardada.
+- **F-2. Girar la pantalla desde «Aa». Corregido en la 0.3.12.** En «Aa» › Pantalla, cambiar de vertical a horizontal lleva a la pestaña Texto; debe seguir en Pantalla. Causa, vista en el código: al girar, Android recrea la pantalla, y `ReaderSettingsPanel.kt` guarda la pestaña con `remember`, que no sobrevive a eso; el panel abierto sí se conserva (`rememberSaveable`).
+
+## Cambios del APK 0.3.13 (pasaron 65 a 67, usuario, 2026-12-22; faltan 68 a 72)
+Arreglos de F-2 (ya en la 0.3.12) y de F-1, y temporizador en el pie (`08`, M-30).
+65. «Aa» › Pantalla: cambiar de vertical a horizontal y al revés: sigue en Pantalla. También al girar el teléfono con la orientación automática.
+66. Cerrar «Aa» y volver a abrirlo: empieza en Texto, como siempre.
+67. Sin voces fijadas en el idioma del libro: «Aa» › Voz, «Fijar voces en Ajustes» y volver atrás: el panel sigue en Voz.
+68. **Pendiente.** Escuchar unos minutos y poner el temporizador en 15: el tiempo escuchado sigue igual y al lado sale «quedan 15 min», que va bajando.
+69. **Pendiente.** Al cumplirse: la voz se pausa y el pie conserva el tiempo escuchado, en pausa. Al reanudar antes de diez minutos, sigue desde ahí.
+70. **Pendiente.** Repetirlo y, al cumplirse, pasar de página: sale el tiempo de lectura.
+71. **Pendiente.** «Al final del capítulo»: el pie dice «fin de cap.» y al terminar el capítulo pasa lo mismo que en el 69.
+72. **Pendiente.** Pausar la voz a mano: sale el tiempo de lectura, como antes. Quitar el temporizador: desaparece del pie y vuelven las páginas.
+
+## Cambios del APK 0.3.14 (pasaron 73 y 74, usuario, 2026-12-23; faltan 75 a 79)
+Enlace a las voces y tiempo leído y escuchado, juntos (`08`, M-31 y M-32). Las pruebas 68 a 72 son con «Sumar la voz al tiempo leído» apagado.
+73. «Aa» › Voz con voces fijadas en el idioma del libro: abajo dice «Más voces en Ajustes» y abre Ajustes › Voz. Al quitarlas, dice «Fijar voces en Ajustes».
+74. Ajustes › Lectura: «Sumar la voz al tiempo leído» empieza apagado, y así el pie sigue como antes.
+75. **Pendiente.** Encenderlo, abrir un libro, leer unos minutos y empezar la voz: el tiempo y las páginas siguen, sin volver a cero. Tampoco cambian al pausar o detener la voz.
+76. **Pendiente.** Escuchar más de diez minutos con el temporizador: al cumplirse sigue el mismo tiempo, con lo que habías leído antes.
+77. **Pendiente.** Tocar el tiempo mientras suena la voz: queda en pausa, también al parar la voz. Pasar de página lo reanuda.
+78. **Pendiente.** Con «Al abrir un libro» en Manual: sale «Empezar». Escuchar y pausar la voz: se ve el tiempo escuchado, en pausa; al tocarlo, sigue contando.
+79. **Pendiente.** Apagarlo otra vez y abrir el libro: vuelven los dos tiempos separados.

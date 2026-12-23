@@ -8,13 +8,13 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 | Qué se guarda | Libro, inicio, duración y páginas avanzadas |
 | Pausa | Diez minutos o más sin cambiar de página no cuentan |
 | Página | La del pie del lector ("Pág. 18 de 714"): las posiciones de Readium, que no cambian con la letra |
-| Voz | Lo escuchado se guarda aparte de lo leído (`LISTEN` y `READ`). Un ajuste, apagado al principio, lo sumará a las metas de tiempo (`08`, M-16) |
+| Voz | Lo escuchado se guarda aparte de lo leído (`LISTEN` y `READ`). Un ajuste, apagado al principio, lo sumará a las metas de tiempo (`08`, M-16) y juntará los dos en el pie del lector (M-31, hecho en la 0.3.14) |
 
 ## Detalles (propuestas aplicadas, revisables)
 - Se lee mientras el lector está en primer plano con la pantalla encendida. Si la voz suena, cuenta como escuchado, nunca como las dos cosas. Con la voz en pausa y el libro a la vista, cuenta como leído.
 - El tiempo fuera de la app no cuenta. Al volver antes de diez minutos sigue la misma sesión; después, empieza otra. Girar la pantalla no la parte.
 - Cronómetro (confirmado, `08`, M-19): se pausa tocando el tiempo del pie; lo reanuda otro toque o pasar de página. A los diez minutos en la misma página se enseña en pausa y se descuentan esos minutos, así que la cifra baja a la última contada. Volver a abrir el libro empieza otra sesión.
-- Inicio automático o manual, cronómetro de la voz en el pie y paso a horas: `08`, M-20 a M-22. En Manual, lo anterior a «Empezar» no se guarda.
+- Inicio automático o manual, cronómetro de la voz en el pie y paso a horas: `08`, M-20 a M-22; el temporizador en el pie, M-30. En Manual, lo anterior a «Empezar» no se guarda.
 - La página que mueve la voz no cuenta como leída, aunque llegue justo después de pausarla (corregido el 2026-12-22: podía sumar una de más).
 - Los saltos (índice, marca, barra de progreso, enlaces internos) no suman páginas. Volver atrás y repetir páginas no las cuenta dos veces.
 - Una sesión que pasa de medianoche pertenece entera al día en que empezó.

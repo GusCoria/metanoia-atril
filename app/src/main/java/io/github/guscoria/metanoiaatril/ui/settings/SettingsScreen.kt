@@ -47,12 +47,19 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
+import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
 /** Ajustes generales: aspecto, voces, cronómetro de lectura y ubicación de los libros (RF-IMP-002). Los de lectura siguen en el panel «Aa». */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, onOpenVoices: () -> Unit, onOpenReading: () -> Unit) {
+fun SettingsScreen(
+    viewModel: SettingsViewModel,
+    onOpenAppearance: () -> Unit,
+    onOpenVoices: () -> Unit,
+    onOpenFonts: () -> Unit,
+    onOpenReading: () -> Unit,
+) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
     val destination by viewModel.destination.collectAsStateWithLifecycle()
@@ -62,6 +69,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onOpenAppearance: () -> Unit, o
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             SettingsEntry(R.drawable.ic_settings, R.string.settings_appearance, theme?.let { stringResource(it.label) }, onOpenAppearance)
             SettingsEntry(R.drawable.ic_headphones, R.string.settings_tab_voice, stringResource(R.string.settings_voice_detail), onOpenVoices)
+            SettingsEntry(R.drawable.ic_font, R.string.settings_fonts, stringResource(R.string.settings_fonts_detail), onOpenFonts)
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
             touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
@@ -145,11 +153,12 @@ internal fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) {
     )
 }
 
-/** Ajustes > Lectura: si el cronómetro empieza solo o espera a «Empezar» (docs/08, M-20). */
+/** Ajustes > Lectura: si el cronómetro empieza solo o espera a «Empezar», y si suma la voz (docs/08, M-20 y M-31). */
 @Composable
 fun ReadingSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val reading by viewModel.readingClockManual.collectAsStateWithLifecycle()
     val listening by viewModel.listeningClockManual.collectAsStateWithLifecycle()
+    val sum by viewModel.sumListening.collectAsStateWithLifecycle()
     Scaffold(topBar = { SubscreenTopBar(R.string.settings_reading, onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(
@@ -162,6 +171,8 @@ fun ReadingSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             listening?.let {
                 ClockStart(R.string.settings_clock_listening, R.string.settings_clock_listening_auto, it, viewModel::setListeningClockManual)
             }
+            HorizontalDivider(Modifier.padding(vertical = 16.dp))
+            sum?.let { SettingSwitch(R.string.settings_sum_listening, it, R.string.settings_sum_listening_detail, viewModel::setSumListening) }
             HorizontalDivider(Modifier.padding(vertical = 16.dp))
             Detail(R.string.settings_clock_note)
         }

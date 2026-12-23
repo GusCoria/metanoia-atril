@@ -20,6 +20,18 @@ class SleepTimer {
     /** null: sin temporizador. */
     val limit: StateFlow<SleepLimit?> = _limit.asStateFlow()
 
+    private val _ended = MutableStateFlow(false)
+
+    /**
+     * Pausó la voz y todavía no se ha seguido leyendo ni escuchando: el pie conserva lo escuchado (docs/08, M-30). Poner
+     * otro temporizador no lo cambia.
+     */
+    val ended: StateFlow<Boolean> = _ended.asStateFlow()
+
+    fun clearEnded() {
+        _ended.value = false
+    }
+
     private var secondsLeft = 0
 
     fun set(limit: SleepLimit?) {
@@ -32,6 +44,7 @@ class SleepTimer {
         if (_limit.value !is SleepLimit.Minutes) return false
         secondsLeft--
         _limit.value = if (secondsLeft > 0) SleepLimit.Minutes((secondsLeft + 59) / 60) else null
+        if (secondsLeft == 0) _ended.value = true
         return secondsLeft == 0
     }
 
@@ -39,6 +52,7 @@ class SleepTimer {
     fun onChapterChanged(from: Int, to: Int): Boolean {
         if (_limit.value != SleepLimit.EndOfChapter || to <= from) return false
         _limit.value = null
+        _ended.value = true
         return true
     }
 }

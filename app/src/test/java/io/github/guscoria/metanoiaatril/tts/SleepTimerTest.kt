@@ -35,4 +35,19 @@ class SleepTimerTest {
         assertFalse(timer.onChapterChanged(from = 1, to = 2))
         assertEquals(SleepLimit.Minutes(15), timer.limit.value)
     }
+
+    @Test
+    fun recuerdaQueSeCumplioHastaSeguirAunqueSePongaOtro() {
+        timer.set(SleepLimit.Minutes(1))
+        repeat(59) { timer.onSecondPlayed() }
+        assertFalse(timer.ended.value)
+        timer.onSecondPlayed()
+        assertTrue(timer.ended.value)
+        timer.set(SleepLimit.EndOfChapter)
+        assertTrue(timer.ended.value)
+        timer.clearEnded()
+        assertFalse(timer.ended.value)
+        timer.onChapterChanged(from = 1, to = 2)
+        assertTrue(timer.ended.value)
+    }
 }

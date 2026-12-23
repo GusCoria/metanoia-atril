@@ -42,6 +42,13 @@ class SettingsViewModel @Inject constructor(
     val listeningClockManual: StateFlow<Boolean?> = readerSettings.settings.map { it.listeningClockManual }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    val sumListening: StateFlow<Boolean?> = readerSettings.settings.map { it.sumListening }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    fun setSumListening(sum: Boolean) {
+        viewModelScope.launch { readerSettings.update { it.copy(sumListening = sum) } }
+    }
+
     fun setReadingClockManual(manual: Boolean) {
         viewModelScope.launch { readerSettings.update { it.copy(readingClockManual = manual) } }
     }

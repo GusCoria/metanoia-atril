@@ -21,6 +21,7 @@ import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.quotation
+import io.github.guscoria.metanoiaatril.data.reading.JointSession
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
@@ -35,6 +36,7 @@ import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -173,13 +175,19 @@ class ReaderViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ListenState.INACTIVE)
 
-    /** Mide lo escuchado mientras suena la voz; null si no suena, y entonces se enseña el de lectura (docs/08, M-21). */
+    /**
+     * Mide lo escuchado mientras suena la voz, o hasta seguir leyendo si la pausó el temporizador (docs/08, M-30); null en
+     * otro caso, y entonces se enseña el de lectura (M-21). Con los tiempos sumados (M-31) no hace falta esperar: los dos
+     * enseñan el mismo.
+     */
     val listeningMeter: StateFlow<SessionMeter?> = ttsController.session
         .flatMapLatest { session ->
             if (session?.bookId != bookId) {
                 flowOf(null)
             } else {
-                session.navigator.playback.map { playback -> session.listeningMeter.takeIf { playback.playWhenReady } }
+                combine(session.navigator.playback, ttsController.sleepTimer.ended) { playback, ended ->
+                    session.listeningMeter.takeIf { playback.playWhenReady || (ended && session.listeningMeter?.joint == null) }
+                }
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -379,12 +387,18 @@ class ReaderViewModel @AssistedInject constructor(
 
     val sleepLimit: StateFlow<SleepLimit?> = ttsController.sleepTimer.limit
 
+    val sleepTimerEnded: StateFlow<Boolean> = ttsController.sleepTimer.ended
+
     /** null quita el temporizador. */
     fun setSleepLimit(limit: SleepLimit?) = ttsController.sleepTimer.set(limit)
 
     /** null cancela la elección. */
     fun pickSentence(pick: SentencePick?) {
         openBook?.picking?.value = pick
+    }
+
+    fun onMarginTap(x: Float) {
+        openBook?.marginTaps?.tryEmit(x)
     }
 
     fun goToChapter(link: Link) {
@@ -448,7 +462,10 @@ class ReaderViewModel @AssistedInject constructor(
                         ?: start?.let { repository.parseLocator(bookId, it) }
                             ?.let { if (note != null && note.quote == null) it.resourceStart() else it },
                     initialPreferences = settings.toEpubPreferences(),
-                    readingMeter = readingLog.meter(book.contentHash, SessionKind.READ).apply { arm(settings.readingClockManual) },
+                    readingMeter = readingLog.meter(book.contentHash, SessionKind.READ).apply {
+                        if (settings.sumListening) joint = JointSession()
+                        arm(settings.readingClockManual)
+                    },
                     savesPosition = note == null,
                 )
                 this.openBook = openBook

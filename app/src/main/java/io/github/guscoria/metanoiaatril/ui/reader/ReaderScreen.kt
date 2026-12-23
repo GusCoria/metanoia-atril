@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -71,6 +74,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -94,6 +98,7 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
+import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
@@ -108,6 +113,7 @@ fun ReaderScreen(
     onOpenNote: (String) -> Unit,
     onNewNote: (String) -> Unit,
     onOpenVoices: () -> Unit,
+    onOpenFonts: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -120,6 +126,7 @@ fun ReaderScreen(
             val listenState by viewModel.listenState.collectAsStateWithLifecycle()
             val sleepLimit by viewModel.sleepLimit.collectAsStateWithLifecycle()
             val listeningMeter by viewModel.listeningMeter.collectAsStateWithLifecycle()
+            val sleepTimerEnded by viewModel.sleepTimerEnded.collectAsStateWithLifecycle()
             val hasMark by viewModel.hasMark.collectAsStateWithLifecycle()
             ReaderContent(
                 state = current,
@@ -137,10 +144,13 @@ fun ReaderScreen(
                     onGoToMark = viewModel::goToMark.takeIf { hasMark },
                 ),
                 listeningMeter = listeningMeter,
+                sleepTimerEnded = sleepTimerEnded,
+                onMarginTap = viewModel::onMarginTap,
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
                 onNewNote = { viewModel.createChapterNote(onNewNote) },
                 onOpenVoices = onOpenVoices,
+                onOpenFonts = onOpenFonts,
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
@@ -189,10 +199,13 @@ private fun ReaderContent(
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     listen: ListenControls,
     listeningMeter: SessionMeter?,
+    sleepTimerEnded: Boolean,
+    onMarginTap: (Float) -> Unit,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
     onNewNote: () -> Unit,
     onOpenVoices: () -> Unit,
+    onOpenFonts: () -> Unit,
     onBack: () -> Unit,
 ) {
     val palette = settings.theme.palette
@@ -235,16 +248,17 @@ private fun ReaderContent(
     Box(Modifier.fillMaxSize().background(Color(palette.background))) {
         // Márgenes en los cuatro lados (D-LEC-3, RF-LECT-007) sumados a las barras del sistema. Se usan los insets
         // "ignorando visibilidad" para que ocultar las barras no cambie el área de texto ni repagine el libro.
+        val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+        val textHeight = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(insets.only(WindowInsetsSides.Vertical))
+            .padding(top = settings.marginTopDp.dp, bottom = settings.marginBottomDp.dp + if (footerPinned) footerHeight() else 0.dp)
+        // Detrás del texto: solo le llegan los toques de los márgenes laterales.
+        Box(textHeight.pointerInput(Unit) { detectTapGestures { onMarginTap(it.x) } })
         AndroidFragment<ReaderFragment>(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                .padding(
-                    start = settings.marginLeftDp.dp,
-                    top = settings.marginTopDp.dp,
-                    end = settings.marginRightDp.dp,
-                    bottom = settings.marginBottomDp.dp + if (footerPinned) footerHeight() else 0.dp,
-                ),
+            textHeight
+                .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
+                .absolutePadding(left = settings.marginLeftDp.dp, right = settings.marginRightDp.dp),
         )
         AnimatedVisibility(controlsVisible && !selecting, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
             ReaderTopBar(
@@ -267,6 +281,8 @@ private fun ReaderContent(
                 progress,
                 meter = listeningMeter ?: state.readingMeter,
                 listening = listeningMeter != null,
+                sleepLimit = listen.sleepLimit.takeIf { listeningMeter != null },
+                sleepTimerEnded = listeningMeter != null && sleepTimerEnded,
                 showChapter = !settings.scroll,
                 background = Color(palette.background),
                 content = Color(palette.text),
@@ -333,6 +349,7 @@ private fun ReaderContent(
                 onChange = onSettingsChange,
                 language = state.language,
                 onOpenVoices = onOpenVoices,
+                onOpenFonts = onOpenFonts,
                 onDismiss = { showSettings = false },
                 side = side,
             )
@@ -350,6 +367,8 @@ private fun ReaderFooter(
     progress: ReadingProgress,
     meter: SessionMeter,
     listening: Boolean,
+    sleepLimit: SleepLimit?,
+    sleepTimerEnded: Boolean,
     showChapter: Boolean,
     background: Color,
     content: Color,
@@ -439,7 +458,8 @@ private fun ReaderFooter(
                     Text(" " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages), color = muted, style = style, maxLines = 1)
                 }
             }
-            ReadingClockButton(meter, listening, progress, muted)
+            ReadingClockButton(meter, listening, progress, muted, showPages = sleepLimit == null, ended = sleepTimerEnded)
+            sleepLimit?.let { SleepLimitLabel(it) }
             Text(
                 stringResource(R.string.reader_progress_percent, percent),
                 color = muted,
@@ -454,16 +474,51 @@ private fun ReaderFooter(
     }
 }
 
-/** Cronómetro de esta sesión, leída o escuchada (docs/08, M-19 a M-22). Un toque lo pausa y otro lo reanuda. */
+/** Lo que queda del temporizador de la voz (docs/08, M-30). */
 @Composable
-private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress: ReadingProgress, muted: Color) {
-    var clock by remember(meter) { mutableStateOf(meter.clock()) }
+private fun SleepLimitLabel(limit: SleepLimit) {
+    val description = when (limit) {
+        SleepLimit.EndOfChapter -> stringResource(R.string.sleep_timer_active_chapter)
+        is SleepLimit.Minutes -> stringResource(R.string.sleep_timer_active_minutes, limit.left)
+    }
+    // Con la letra del sistema muy grande no cabe: el icono y la cifra.
+    val large = LocalDensity.current.fontScale > 1.5f
+    val text = when (limit) {
+        SleepLimit.EndOfChapter -> if (large) null else stringResource(R.string.reader_sleep_chapter)
+        is SleepLimit.Minutes -> if (large) limit.left.toString() else stringResource(R.string.reader_sleep_minutes, limit.left)
+    }
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_timer), contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+        text?.let { Text(it, color = accent, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    }
+}
+
+/**
+ * Cronómetro de esta sesión, leída o escuchada (docs/08, M-19 a M-22). Un toque lo pausa y otro lo reanuda, salvo con
+ * [ended]: el temporizador pausó la voz y solo se enseña lo escuchado.
+ */
+@Composable
+private fun ReadingClockButton(
+    meter: SessionMeter,
+    listening: Boolean,
+    progress: ReadingProgress,
+    muted: Color,
+    showPages: Boolean,
+    ended: Boolean,
+) {
+    var measured by remember(meter) { mutableStateOf(meter.clock()) }
+    val clock = if (ended) measured.copy(paused = true, waiting = false) else measured
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Con [progress] como clave se actualiza al pasar de página; entre páginas, cada segundo y solo a la vista.
     LaunchedEffect(meter, progress, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                clock = meter.clock()
+                measured = meter.clock()
                 delay(1_000)
             }
         }
@@ -471,7 +526,7 @@ private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress
     val accent = MaterialTheme.colorScheme.primary
     val stopped = clock.paused || clock.waiting
     val color = if (stopped) accent else muted
-    val label = stringResource(if (listening) R.string.reader_clock_listening else R.string.reader_clock)
+    val label = stringResource(if (listening && meter.joint == null) R.string.reader_clock_listening else R.string.reader_clock)
     val status = stringResource(
         when {
             clock.waiting -> R.string.reader_clock_waiting
@@ -485,6 +540,7 @@ private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress
             .clip(CircleShape)
             .background(if (stopped) accent.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(
+                enabled = !ended,
                 onClickLabel = stringResource(
                     when {
                         clock.waiting -> R.string.reader_clock_start
@@ -495,7 +551,7 @@ private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress
                 role = Role.Button,
             ) {
                 meter.togglePause()
-                clock = meter.clock()
+                measured = meter.clock()
             }
             .semantics { stateDescription = status }
             .padding(horizontal = 6.dp, vertical = 2.dp),
@@ -519,7 +575,7 @@ private fun ReadingClockButton(meter: SessionMeter, listening: Boolean, progress
             // Con la letra del sistema muy grande no cabe todo: la página del libro importa más que las de la sesión.
             when {
                 clock.waiting -> stringResource(R.string.reader_clock_start)
-                LocalDensity.current.fontScale > 1.5f -> clock.time
+                !showPages || LocalDensity.current.fontScale > 1.5f -> clock.time
                 else -> pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
             },
             color = color,

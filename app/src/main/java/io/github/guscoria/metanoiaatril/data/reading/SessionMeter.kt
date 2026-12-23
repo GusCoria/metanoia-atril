@@ -54,6 +54,17 @@ class SessionMeter(
     private var paused = false
     private var waiting = false
 
+    /** Si no es null, se enseña la suma y la pausa y «Empezar» valen para los dos medidores (docs/08, M-31). */
+    var joint: JointSession? = null
+
+    private val held: Boolean get() = joint?.paused ?: paused
+    private val unstarted: Boolean get() = waiting && joint?.started != true
+
+    private fun hold(value: Boolean) {
+        paused = value
+        joint?.paused = value
+    }
+
     private var page: Int? = null
 
     /** Página más avanzada desde el último salto: volver atrás y repetir páginas no las cuenta dos veces. */
@@ -68,7 +79,8 @@ class SessionMeter(
 
     fun resume() {
         active = true
-        if (!paused && !waiting) start()
+        joint?.touch(elapsed())
+        if (!held && !unstarted) start()
     }
 
     fun suspend() {
@@ -78,33 +90,41 @@ class SessionMeter(
 
     /** Empieza, pausa a mano o reanuda. Si ya se había parado por los diez minutos, reanuda con una sesión nueva. */
     fun togglePause() {
-        if (paused || waiting) {
+        if (held || unstarted) {
+            if (unstarted) joint?.started = true
             waiting = false
             unpause()
         } else if (isIdle()) {
             countTime()
         } else {
-            paused = true
+            hold(true)
             stop()
         }
     }
 
     /** Se pasó de pantalla dentro del capítulo: puede no cambiar la página del libro, que es de tamaño fijo. */
     fun onScreenTurned() {
-        if (resumesOnTurn && active && !waiting && !jumped) unpause()
+        if (resumesOnTurn && active && !unstarted && !jumped) unpause()
     }
 
     fun clock(): ReadingClock {
         val idle = isIdle()
         val current = if (running && !idle) elapsed() - lastActivity else 0L
-        val minutes = ((session?.durationMs ?: 0L) + current) / 60_000L
-        return ReadingClock(minutes.toInt(), session?.pages ?: 0, paused || idle, waiting)
+        val duration = (joint?.durationMs ?: session?.durationMs ?: 0L) + current
+        // Con tiempo ya sumado, «Empezar» parecería un reinicio: se enseña en pausa.
+        val stillWaiting = unstarted && (joint == null || duration == 0L)
+        return ReadingClock(
+            minutes = (duration / 60_000L).toInt(),
+            pages = joint?.pages ?: session?.pages ?: 0,
+            paused = held || idle || (unstarted && !stillWaiting),
+            waiting = stillWaiting,
+        )
     }
 
     private fun isIdle() = running && elapsed() - lastActivity >= IDLE_LIMIT_MS
 
     private fun unpause() {
-        paused = false
+        hold(false)
         if (active) start()
     }
 
@@ -112,6 +132,7 @@ class SessionMeter(
         if (running) return
         running = true
         val now = elapsed()
+        joint?.touch(now)
         if (session == null || now - lastActivity >= IDLE_LIMIT_MS) begin()
         lastActivity = now
     }
@@ -126,7 +147,7 @@ class SessionMeter(
     fun onMoved(newPage: Int?) {
         val previous = page
         if (newPage != null && previous != null && newPage != previous && abs(newPage - previous) <= MAX_STEP) onScreenTurned()
-        if (running) countTime()
+        if (running) countTime() else if (active) joint?.touch(elapsed())
         if (newPage == null) return
         val from = page
         page = newPage
@@ -136,6 +157,7 @@ class SessionMeter(
             furthest = newPage
         } else if (newPage > furthest) {
             session = session?.let { it.copy(pages = it.pages + newPage - furthest) }
+            joint?.addPages(furthest, newPage)
             furthest = newPage
             saveIfCounted()
         }
@@ -155,9 +177,11 @@ class SessionMeter(
         val gap = now - lastActivity
         lastActivity = now
         if (gap >= IDLE_LIMIT_MS) {
+            joint?.touch(now)
             begin()
         } else {
             session = session?.let { it.copy(durationMs = it.durationMs + gap) }
+            joint?.addTime(gap, now)
             saveIfCounted()
         }
     }

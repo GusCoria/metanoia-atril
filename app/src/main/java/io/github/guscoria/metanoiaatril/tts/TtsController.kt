@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import io.github.guscoria.metanoiaatril.data.reading.JointSession
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -121,8 +122,9 @@ class TtsController @Inject constructor(
      * posible. Si [from] lleva texto, empieza en la frase que lo contiene; si no, al inicio de su párrafo.
      * También sirve para saltar a otro punto: sustituye a la lectura en curso. No se usa el go() del navegador
      * porque en Readium 3.4.0 mueve la voz sin actualizar su ubicación, y el resaltado se queda en el párrafo anterior.
+     * [joint]: la sesión del libro abierto si lo escuchado se suma a lo leído.
      */
-    suspend fun start(bookId: Long, publication: Publication, from: Locator?, play: Boolean = true): Boolean {
+    suspend fun start(bookId: Long, publication: Publication, from: Locator?, joint: JointSession?, play: Boolean = true): Boolean {
         val replaced = _session.value
         replaced?.navigator?.pause()
         // Sin esta comprobación se leería con una voz de otro idioma, o con una en línea, que envía el texto a un servidor.
@@ -178,6 +180,7 @@ class TtsController @Inject constructor(
             listeningMeter = repository.getBook(bookId)?.let { readingLog.meter(it.contentHash, SessionKind.LISTEN) }
             listeningBookId = bookId
         }
+        listeningMeter?.joint = joint
         // Saltar a otra frase no es empezar de nuevo: conserva la pausa a mano.
         if (newListening) listeningMeter?.arm(settingsRepository.settings.first().listeningClockManual)
         listeningMeter?.onJump()
@@ -245,6 +248,7 @@ class TtsController @Inject constructor(
     private suspend fun handleSleepTimer(navigator: AndroidTtsNavigator) = coroutineScope {
         launch {
             navigator.playback.map { it.playWhenReady }.distinctUntilChanged().collectLatest { playing ->
+                if (playing) sleepTimer.clearEnded()
                 while (playing) {
                     delay(1_000)
                     if (sleepTimer.onSecondPlayed()) navigator.pause()
@@ -323,6 +327,7 @@ class TtsController @Inject constructor(
         sessionJob = null
         listeningMeter?.suspend()
         sleepTimer.set(null)
+        sleepTimer.clearEnded()
         val current = _session.value ?: return
         _session.value = null
         current.navigator.close()

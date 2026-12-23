@@ -19,6 +19,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.font.FontStore
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import javax.inject.Inject
 import kotlin.math.abs
@@ -54,6 +56,7 @@ import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
@@ -74,6 +77,8 @@ class ReaderFragment : Fragment() {
     @Inject lateinit var settingsRepository: ReaderSettingsRepository
 
     @Inject lateinit var ttsController: TtsController
+
+    @Inject lateinit var fonts: FontStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val book = session.current
@@ -141,6 +146,7 @@ class ReaderFragment : Fragment() {
                 // Con otro total, es que se repaginó o cambió el capítulo: de eso se entera por la página del libro.
                 if (!movedByVoice() && previous.chapterPages == totalPages && previous.chapterPage?.let { abs(it - pageIndex - 1) } == 1) {
                     book.readingMeter.onScreenTurned()
+                    ttsController.sleepTimer.clearEnded()
                 }
                 book.progress.update { it.copy(chapterPage = pageIndex + 1, chapterPages = totalPages) }
             }
@@ -149,6 +155,16 @@ class ReaderFragment : Fragment() {
         // primera maquetación, el texto se repagina y la posición restaurada retrocede una página.
         configuration = EpubNavigatorFragment.Configuration().apply {
             shouldApplyInsetsPadding = false
+            // Todas, y no solo la elegida, para poder cambiarla sin volver a abrir: el WebView carga solo la que usa.
+            fonts.ids().forEach { id ->
+                addFontFamilyDeclaration(FontFamily(id)) {
+                    addFontFace {
+                        addSource(FontStore.fontUrl(id))
+                        // Es variable y tiene negrita propia. A las importadas se la imita el WebView, como la cursiva.
+                        if (id == FontStore.NEWSREADER) setFontWeight(200..800)
+                    }
+                }
+            }
             // Al 30 % de Readium los resaltados apenas se veían en los temas claros (docs/10, N-20). Afecta también a
             // la frase que lee la voz, que usa el mismo estilo.
             decorationTemplates = HtmlDecorationTemplates.defaultTemplates(alpha = HIGHLIGHT_ALPHA)
@@ -200,6 +216,8 @@ class ReaderFragment : Fragment() {
         super.onDestroyView()
     }
 
+    private var tapEdge = ReaderSettings().tapEdge
+
     /** Conecta el navegador con la app: toques, posición, ajustes y teclas de volumen. */
     private fun bind(navigator: EpubNavigatorFragment, book: OpenBook) {
         boundBook = book
@@ -227,7 +245,7 @@ class ReaderFragment : Fragment() {
                     val sentence = navigator.sentenceAt(event) ?: return@launch
                     book.picking.value = null
                     when (pick) {
-                        SentencePick.LISTEN -> ttsController.start(book.bookId, book.publication, sentence)
+                        SentencePick.LISTEN -> ttsController.start(book.bookId, book.publication, sentence, book.readingMeter.joint)
                         SentencePick.MARK -> repository.saveTtsPosition(book.bookId, sentence)
                     }
                 }
@@ -247,7 +265,11 @@ class ReaderFragment : Fragment() {
         )
         navigator.addInputListener(
             object : InputListener by directional {
-                override fun onTap(event: TapEvent): Boolean = book.preferences.scroll != true && directional.onTap(event)
+                // No el del adaptador: mide los bordes sobre el texto, sin los márgenes que lo rodean.
+                override fun onTap(event: TapEvent): Boolean {
+                    val left = IntArray(2).also(navigator.publicationView::getLocationInWindow)[0]
+                    return turnPageAt(left + event.point.x, navigator, book)
+                }
             },
         )
         navigator.addInputListener(FinishSwipeListener(navigator, book))
@@ -303,19 +325,23 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
+                launch { book.marginTaps.collect { onMarginTap(it, navigator, book) } }
                 launch { book.continueSelection.collectLatest { if (it) continueOnNextPage(navigator, book) } }
                 launch {
                     book.listenRequests.collect {
                         if (ttsController.session.value?.bookId == book.bookId) {
                             ttsController.togglePlayPause()
                         } else {
-                            ttsController.start(book.bookId, book.publication, listeningStart(navigator, book))
+                            ttsController.start(book.bookId, book.publication, listeningStart(navigator, book), book.readingMeter.joint)
                         }
                     }
                 }
                 launch {
                     navigator.currentLocator.collect { locator ->
                         book.lastLocator = locator
+                        // Otro capítulo, un salto o el modo continuo: onPageChanged solo ve las pantallas de un mismo capítulo.
+                        val page = locator.locations.position
+                        if (!movedByVoice() && page != null && page != book.progress.value.bookPage) ttsController.sleepTimer.clearEnded()
                         book.progress.update {
                             it.copy(
                                 totalProgression = locator.locations.totalProgression ?: it.totalProgression,
@@ -332,6 +358,7 @@ class ReaderFragment : Fragment() {
                 try {
                     settingsRepository.settings.collect { settings ->
                         accentTint = settings.theme.accent.toArgb()
+                        tapEdge = settings.tapEdge
                         val preferences = settings.toEpubPreferences()
                         val changed = preferences != book.preferences
                         // RF-LECT-009: el panel no hace perder la posición. Tras repaginar, Readium conserva la fracción
@@ -356,6 +383,27 @@ class ReaderFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /** Pasa de página si [x], medido en la ventana, cae en un borde (docs/08, M-29). */
+    private fun turnPageAt(x: Float, navigator: EpubNavigatorFragment, book: OpenBook): Boolean {
+        if (book.preferences.scroll == true) return false
+        val width = requireView().rootView.width
+        val toRight = when {
+            x <= width * tapEdge -> false
+            x >= width * (1 - tapEdge) -> true
+            else -> return false
+        }
+        val rtl = navigator.overflow.value.readingProgression == ReadingProgression.RTL
+        if (toRight != rtl) goForwardOrFinish(navigator, book) else navigator.goBackward()
+        return true
+    }
+
+    /** El margen lateral queda fuera del navegador: un toque ahí cuenta como los del texto. */
+    private fun onMarginTap(x: Float, navigator: EpubNavigatorFragment, book: OpenBook) {
+        if (book.selecting.value || book.picking.value != null) return
+        if (book.tappedHighlight.getAndUpdate { null } != null) return
+        if (!turnPageAt(x, navigator, book)) book.centerTaps.tryEmit(Unit)
     }
 
     /** Toques y teclas: pasa de página o, si ya se está al final del libro, lo da por terminado. */
@@ -438,7 +486,7 @@ class ReaderFragment : Fragment() {
             val chapterStart = navigator.firstVisibleElementLocator()?.copy(text = Locator.Text()) ?: return
             // Si la voz estaba en pausa, sigue en pausa.
             val play = speech.navigator.playback.value.playWhenReady
-            ttsController.start(book.bookId, book.publication, chapterStart, play)
+            ttsController.start(book.bookId, book.publication, chapterStart, book.readingMeter.joint, play)
         } finally {
             jumping = false
         }

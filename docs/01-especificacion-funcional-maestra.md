@@ -333,7 +333,7 @@ Si una fuente está en uso, se solicitará seleccionar otra antes de eliminarla.
 
 No se contempla modificar individualmente el peso de la fuente.
 
-> **Alcance (2026-12-17):** la importación y eliminación de fuentes TTF/OTF se pospone a una fase posterior. Las familias predeterminadas son: la del libro, Serif, Sans serif, OpenDyslexic, AccessibleDfA e iA Writer Duo (incluidas en Readium).
+> **Alcance (2026-12-17):** la importación y eliminación de fuentes TTF/OTF se pospone a una fase posterior (**hecha en la 0.3.11**, 2026-12-22; `08`, M-24). Las familias predeterminadas son: la del libro, Serif, Sans serif, OpenDyslexic, AccessibleDfA e iA Writer Duo (incluidas en Readium).
 
 RF-LECT-007. Espaciado y márgenes
 

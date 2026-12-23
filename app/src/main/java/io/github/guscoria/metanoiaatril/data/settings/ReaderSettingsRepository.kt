@@ -29,9 +29,13 @@ class ReaderSettingsRepository @Inject constructor(
     private fun Preferences.toReaderSettings(): ReaderSettings {
         val d = ReaderSettings()
         val voices = this[TTS_VOICES]?.toPairs() ?: d.ttsVoices
+        val imported = this[IMPORTED_FONTS]?.toPairs() ?: d.importedFonts
         return ReaderSettings(
             fontSize = this[FONT_SIZE] ?: d.fontSize,
-            font = enumOrDefault(this[FONT], d.font),
+            // Una letra que ya no existe vuelve a la del libro.
+            font = this[FONT]?.takeIf { id -> id in imported || ReaderFont.entries.any { it.name == id } } ?: d.font,
+            pinnedFonts = this[PINNED_FONTS] ?: d.pinnedFonts,
+            importedFonts = imported,
             lineHeight = this[LINE_HEIGHT] ?: d.lineHeight,
             paragraphSpacing = this[PARAGRAPH_SPACING] ?: d.paragraphSpacing,
             paragraphIndent = this[PARAGRAPH_INDENT] ?: d.paragraphIndent,
@@ -47,6 +51,7 @@ class ReaderSettingsRepository @Inject constructor(
             columns = enumOrDefault(this[COLUMNS], d.columns),
             theme = enumOrDefault(this[THEME], d.theme),
             scroll = this[SCROLL] ?: d.scroll,
+            tapEdge = this[TAP_EDGE] ?: d.tapEdge,
             orientation = enumOrDefault(this[ORIENTATION], d.orientation),
             keepScreenOn = this[KEEP_SCREEN_ON] ?: d.keepScreenOn,
             distractionFree = this[DISTRACTION_FREE] ?: d.distractionFree,
@@ -55,6 +60,7 @@ class ReaderSettingsRepository @Inject constructor(
             touchSounds = this[TOUCH_SOUNDS] ?: d.touchSounds,
             readingClockManual = this[READING_CLOCK_MANUAL] ?: d.readingClockManual,
             listeningClockManual = this[LISTENING_CLOCK_MANUAL] ?: d.listeningClockManual,
+            sumListening = this[SUM_LISTENING] ?: d.sumListening,
             ttsSpeed = this[TTS_SPEED] ?: d.ttsSpeed,
             ttsPitch = this[TTS_PITCH] ?: d.ttsPitch,
             ttsVoices = voices,
@@ -67,7 +73,9 @@ class ReaderSettingsRepository @Inject constructor(
 
     private fun MutablePreferences.write(s: ReaderSettings) {
         this[FONT_SIZE] = s.fontSize
-        this[FONT] = s.font.name
+        this[FONT] = s.font
+        this[PINNED_FONTS] = s.pinnedFonts
+        this[IMPORTED_FONTS] = s.importedFonts.toStrings()
         this[LINE_HEIGHT] = s.lineHeight
         this[PARAGRAPH_SPACING] = s.paragraphSpacing
         this[PARAGRAPH_INDENT] = s.paragraphIndent
@@ -83,6 +91,7 @@ class ReaderSettingsRepository @Inject constructor(
         this[COLUMNS] = s.columns.name
         this[THEME] = s.theme.name
         this[SCROLL] = s.scroll
+        this[TAP_EDGE] = s.tapEdge
         this[ORIENTATION] = s.orientation.name
         this[KEEP_SCREEN_ON] = s.keepScreenOn
         this[DISTRACTION_FREE] = s.distractionFree
@@ -91,6 +100,7 @@ class ReaderSettingsRepository @Inject constructor(
         this[TOUCH_SOUNDS] = s.touchSounds
         this[READING_CLOCK_MANUAL] = s.readingClockManual
         this[LISTENING_CLOCK_MANUAL] = s.listeningClockManual
+        this[SUM_LISTENING] = s.sumListening
         this[TTS_SPEED] = s.ttsSpeed
         this[TTS_PITCH] = s.ttsPitch
         this[TTS_VOICES] = s.ttsVoices.toStrings()
@@ -110,6 +120,8 @@ class ReaderSettingsRepository @Inject constructor(
     private companion object {
         val FONT_SIZE = doublePreferencesKey("reader_font_size")
         val FONT = stringPreferencesKey("reader_font")
+        val PINNED_FONTS = stringSetPreferencesKey("reader_pinned_fonts")
+        val IMPORTED_FONTS = stringSetPreferencesKey("reader_imported_fonts")
         val LINE_HEIGHT = doublePreferencesKey("reader_line_height")
         val PARAGRAPH_SPACING = doublePreferencesKey("reader_paragraph_spacing")
         val PARAGRAPH_INDENT = doublePreferencesKey("reader_paragraph_indent")
@@ -125,6 +137,7 @@ class ReaderSettingsRepository @Inject constructor(
         val COLUMNS = stringPreferencesKey("reader_columns")
         val THEME = stringPreferencesKey("reader_theme")
         val SCROLL = booleanPreferencesKey("reader_scroll")
+        val TAP_EDGE = doublePreferencesKey("reader_tap_edge")
         val ORIENTATION = stringPreferencesKey("reader_orientation")
         val KEEP_SCREEN_ON = booleanPreferencesKey("reader_keep_screen_on")
         val DISTRACTION_FREE = booleanPreferencesKey("reader_distraction_free")
@@ -133,6 +146,7 @@ class ReaderSettingsRepository @Inject constructor(
         val TOUCH_SOUNDS = booleanPreferencesKey("touch_sounds")
         val READING_CLOCK_MANUAL = booleanPreferencesKey("reading_clock_manual")
         val LISTENING_CLOCK_MANUAL = booleanPreferencesKey("listening_clock_manual")
+        val SUM_LISTENING = booleanPreferencesKey("sum_listening")
         val TTS_SPEED = doublePreferencesKey("tts_speed")
         val TTS_PITCH = doublePreferencesKey("tts_pitch")
         val TTS_VOICES = stringSetPreferencesKey("tts_voices")

@@ -68,6 +68,8 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
+import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.settings.FontsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
@@ -85,6 +87,9 @@ sealed interface Route {
 
     /** Ajustes > Voz. */
     data object VoiceSettings : Route
+
+    /** Ajustes > Letra. */
+    data object FontSettings : Route
 
     /** Ajustes > Lectura. */
     data object ReadingSettings : Route
@@ -117,6 +122,7 @@ internal fun Route.key(): String = when (this) {
     Route.Settings -> "settings"
     Route.Appearance -> "appearance"
     Route.VoiceSettings -> "voice"
+    Route.FontSettings -> "fonts"
     Route.ReadingSettings -> "reading"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
@@ -132,6 +138,7 @@ internal fun routeOf(key: String): Route {
         "settings" -> Route.Settings
         "appearance" -> Route.Appearance
         "voice" -> Route.VoiceSettings
+        "fonts" -> Route.FontSettings
         "reading" -> Route.ReadingSettings
         "trash" -> Route.Trash
         "collections" -> Route.Collections
@@ -292,11 +299,15 @@ private fun Screens(
                     hiltViewModel<SettingsViewModel>(),
                     onOpenAppearance = dropUnlessResumed { open(Route.Appearance) },
                     onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
+                    onOpenFonts = dropUnlessResumed { open(Route.FontSettings) },
                     onOpenReading = dropUnlessResumed { open(Route.ReadingSettings) },
                 )
             }
             entry<Route.VoiceSettings> {
                 VoiceSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
+            }
+            entry<Route.FontSettings> {
+                FontSettingsScreen(hiltViewModel<FontsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.ReadingSettings> {
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
@@ -327,6 +338,7 @@ private fun Screens(
                     onOpenNote = { id -> open(Route.Note(id)) },
                     onNewNote = { id -> open(Route.Note(id, isNew = true)) },
                     onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
+                    onOpenFonts = dropUnlessResumed { open(Route.FontSettings) },
                 )
             }
         },

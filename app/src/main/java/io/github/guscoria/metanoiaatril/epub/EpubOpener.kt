@@ -3,12 +3,16 @@ package io.github.guscoria.metanoiaatril.epub
 import android.content.Context
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.guscoria.metanoiaatril.data.font.FontStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.AssetRetriever
+import org.readium.r2.shared.util.data.Container
 import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.http.DefaultHttpClient
+import org.readium.r2.shared.util.resource.Resource
 import org.readium.r2.shared.util.toAbsoluteUrl
 import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
@@ -30,7 +34,7 @@ sealed interface EpubOpenResult {
 
 /** Abre EPUB con Readium. Único punto de la app que conoce los detalles de apertura de Readium. */
 @Singleton
-class EpubOpener @Inject constructor(@ApplicationContext context: Context) {
+class EpubOpener @Inject constructor(@ApplicationContext context: Context, private val fonts: FontStore) {
     // Readium exige un HttpClient aunque solo abramos archivos locales; la app no tiene permiso INTERNET.
     private val httpClient = DefaultHttpClient()
     private val assetRetriever = AssetRetriever(context.contentResolver, httpClient)
@@ -57,7 +61,10 @@ class EpubOpener @Inject constructor(@ApplicationContext context: Context) {
             }
         }
         // El onCreatePublication del constructor no sirve: Readium 3.4.0 no lo llama y ejecuta este dos veces.
-        val opened = publicationOpener.open(asset, allowUserInteraction = false, onCreatePublication = { fitPagesToScreen() })
+        val opened = publicationOpener.open(asset, allowUserInteraction = false, onCreatePublication = {
+            fitPagesToScreen()
+            container = WithFonts(container, fonts)
+        })
         val publication = opened.getOrElse { error ->
             asset.close()
             return when (error) {
@@ -71,4 +78,9 @@ class EpubOpener @Inject constructor(@ApplicationContext context: Context) {
         }
         return EpubOpenResult.Success(publication)
     }
+}
+
+/** Readium solo sirve a las páginas los archivos del libro y los de la app: las letras se añaden a los del libro. */
+private class WithFonts(private val book: Container<Resource>, private val fonts: FontStore) : Container<Resource> by book {
+    override fun get(url: Url): Resource? = fonts.resource(url) ?: book[url]
 }

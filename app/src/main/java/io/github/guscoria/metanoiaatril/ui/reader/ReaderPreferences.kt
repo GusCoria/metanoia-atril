@@ -48,7 +48,7 @@ fun ReaderSettings.toEpubPreferences(): EpubPreferences {
         // La base clara u oscura decide el filtro de imágenes y los colores secundarios de Readium.
         theme = if (palette.isDark) Theme.DARK else Theme.LIGHT,
         fontSize = fontSize,
-        fontFamily = font.readiumFamily,
+        fontFamily = readiumFamily(font),
         lineHeight = lineHeight,
         paragraphSpacing = paragraphSpacing,
         paragraphIndent = paragraphIndent,
@@ -69,12 +69,13 @@ fun ReaderSettings.toEpubPreferences(): EpubPreferences {
 
 private const val READIUM_PAGE_MARGINS = 1.0
 
-private val ReaderFont.readiumFamily: FontFamily?
-    get() = when (this) {
-        ReaderFont.ORIGINAL -> null
-        ReaderFont.SERIF -> FontFamily.SERIF
-        ReaderFont.SANS_SERIF -> FontFamily.SANS_SERIF
-        ReaderFont.OPEN_DYSLEXIC -> FontFamily.OPEN_DYSLEXIC
-        ReaderFont.ACCESSIBLE_DFA -> FontFamily.ACCESSIBLE_DFA
-        ReaderFont.IA_WRITER_DUOSPACE -> FontFamily.IA_WRITER_DUOSPACE
-    }
+private fun readiumFamily(font: String): FontFamily? = when (font) {
+    ReaderFont.ORIGINAL.name -> null
+    ReaderFont.SERIF.name -> FontFamily.SERIF
+    ReaderFont.SANS_SERIF.name -> FontFamily.SANS_SERIF
+    ReaderFont.OPEN_DYSLEXIC.name -> FontFamily.OPEN_DYSLEXIC
+    ReaderFont.ACCESSIBLE_DFA.name -> FontFamily.ACCESSIBLE_DFA
+    ReaderFont.IA_WRITER_DUOSPACE.name -> FontFamily.IA_WRITER_DUOSPACE
+    // Newsreader y las importadas, declaradas en ReaderFragment con su identificador.
+    else -> FontFamily(font)
+}

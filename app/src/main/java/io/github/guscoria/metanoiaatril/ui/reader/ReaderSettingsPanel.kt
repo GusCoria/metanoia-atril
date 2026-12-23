@@ -1,25 +1,32 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
@@ -31,18 +38,27 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
@@ -74,12 +90,13 @@ fun ReaderSettingsPanel(
     /** Idioma del libro. */
     language: Locale,
     onOpenVoices: () -> Unit,
+    onOpenFonts: () -> Unit,
     onDismiss: () -> Unit,
     /** En horizontal: panel lateral de toda la altura (S-6). */
     side: Boolean = false,
 ) {
-    // Estado local (no saveable): el panel siempre vuelve a abrir en Texto.
-    var tab by remember { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
+    // Se conserva al girar y al volver de Ajustes. Cerrar el panel la olvida: siempre vuelve a abrir en Texto.
+    var tab by rememberSaveable { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
     ReaderSheet(onDismiss, PANEL_MAX_HEIGHT_FRACTION, side, expandable = true) {
         val tabs = @Composable {
             SettingsTab.entries.forEach { entry ->
@@ -103,7 +120,7 @@ fun ReaderSettingsPanel(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (SettingsTab.entries[tab]) {
-                SettingsTab.TEXT -> TextSettings(settings, onChange)
+                SettingsTab.TEXT -> TextSettings(settings, onChange, onOpenFonts)
                 SettingsTab.LAYOUT -> LayoutSettings(settings, onChange)
                 SettingsTab.DISPLAY -> DisplaySettings(settings, onChange)
                 SettingsTab.VOICE -> VoiceSettings(settings, language, onChange, onOpenVoices)
@@ -116,15 +133,20 @@ private const val PANEL_MAX_HEIGHT_FRACTION = 0.45f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TextSettings(s: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit) {
+private fun TextSettings(s: ReaderSettings, onChange: ((ReaderSettings) -> ReaderSettings) -> Unit, onOpenFonts: () -> Unit) {
     // El tamaño y la familia funcionan también con los estilos del libro; el resto los desactiva (ver ReaderSettings).
     SettingSlider(R.string.settings_font_size, s.fontSize, 0.5..3.0, ::percent) { v -> onChange { it.copy(fontSize = v) } }
     Label(R.string.settings_font)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReaderFont.entries.forEach { font ->
-            FilterChip(selected = s.font == font, onClick = { onChange { it.copy(font = font) } }, label = { Text(stringResource(font.label)) })
+        (listOf(ReaderFont.ORIGINAL.name) + s.offeredFonts()).forEach { font ->
+            FilterChip(
+                selected = s.font == font,
+                onClick = { onChange { it.copy(font = font) } },
+                label = { Text(fontName(font, s), fontFamily = rememberFontFamily(font)) },
+            )
         }
     }
+    TextButton(onClick = onOpenFonts) { Text(stringResource(R.string.settings_fonts_more)) }
     val text = { change: (ReaderSettings) -> ReaderSettings -> onChange { it.withTextOverride(change) } }
     SettingSlider(R.string.settings_line_height, s.lineHeight, 1.0..2.5, ::decimal) { v -> text { it.copy(lineHeight = v) } }
     SettingSlider(R.string.settings_paragraph_spacing, s.paragraphSpacing, 0.0..2.0, ::decimal) { v -> text { it.copy(paragraphSpacing = v) } }
@@ -181,6 +203,16 @@ private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Re
     Choice(listOf(false, true), s.scroll, { if (it) R.string.settings_mode_scroll else R.string.settings_mode_paginated }) { scroll ->
         onChange { it.copy(scroll = scroll) }
     }
+    if (s.scroll) {
+        Label(R.string.settings_tap_edge)
+        Detail(R.string.settings_tap_edge_scroll)
+    } else {
+        SettingSlider(
+            R.string.settings_tap_edge, s.tapEdge, 0.1..0.3, ::percent,
+            steps = 3, // De 5 en 5 %.
+            preview = { TapEdgePreview(it.toFloat()) },
+        ) { v -> onChange { it.copy(tapEdge = (v * 100).roundToInt() / 100.0) } }
+    }
     Label(R.string.settings_orientation)
     Choice(ReaderOrientation.entries, s.orientation, { it.label }) { orientation -> onChange { it.copy(orientation = orientation) } }
     SettingSwitch(R.string.settings_keep_screen_on, s.keepScreenOn) { checked -> onChange { it.copy(keepScreenOn = checked) } }
@@ -193,6 +225,38 @@ private fun DisplaySettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Re
     SettingSwitch(R.string.settings_volume_keys, s.volumeKeys) { checked -> onChange { it.copy(volumeKeys = checked) } }
 }
 
+/** La página a lo ancho, con sus dos bordes marcados: cambia mientras se mueve el deslizador (docs/08, M-29). */
+@Composable
+private fun TapEdgePreview(edge: Float) {
+    val colors = MaterialTheme.colorScheme
+    val lines = colors.onBackground.copy(alpha = 0.15f)
+    Row(
+        Modifier
+            .padding(top = 4.dp)
+            .fillMaxWidth()
+            .height(112.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.background)
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(12.dp))
+            .drawBehind {
+                val gap = size.height / 7
+                repeat(6) { drawRect(lines, Offset(gap, gap * (it + 0.8f)), Size(size.width - 2 * gap, gap * 0.4f)) }
+            }
+            .clearAndSetSemantics {}, // El porcentaje del deslizador ya lo dice.
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val side = Modifier.weight(edge).fillMaxHeight().background(colors.primary.copy(alpha = 0.3f)).wrapContentSize()
+        Icon(painterResource(R.drawable.ic_chevron_right), null, side.rotate(180f), tint = colors.primary)
+        Text(
+            stringResource(R.string.settings_tap_edge_center),
+            Modifier.weight(1 - 2 * edge).wrapContentWidth().background(colors.background, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Icon(painterResource(R.drawable.ic_chevron_right), null, side, tint = colors.primary)
+    }
+    Detail(R.string.settings_tap_edge_detail)
+}
+
 /** Deslizador que aplica el valor al soltarlo: cada cambio repagina el libro, no conviene hacerlo en cada fotograma. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -201,13 +265,16 @@ internal fun SettingSlider(
     value: Double,
     range: ClosedFloatingPointRange<Double>,
     format: (Double) -> String,
+    steps: Int = 0,
+    /** Recibe el valor mientras se mueve. */
+    preview: @Composable (Double) -> Unit = {},
     onCommit: (Double) -> Unit,
 ) {
     var current by remember(value) { mutableFloatStateOf(value.toFloat()) }
     val interaction = remember { MutableInteractionSource() }
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth()) {
+            Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Text(format(current.toDouble()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
@@ -215,15 +282,17 @@ internal fun SettingSlider(
             onValueChange = { current = it },
             onValueChangeFinished = { onCommit(current.toDouble()) },
             valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+            steps = steps,
             interactionSource = interaction,
             thumb = { SliderDefaults.Thumb(interaction, thumbSize = DpSize(6.dp, 26.dp)) },
             track = { SliderDefaults.Track(it, Modifier.height(5.dp), drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
         )
+        preview(current.toDouble())
     }
 }
 
 @Composable
-private fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes detail: Int? = null, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes detail: Int? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -278,16 +347,6 @@ private fun percent(value: Double) = "${(value * 100).roundToInt()} %"
 private fun decimal(value: Double) = "%.1f".format(value)
 
 private fun dp(value: Double) = "${value.roundToInt()} dp"
-
-private val ReaderFont.label: Int
-    get() = when (this) {
-        ReaderFont.ORIGINAL -> R.string.font_original
-        ReaderFont.SERIF -> R.string.font_serif
-        ReaderFont.SANS_SERIF -> R.string.font_sans_serif
-        ReaderFont.OPEN_DYSLEXIC -> R.string.font_open_dyslexic
-        ReaderFont.ACCESSIBLE_DFA -> R.string.font_accessible_dfa
-        ReaderFont.IA_WRITER_DUOSPACE -> R.string.font_ia_writer
-    }
 
 private val ColumnMode.label: Int
     get() = when (this) {

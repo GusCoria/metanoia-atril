@@ -35,4 +35,14 @@ class ReaderSettingsTest {
         assertEquals(mapOf("a" to "Lucía"), named.voiceNames)
         assertEquals(emptyMap<String, String>(), named.withVoiceName("a", " ").voiceNames)
     }
+
+    @Test
+    fun `dejar de fijar o eliminar la letra en uso elige otra`() {
+        val own = ReaderSettings().withFontName("mia.ttf", " Mía ").withFontPinned("mia.ttf", pinned = true).copy(font = "mia.ttf")
+        assertEquals(mapOf("mia.ttf" to "Mía"), own.importedFonts)
+        assertEquals(ReaderFont.ORIGINAL.name, own.withFontPinned("mia.ttf", pinned = false).font)
+        assertEquals("mia.ttf", own.withFontPinned("SERIF", pinned = false).font)
+        assertEquals(ReaderSettings(font = "SERIF"), own.withoutFont("mia.ttf", "SERIF"))
+        assertEquals("SERIF", own.copy(font = "SERIF").withoutFont("mia.ttf", "ORIGINAL").font)
+    }
 }
