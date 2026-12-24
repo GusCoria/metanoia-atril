@@ -1,9 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.settings
 
-import android.net.Uri
 import android.text.format.Formatter
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -39,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +49,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFile
 import io.github.guscoria.metanoiaatril.data.backup.BackupNotice
-import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
 import io.github.guscoria.metanoiaatril.ui.Bird
+import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
+import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.library.Option
 import io.github.guscoria.metanoiaatril.ui.newSharedFile
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
@@ -67,7 +65,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** Ajustes > Copias de seguridad: las manuales, en la carpeta que elija el usuario (RF-BCK-004, docs/12). */
+/** Ajustes > Copias de seguridad: las manuales, en `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
 @Composable
 fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -77,20 +75,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     var optionsFor by remember { mutableStateOf<BackupFile?>(null) }
     var deleting by remember { mutableStateOf<BackupFile?>(null) }
-    // Guardado: Android puede cerrar la app mientras se elige la carpeta.
-    var createAfterPicking by rememberSaveable { mutableStateOf(false) }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) {
-            // Permiso persistente: sin él la carpeta deja de ser accesible al reiniciar la app.
-            context.contentResolver.takePersistableUriPermission(uri, BookFiles.TREE_PERMISSIONS)
-            viewModel.setFolder(uri, createAfterPicking)
-        }
-    }
-
-    fun pick(thenCreate: Boolean) {
-        createAfterPicking = thenCreate
-        pickFolder.launch(null)
-    }
+    val create = rememberWithFolder(action = viewModel::create)
 
     val snackbar = remember { SnackbarHostState() }
     val created = stringResource(R.string.backup_created)
@@ -117,17 +102,18 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                     R.drawable.ic_collections,
                     R.string.backup_folder,
                     when {
-                        folder.uri == null -> stringResource(R.string.backup_folder_none)
-                        folder.copies == null -> stringResource(R.string.backup_folder_unavailable)
-                        else -> folderLabel(folder.uri)
+                        folder.uri == null -> stringResource(R.string.folder_none)
+                        folder.copies == null -> stringResource(R.string.folder_unavailable)
+                        else -> "${folderLabel(folder.uri)}/${AtrilFolder.BACKUPS}"
                     },
-                ) { pick(thenCreate = false) }
+                    onClick = null,
+                )
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Detail(R.string.backup_not_encrypted)
                     if (creating) {
                         Creating(onCancel = viewModel::cancel)
                     } else {
-                        Button(onClick = { if (folder.copies == null) pick(thenCreate = true) else viewModel.create() }) {
+                        Button(onClick = create) {
                             Text(stringResource(R.string.backup_create))
                         }
                     }

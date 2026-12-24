@@ -1,19 +1,9 @@
 package io.github.guscoria.metanoiaatril.data.book
 
-import android.content.ContentResolver
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.ProviderInfo
-import android.database.Cursor
-import android.database.MatrixCursor
 import android.database.sqlite.SQLiteFullException
-import android.os.CancellationSignal
-import android.os.ParcelFileDescriptor
-import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
-import android.provider.DocumentsProvider
-import android.system.ErrnoException
-import android.system.OsConstants
+import androidx.core.net.toUri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,14 +14,12 @@ import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import io.github.guscoria.metanoiaatril.ui.library.ImportedNotice
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
 import java.io.File
-import java.io.FileNotFoundException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -52,8 +41,9 @@ import org.junit.runner.RunWith
 class BookFolderLinkTest {
     private val target = InstrumentationRegistry.getInstrumentation().targetContext
     private val dir = File(target.cacheDir, "folder-link-test")
-    private val shared = File(dir, "carpeta")
-    private val provider = FolderProvider(shared)
+    private val root = File(dir, "metanoia-atril")
+    private val shared = File(root, "libros")
+    private val provider = FolderProvider(root)
     private val settingsScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private lateinit var database: AtrilDatabase
     private lateinit var dao: BookDao
@@ -65,17 +55,7 @@ class BookFolderLinkTest {
     fun setUp() = runBlocking {
         dir.deleteRecursively()
         shared.mkdirs()
-        provider.attachInfo(
-            target,
-            ProviderInfo().apply {
-                authority = FolderProvider.AUTHORITY
-                exported = true
-                grantUriPermissions = true
-                readPermission = android.Manifest.permission.MANAGE_DOCUMENTS
-                writePermission = android.Manifest.permission.MANAGE_DOCUMENTS
-            },
-        )
-        val resolver = ContentResolver.wrap(provider)
+        val resolver = provider.resolver(target)
         val context = object : ContextWrapper(target) {
             override fun getFilesDir() = File(dir, "files").apply { mkdirs() }
             override fun getCacheDir() = File(dir, "cache").apply { mkdirs() }
@@ -87,7 +67,8 @@ class BookFolderLinkTest {
         files = BookFiles(context)
         val store = PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") }
         val settings = StorageSettings(store)
-        settings.setDestination(BookDestination.ExternalFolder(DocumentsContract.buildTreeDocumentUri(FolderProvider.AUTHORITY, FolderProvider.ROOT)))
+        assertTrue(AtrilFolder(settings, files).use(provider.tree))
+        assertTrue(File(root, "otra").mkdir())
         val opener = EpubOpener(context, FontStore(context, files))
         folder = BookFolder(context, settings, dao, database.folderFileDao(), files, opener)
         viewModel = LibraryViewModel(
@@ -171,7 +152,7 @@ class BookFolderLinkTest {
         val book = linked("Niebla")
         provider.fullAt = "Niebla.epub"
 
-        viewModel.moveBook(book, BookDestination.Private)
+        viewModel.moveBook(book, provider.uri("otra"))
 
         assertEquals(R.string.move_no_space, withTimeout(10_000) { viewModel.notice.first { it != null } })
         assertNotMoved(book)
@@ -184,8 +165,26 @@ class BookFolderLinkTest {
             override suspend fun updateFile(id: Long, fileUri: String, location: StorageLocation): Unit = throw SQLiteFullException()
         }
 
-        assertEquals(MoveResult.NO_SPACE, BookMover(full, files).move(book, BookDestination.Private))
+        assertEquals(MoveResult.NO_SPACE, BookMover(full, files).move(book, provider.uri("otra")))
         assertNotMoved(book)
+    }
+
+    @Test
+    fun moverDesdeDentroDeAtrilALibros() = runBlocking {
+        val old = File(dir, "privado.epub").apply { writeEpub("Niebla", "Autora", "Texto.") }
+        insert(old.inputStream().use(ContentHasher::hash), "Niebla")
+        dao.updateFile(dao.getAll().single().id, old.toUri().toString(), StorageLocation.PRIVATE)
+        val book = dao.getAll().single()
+        assertFalse(viewModel.isInBooksFolder(book))
+
+        viewModel.moveToBooksFolder(book)
+
+        assertEquals(R.string.move_done, withTimeout(10_000) { viewModel.notice.first { it != null } })
+        val moved = dao.getAll().single()
+        assertEquals(StorageLocation.EXTERNAL to File(shared, "Niebla.epub"), moved.storageLocation to provider.file(moved.fileUri.toUri()))
+        assertFalse(old.exists())
+        assertTrue(viewModel.isInBooksFolder(moved))
+        assertEquals(0.4, moved.progression, 0.0)
     }
 
     private suspend fun linked(title: String): BookEntity {
@@ -194,11 +193,11 @@ class BookFolderLinkTest {
         return dao.getAll().single()
     }
 
-    /** El libro sigue en la carpeta y no queda ninguna copia, ni a medias, en la app. */
+    /** El libro sigue en la carpeta y no queda ninguna copia, ni a medias, en la app ni en el destino. */
     private suspend fun assertNotMoved(book: BookEntity) {
         assertEquals(book, dao.getAll().single())
         assertTrue(File(shared, "${book.title}.epub").exists())
-        assertEquals(emptyList<String>(), listOf("cache", "files/books").flatMap { File(dir, it).list().orEmpty().toList() })
+        assertEquals(emptyList<String>(), listOf("cache", "metanoia-atril/otra").flatMap { File(dir, it).list().orEmpty().toList() })
     }
 
     /** El EPUB en la carpeta y su libro en la biblioteca, como queda tras restaurar una copia: con progreso y sin archivo. */
@@ -214,43 +213,5 @@ class BookFolderLinkTest {
                 coverPath = null, storageLocation = StorageLocation.PRIVATE, fileUri = "", addedAt = 1, progression = 0.4,
             ),
         )
-    }
-
-    /** La carpeta [dir] vista como la ve Android. [opened]: cuántas veces se ha abierto cada archivo. */
-    private class FolderProvider(private val dir: File) : DocumentsProvider() {
-        val opened = sortedMapOf<String, Int>()
-
-        /** Al copiar este archivo no queda espacio. */
-        var fullAt: String? = null
-
-        override fun onCreate() = true
-
-        override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(emptyArray())
-
-        override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor = cursor(projection, listOf(documentId))
-
-        override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor =
-            cursor(projection, dir.list().orEmpty().sorted())
-
-        override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
-            if (documentId == fullAt) throw FileNotFoundException("write failed").apply { initCause(ErrnoException("write", OsConstants.ENOSPC)) }
-            opened.merge(documentId, 1, Int::plus)
-            return ParcelFileDescriptor.open(File(dir, documentId), ParcelFileDescriptor.MODE_READ_ONLY)
-        }
-
-        override fun isChildDocument(parentDocumentId: String, documentId: String) = parentDocumentId == ROOT
-
-        private fun cursor(projection: Array<out String>?, names: List<String>) = MatrixCursor(projection ?: arrayOf(Document.COLUMN_DOCUMENT_ID)).apply {
-            names.forEach { name ->
-                val file = File(dir, name)
-                newRow().add(Document.COLUMN_DOCUMENT_ID, name).add(Document.COLUMN_DISPLAY_NAME, name).add(Document.COLUMN_MIME_TYPE, BookFiles.EPUB_MIME)
-                    .add(Document.COLUMN_SIZE, file.length()).add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
-            }
-        }
-
-        companion object {
-            const val AUTHORITY = "io.github.guscoria.metanoiaatril.test.carpeta"
-            const val ROOT = "raiz"
-        }
     }
 }

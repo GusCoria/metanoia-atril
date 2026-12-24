@@ -75,6 +75,7 @@ import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
+import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.notes.SelectionBar
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 import kotlin.math.roundToInt
@@ -156,14 +157,16 @@ fun LibraryScreen(
         viewModel.import(uris)
     }
     val onPickFiles = { pickBooks.launch(arrayOf(BookFiles.EPUB_MIME, "application/octet-stream")) }
-    val hasFolder by viewModel.hasFolder.collectAsStateWithLifecycle()
+    val booksFolder by viewModel.booksFolder.collectAsStateWithLifecycle()
     val folderProgress by viewModel.folderProgress.collectAsStateWithLifecycle()
     val folderFindings by viewModel.folderFindings.collectAsStateWithLifecycle()
     // Al abrir la app y al volver a la biblioteca (docs/11, V-2).
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.searchFolder(manual = false) }
-    // Con una carpeta de libros, "Importar" ofrece también buscar en ella.
+    // Recién creada o elegida: puede traer libros de otra instalación.
+    LaunchedEffect(booksFolder) { if (booksFolder != null) viewModel.searchFolder(manual = false) }
+    // Buscar en `libros` o elegir archivos. Sin la carpeta, antes la pide (docs/11, K-1).
     var importMenu by remember { mutableStateOf(false) }
-    val onImport = { if (hasFolder) importMenu = true else onPickFiles() }
+    val onImport = rememberWithFolder { importMenu = true }
     val importOptions: @Composable () -> Unit = {
         DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
             DropdownMenuItem(

@@ -260,3 +260,20 @@ Textos de importar y falta de espacio (`12`, «Cambios de la 0.3.26»). No hace 
 ## Cambios del APK 0.3.27 (pasaron, usuario, 2026-12-24)
 Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.3.26: las pruebas 119 y 120 valen con este APK. Sin espacio ya se comprobó en el emulador; aquí basta ver que mover sigue igual.
 121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.
+
+## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130 sigue pendiente: no tiene tarjeta SD)
+La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.29.
+122. Abrir Atril: sale «Una carpeta para tus libros». «Crear carpeta» abre el selector de Android con el nombre `metanoia-atril` puesto. Pulsar «Guardar», «Usar esta carpeta» y «Permitir»: entra en la biblioteca, con todos tus libros. En el gestor de archivos están `metanoia-atril/libros` y `metanoia-atril/respaldos`.
+123. Importar un libro nuevo: el EPUB aparece en `libros` y se abre bien. Abrir también uno de los que ya tenías.
+124. Copiar un EPUB nuevo en `libros` con el gestor de archivos y volver a Atril: ofrece añadirlo.
+125. Mantener pulsado un libro que ya tenías › «Cambiar la ubicación del archivo» › «Mover a libros»: sale «Archivo movido.» y se abre donde ibas.
+126. Ajustes › Copias de seguridad › «Crear copia ahora»: el archivo está en `respaldos`. Tus copias anteriores ya no salen en la lista, pero siguen en su carpeta.
+127. Restaurar una copia › «Elegir un archivo» › una de las anteriores. Con solo mirar la vista previa no se guarda nada; al pulsar «Restaurar» aparece también en `respaldos`.
+128. Reiniciar el teléfono y abrir Atril: no vuelve a pedir la carpeta y los libros se abren.
+129. Con el gestor de archivos, cambiar el nombre de `metanoia-atril` y abrir Atril de nuevo: sale «No encuentro tu carpeta». «Ahora no» deja entrar. Pulsar «Importar»: vuelve a pedirla. Devolverle el nombre, «Elegirla otra vez», y todo sigue como estaba.
+130. Solo si tienes tarjeta SD: Ajustes › Carpeta de Atril › «Elegir otra…» y elegir una carpeta de la tarjeta: crea dentro `libros` y `respaldos`. Después volver a la de antes con «Elegir otra…».
+
+**Pedido por el usuario al probar (2026-12-24), sin hacer:**
+- **Menú de «Importar»** («Buscar libros nuevos» y «Elegir archivos…»): no se parece al resto de la app; que use el mismo estilo.
+- **«Ya tienes un libro parecido»** sale una vez por cada libro. Que sea una sola lista para elegir (cambia D-3 de `11`, que preguntaba uno por uno).
+- **Archivos movidos fuera de `libros` con el gestor:** el libro sigue en la biblioteca como si nada y al abrirlo sale «No encuentro este libro». El usuario pregunta cuál es la mejor forma de comprobar que los archivos estén. **Propuesta, por aprobar:** al revisar la carpeta, señalar esos libros con «Falta el archivo», como los que vienen de una copia.

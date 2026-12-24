@@ -11,7 +11,6 @@ import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.FolderFileDao
 import io.github.guscoria.metanoiaatril.data.db.FolderFileEntity
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
@@ -32,7 +31,7 @@ data class FolderBook(val file: FolderFileEntity, val similar: Boolean, val dele
 data class FolderFindings(val books: List<FolderBook>, val unreadable: Int, val linked: Int)
 
 /**
- * Busca libros nuevos en la carpeta elegida en Ajustes (docs/11, etapa 7), sin copiarlos ni modificarlos. También vuelve a
+ * Busca libros nuevos en `libros`, la carpeta de Atril (docs/11, etapa 7 y K-2), sin copiarlos ni modificarlos. También vuelve a
  * enlazar los libros cuyo archivo se renombró o se movió dentro de la carpeta (V-6).
  */
 @Singleton
@@ -55,10 +54,10 @@ class BookFolder @Inject constructor(
      * enteros, o archivos ya leídos de un libro que perdió el suyo. Sin espacio, lanza la excepción (isOutOfSpace).
      */
     suspend fun refresh(onProgress: (current: Int, total: Int) -> Unit): Int? = withContext(Dispatchers.IO) {
-        val folder = storageSettings.destination.first() as? BookDestination.ExternalFolder ?: return@withContext 0
+        val folder = storageSettings.folders.first()?.books ?: return@withContext 0
         val books = bookDao.getAll().filter { it.deletedAt == null }.associateBy { it.contentHash }
         val inUse = books.values.map { it.fileUri }.toSet()
-        val files = list(folder.treeUri)?.filter { it.uri.toString() !in inUse } ?: return@withContext null
+        val files = list(folder)?.filter { it.uri.toString() !in inUse } ?: return@withContext null
         val known = fileDao.getAll()
         val byUri = known.associateBy { it.uri }
         val dismissed = known.filter { it.dismissed }.map { it.hash }.toSet()
@@ -132,11 +131,11 @@ class BookFolder @Inject constructor(
     }
 
     /** Los .epub de la carpeta y sus subcarpetas; null si alguna no se pudo leer, para no dar por desaparecido nada. */
-    private fun list(treeUri: Uri): List<Listed>? {
+    private fun list(folder: Uri): List<Listed>? {
         val found = mutableListOf<Listed>()
-        val pending = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(treeUri)))
+        val pending = ArrayDeque(listOf(folder.folderId()))
         while (pending.isNotEmpty()) {
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, pending.removeFirst())
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, pending.removeFirst())
             try {
                 val cursor = context.contentResolver.query(children, COLUMNS, null, null, null) ?: return null
                 cursor.use {
@@ -148,7 +147,7 @@ class BookFolder @Inject constructor(
                             name.startsWith(".") -> Unit
                             it.getString(2) == Document.MIME_TYPE_DIR -> pending += id
                             name.endsWith(".epub", ignoreCase = true) -> found +=
-                                Listed(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, it.getLong(3), it.getLong(4))
+                                Listed(DocumentsContract.buildDocumentUriUsingTree(folder, id), name, it.getLong(3), it.getLong(4))
                         }
                     }
                 }

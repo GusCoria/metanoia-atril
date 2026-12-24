@@ -26,8 +26,11 @@
     <string name="library_delete_confirm">Eliminar</string>
     <string name="library_delete_file_failed">El libro se eliminó, pero no se pudo borrar su archivo.</string>
     <string name="move_title">Cambiar la ubicación del archivo</string>
-    <string name="move_detail">El archivo de «%1$s» está en: %2$s.\n\nAl elegir otro sitio se moverá ahí y se borrará del actual. Tu progreso y tus anotaciones no cambian.</string>
-    <string name="move_to_private">Mover a la app</string>
+    <string name="move_detail">El archivo de «%1$s» está %2$s.\n\nAl elegir otro sitio se moverá ahí y se borrará del actual. Tu progreso y tus anotaciones no cambian.</string>
+    <string name="move_from_app">dentro de Atril</string>
+    <string name="move_from_folder">en la carpeta %1$s</string>
+    <string name="move_to_books">Mover a libros</string>
+    <string name="move_choose_folder">Elegir carpeta…</string>
     <string name="move_in_progress">Moviendo el archivo…</string>
     <string name="move_done">Archivo movido.</string>
     <string name="move_old_left">Archivo movido, pero no se pudo borrar el anterior.</string>
@@ -38,7 +41,7 @@
     <string name="import_pick_files">Elegir archivos…</string>
     <string name="folder_search">Buscar libros nuevos</string>
     <string name="folder_in_progress">Revisando tu carpeta: %1$d de %2$d…</string>
-    <string name="folder_unavailable">No se puede leer tu carpeta de libros. Vuelve a elegirla en Ajustes.</string>
+    <string name="folder_unavailable">No se puede abrir la carpeta de Atril. Quizá se borró o cambió de sitio.</string>
     <string name="folder_no_space">No hay espacio suficiente para revisar tu carpeta de libros. Libera espacio y vuelve a intentarlo.</string>
     <string name="folder_nothing_new">No hay libros nuevos en tu carpeta.</string>
     <plurals name="folder_found">
@@ -64,7 +67,7 @@
     </plurals>
     <string name="recover_confirm">Recuperar</string>
     <string name="recover_none">No recuperar ninguna</string>
-    <string name="recover_later">Ahora no</string>
+    <string name="action_not_now">Ahora no</string>
     <string name="recover_untitled">Nota sin título</string>
     <string name="library_favorite">Favorito</string>
     <string name="library_favorite_add">Añadir a favoritos</string>
@@ -204,7 +207,7 @@
     <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
     <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>
     <string name="import_failure_damaged">El EPUB está dañado y no se puede abrir. El archivo original no se modificó.</string>
-    <string name="import_failure_destination">No se pudo guardar en la carpeta elegida. Comprueba que siga disponible o elige otra ubicación.</string>
+    <string name="import_failure_destination">No se pudo guardar en la carpeta de Atril. Comprueba que siga disponible y vuelve a importarlo.</string>
     <string name="import_failure_unexpected">Error inesperado al importar.</string>
     <string name="import_failure_no_space">No hay espacio suficiente para guardarlo. Libera espacio y vuelve a importarlo.</string>
 
@@ -246,7 +249,6 @@
     <string name="settings_sum_listening">Sumar la voz al tiempo leído</string>
     <string name="settings_sum_listening_detail">Cuando está apagado se cuentan aparte</string>
     <string name="settings_clock_note">Lo que no se cuenta tampoco entra en las estadísticas ni en las metas.</string>
-    <string name="settings_storage">Ubicación de los libros</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>
     <string name="settings_touch_sounds_detail">El clic de los botones. No afecta a la lectura en voz alta.</string>
     <string name="settings_mark_on_selection">Poner la marca al seleccionar texto</string>
@@ -254,15 +256,28 @@
     <string name="settings_themes_atril">Temas de Atril</string>
     <string name="settings_themes_more">Más temas</string>
 
-    <!-- Ubicación de los libros -->
-    <string name="storage_title">¿Dónde guardar los libros importados?</string>
-    <string name="storage_private">Almacenamiento privado de la app</string>
-    <string name="storage_private_detail">Solo Atril puede ver los archivos.</string>
-    <string name="storage_external">Carpeta que elijas</string>
-    <string name="storage_external_detail">Lo que importes se guarda ahí, y Atril te ofrece añadir los EPUB que tú dejes.</string>
-    <string name="storage_external_current">Carpeta actual: %1$s</string>
-    <string name="storage_choose_folder">Elegir carpeta…</string>
-    <string name="storage_scope_note">Los libros que ya tienes no se mueven. Para mover uno, mantenlo pulsado en la biblioteca.</string>
+    <!-- Carpeta de Atril (docs/11) -->
+    <string name="folder_title">Carpeta de Atril</string>
+    <string name="folder_none">Sin crear</string>
+    <string name="folder_books_detail">Los EPUB que importes</string>
+    <string name="folder_backups_detail">Tus copias de seguridad</string>
+    <string name="folder_first_title">Una carpeta para tus libros</string>
+    <string name="folder_first_text">Atril guarda tus libros y tus copias en una carpeta a la vista, en tu teléfono.</string>
+    <string name="folder_first_hint">Android te pedirá pulsar «Guardar», «Usar esta carpeta» y «Permitir».</string>
+    <string name="folder_create">Crear carpeta</string>
+    <string name="folder_have_it">Ya la tengo</string>
+    <string name="folder_permission_title">Falta un paso</string>
+    <string name="folder_permission_text">La carpeta ya está creada, pero Atril aún no puede usarla.</string>
+    <string name="folder_permission_hint">Pulsa «Usar esta carpeta» y después «Permitir».</string>
+    <string name="folder_give_permission">Dar permiso</string>
+    <string name="folder_lost_title">No encuentro tu carpeta</string>
+    <string name="folder_lost_text">Quizá se borró, cambió de sitio o de nombre, o Atril perdió el permiso.</string>
+    <string name="folder_lost_hint">Los libros que estaban dentro no se pueden abrir hasta que vuelva. Tu progreso y tus notas siguen guardados.</string>
+    <string name="folder_pick_again">Elegirla otra vez</string>
+    <string name="folder_create_new">Crear una nueva</string>
+    <string name="folder_failed">No se pudo usar esa carpeta. Comprueba que quede espacio o elige otra.</string>
+    <string name="folder_detail">Si dejas EPUB en «libros», Atril te ofrece añadirlos. Los libros que guardaste en otro sitio se siguen abriendo desde ahí.</string>
+    <string name="folder_pick_other">Elegir otra…</string>
 
     <!-- Copias de seguridad (docs/12) -->
     <string name="backup_title">Copias de seguridad</string>
@@ -271,8 +286,6 @@
     <string name="backup_content">Guardan tu progreso, notas, resaltados, colecciones con sus portadas, letras y ajustes. No guardan los EPUB.</string>
     <string name="backup_manual">Manuales</string>
     <string name="backup_folder">Carpeta</string>
-    <string name="backup_folder_none">Elige dónde guardarlas</string>
-    <string name="backup_folder_unavailable">No se puede abrir la carpeta. Elige otra.</string>
     <string name="backup_not_encrypted">Sin contraseña: quien tenga el archivo puede leer tus notas.</string>
     <string name="backup_create">Crear copia ahora</string>
     <string name="backup_creating">Creando y comprobando la copia…</string>
@@ -291,8 +304,8 @@
     <string name="backup_delete_text">La del %1$s se borrará de la carpeta y no se podrá recuperar. Tus datos en Atril no cambian.</string>
     <string name="backup_failed_title">No se creó la copia</string>
     <string name="backup_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
-    <string name="backup_failed_folder">No se puede escribir en la carpeta. Quizá se movió o se borró: elige otra.</string>
-    <string name="backup_failed">Algo falló al guardarla. Vuelve a intentarlo o elige otra carpeta.</string>
+    <string name="backup_failed_folder">No se puede escribir en la carpeta. Quizá se movió o se borró. Vuelve a intentarlo.</string>
+    <string name="backup_failed">Algo falló al guardarla. Vuelve a intentarlo.</string>
     <string name="backup_delete_failed_title">No se pudo eliminar la copia</string>
     <string name="backup_read_failed_title">No se pudo leer la copia</string>
     <string name="backup_file_unavailable">Quizá ya no está en la carpeta, o la carpeta no está disponible.</string>
@@ -304,6 +317,8 @@
     <string name="restore_in_folder">En la carpeta</string>
     <string name="restore_pick_file">Elegir un archivo</string>
     <string name="restore_pick_file_detail">Si la copia está en otro sitio</string>
+    <string name="restore_pick_file_kept">Al restaurarla se guarda también en respaldos</string>
+    <string name="restore_not_kept">No se pudo guardar esta copia en respaldos.</string>
     <string name="restore_checking">Comprobando la copia…</string>
     <string name="restore_working">Restaurando…</string>
     <string name="restore_copy_from">Copia del %1$s</string>

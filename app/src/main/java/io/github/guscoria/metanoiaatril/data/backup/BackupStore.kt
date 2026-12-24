@@ -3,7 +3,6 @@ package io.github.guscoria.metanoiaatril.data.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
@@ -38,13 +37,13 @@ import kotlinx.coroutines.withContext
 /** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. */
 data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long)
 
-/** La carpeta de las copias, si se ha elegido. [copies]: de la más reciente a la más antigua; null si no se puede leer. */
+/** `respaldos`, en la carpeta de Atril, si ya existe. [copies]: de la más reciente a la más antigua; null si no se puede leer. */
 data class BackupFolder(val uri: Uri?, val copies: List<BackupFile>?)
 
 /** Lo último que pasó y el usuario aún no ha visto. */
 enum class BackupNotice { CREATED, NO_SPACE, FOLDER_UNAVAILABLE, NOT_CREATED, NOT_DELETED, NOT_READ }
 
-/** Copias manuales en la carpeta que elija el usuario (RF-BCK-004, docs/12). */
+/** Copias manuales en `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
 @Singleton
 class BackupStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -55,7 +54,7 @@ class BackupStore @Inject constructor(
 ) {
     private val changes = MutableStateFlow(0)
 
-    val folder: Flow<BackupFolder> = combine(settings.backupFolder, changes) { uri, _ -> BackupFolder(uri, uri?.let(::list)) }
+    val folder: Flow<BackupFolder> = combine(settings.folders, changes) { folders, _ -> BackupFolder(folders?.backups, folders?.backups?.let(::list)) }
         .flowOn(Dispatchers.IO)
 
     private val _creating = MutableStateFlow(false)
@@ -65,8 +64,6 @@ class BackupStore @Inject constructor(
     val notice: StateFlow<BackupNotice?> = _notice.asStateFlow()
 
     private var job: Job? = null
-
-    suspend fun setFolder(uri: Uri) = settings.setBackupFolder(uri)
 
     fun dismissNotice() {
         _notice.value = null
@@ -104,14 +101,14 @@ class BackupStore @Inject constructor(
     }
 
     private suspend fun createNow(): BackupNotice {
-        val folder = settings.backupFolder.first() ?: return BackupNotice.FOLDER_UNAVAILABLE
+        val folder = settings.folders.first()?.backups ?: return BackupNotice.FOLDER_UNAVAILABLE
         val copy = File(context.cacheDir, "backup.zip")
         return try {
             archive.write(copy)
             check(BackupArchive.isIntact(copy)) { "La copia recién escrita no está completa" }
             // Hasta aquí se puede cancelar sin dejar nada en la carpeta.
             currentCoroutineContext().ensureActive()
-            save(copy, folder)
+            save(copy, folder, backupName(LocalDateTime.now()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -123,13 +120,12 @@ class BackupStore @Inject constructor(
     }
 
     /** Se escribe con otro nombre y solo se le da el suyo tras comprobarla: a medias nunca parece una copia (docs/03, §5.2). */
-    private fun save(copy: File, folder: Uri): BackupNotice {
-        children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach { files.deleteDocument(it.uri) }
-        val name = backupName(LocalDateTime.now())
+    private fun save(copy: File, folder: Uri, name: String): BackupNotice {
+        files.children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach { files.deleteDocument(it.uri) }
         val partial = files.copyToFolder(copy, name + PARTIAL, "application/octet-stream", folder) ?: return BackupNotice.FOLDER_UNAVAILABLE
         var saved = false
         try {
-            val same = context.contentResolver.openInputStream(partial)?.use(ContentHasher::hash) == copy.inputStream().use(ContentHasher::hash)
+            val same = hash(partial) == copy.inputStream().use(ContentHasher::hash)
             // shortcut: exige que la carpeta permita renombrar, como las de Android, SD y USB; si otra no puede, avisa y no deja copia.
             saved = same && DocumentsContract.renameDocument(context.contentResolver, partial, name) != null
         } finally {
@@ -138,35 +134,35 @@ class BackupStore @Inject constructor(
         return if (saved) BackupNotice.CREATED else BackupNotice.NOT_CREATED
     }
 
-    private fun list(folder: Uri): List<BackupFile>? = children(folder)
+    /**
+     * Guarda también en `respaldos` una copia que se ha restaurado desde otro sitio, si no estaba (docs/11, K-4).
+     * false si no se pudo. Sin carpeta de Atril no hay dónde guardarla, y no es un fallo.
+     */
+    suspend fun keep(copy: File, createdAt: LocalDateTime): Boolean = withContext(Dispatchers.IO) {
+        val folder = settings.folders.first()?.backups ?: return@withContext true
+        try {
+            val hash = copy.inputStream().use(ContentHasher::hash)
+            list(folder).orEmpty().any { it.size == copy.length() && hash(it.uri) == hash } ||
+                save(copy, folder, backupName(createdAt)) == BackupNotice.CREATED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo guardar la copia restaurada", e)
+            false
+        } finally {
+            changes.update { it + 1 }
+        }
+    }
+
+    private fun hash(uri: Uri): String? = context.contentResolver.openInputStream(uri)?.use(ContentHasher::hash)
+
+    private fun list(folder: Uri): List<BackupFile>? = files.children(folder)
         ?.mapNotNull { child -> backupDate(child.name)?.let { BackupFile(child.uri, child.name, it, child.size) } }
         ?.sortedByDescending { it.createdAt }
-
-    private class Child(val uri: Uri, val name: String, val size: Long)
-
-    /** null si la carpeta ya no existe o se perdió el permiso. */
-    private fun children(folder: Uri): List<Child>? = try {
-        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
-        context.contentResolver.query(uri, COLUMNS, null, null, null)?.use {
-            buildList {
-                while (it.moveToNext()) {
-                    add(Child(DocumentsContract.buildDocumentUriUsingTree(folder, it.getString(0)), it.getString(1).orEmpty(), it.getLong(2)))
-                }
-            }
-        }
-    } catch (e: SecurityException) {
-        Log.w(TAG, "Sin permiso para leer la carpeta de copias", e)
-        null
-    } catch (e: IllegalArgumentException) {
-        // Así responden algunos proveedores cuando la carpeta ya no existe.
-        Log.w(TAG, "La carpeta de copias no existe", e)
-        null
-    }
 
     private companion object {
         const val TAG = "BackupStore"
         const val PARTIAL = ".parcial"
-        val COLUMNS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE)
     }
 }
 

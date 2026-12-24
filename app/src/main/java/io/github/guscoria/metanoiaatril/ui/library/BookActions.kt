@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 
 /**
  * La hoja de opciones del libro [optionsId] y lo que se abre desde ella. La usan la biblioteca y la pantalla de una
@@ -41,6 +43,11 @@ internal fun BookActions(
 
     /** Libro cuya ubicación se está eligiendo. */
     var movingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val moveToBooks = rememberWithFolder {
+        books?.find { it.id == movingId }?.let(viewModel::moveToBooksFolder)
+        movingId = null
+    }
 
     /** Libro cuya eliminación espera confirmación. */
     var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -72,11 +79,14 @@ internal fun BookActions(
     }
     if (moving) MovingDialog()
     books?.find { it.id == movingId }?.let { book ->
+        // Hasta saberlo no se ofrece: así el botón no aparece y desaparece.
+        val alreadyInBooks by produceState(initialValue = true, book) { value = viewModel.isInBooksFolder(book) }
         MoveBookDialog(
             book,
-            onMove = { destination ->
+            onMoveToBooks = moveToBooks.takeUnless { alreadyInBooks },
+            onMove = { folder ->
                 movingId = null
-                viewModel.moveBook(book, destination)
+                viewModel.moveBook(book, folder)
             },
             onDismiss = { movingId = null },
         )

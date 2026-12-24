@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.IntentCompat
+import androidx.core.os.BundleCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
@@ -55,6 +56,7 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        savedInstanceState?.let { pendingImport = BundleCompat.getParcelableArrayList(it, PENDING_IMPORT, Uri::class.java).orEmpty() }
         // Al recrearse (rotación) el intent original ya se procesó. Desde Recientes, o tras una actualización,
         // Android repite el intent que abrió la tarea (p. ej. un Compartir antiguo): no debe volver a importarse.
         val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
@@ -83,6 +85,12 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
                 )
             }
         }
+    }
+
+    /** Lo recibido puede seguir esperando a que se cree la carpeta de Atril. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelableArrayList(PENDING_IMPORT, ArrayList(pendingImport))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -154,5 +162,9 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
         Intent.ACTION_SEND_MULTIPLE ->
             IntentCompat.getParcelableArrayListExtra(this, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
         else -> emptyList()
+    }
+
+    private companion object {
+        const val PENDING_IMPORT = "pendingImport"
     }
 }

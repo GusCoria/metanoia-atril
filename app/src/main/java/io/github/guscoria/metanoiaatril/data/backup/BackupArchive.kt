@@ -204,8 +204,7 @@ class BackupArchive @Inject constructor(
         }
 
         /** Ajustes que solo valen en este teléfono: los permisos de carpetas no se pueden trasladar. */
-        internal val DEVICE_ONLY =
-            setOf<Preferences.Key<*>>(StorageSettings.EXTERNAL_TREE_URI, StorageSettings.BACKUP_TREE_URI, HandledIntents.LAST_SIGNATURE)
+        internal val DEVICE_ONLY: Set<Preferences.Key<*>> = StorageSettings.DEVICE_ONLY + HandledIntents.LAST_SIGNATURE
 
         /** Agrupados por tipo: DataStore lo exige al leerlos y JSON no distingue 1 de 1.0. Los ajustes nuevos entran solos. */
         internal fun settingsJson(preferences: Preferences): JSONObject {

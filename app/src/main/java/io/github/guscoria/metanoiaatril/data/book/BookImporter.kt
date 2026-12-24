@@ -53,7 +53,7 @@ enum class ImportFailure {
     /** EPUB que Readium no puede interpretar. El original no se modifica (RF-IMP-004, alcance v1). */
     DAMAGED,
 
-    /** La carpeta externa elegida ya no es accesible o no se pudo escribir en ella. */
+    /** La carpeta de Atril no existe, ya no es accesible o no se pudo escribir en ella. */
     DESTINATION_UNAVAILABLE,
 
     /** No queda espacio para copiarlo: no es culpa del archivo. */
@@ -65,7 +65,7 @@ enum class ImportFailure {
 
 /**
  * Importa EPUB de uno en uno. El archivo de origen nunca se modifica: se copia a un temporal,
- * se valida con Readium y solo entonces se guarda en su destino y se registra. Si ya está en la carpeta de libros,
+ * se valida con Readium y solo entonces se guarda en su destino y se registra. Si ya está en `libros`,
  * se registra donde está, sin copiarlo (docs/11, V-3).
  */
 @Singleton
@@ -106,15 +106,15 @@ class BookImporter @Inject constructor(
     }
 
     private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
-        suspend fun store(contentHash: String): StoredBook? {
-            val destination = storageSettings.destination.first()
-            return bookFiles.inside(uri, destination) ?: bookFiles.store(temp, fileName, contentHash, destination)
+        suspend fun store(): StoredBook? {
+            val folder = storageSettings.folders.first()?.books ?: return null
+            return bookFiles.inside(uri, folder) ?: bookFiles.store(temp, fileName, folder)
         }
         val contentHash = bookFiles.copyAndHash(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) {
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
-            val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
+            val stored = store() ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
             // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
             if (known.coverPath == null) epubOpener.cover(Uri.fromFile(temp))?.let { saveCover(contentHash, it) }?.let { bookDao.setCover(known.id, it) }
@@ -145,7 +145,7 @@ class BookImporter @Inject constructor(
                 bookDao.observeAll().first().find { it.isSameWork(title, authors) }
                     ?.let { return ImportResult.Similar(fileName, uri, it) }
             }
-            val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
+            val stored = store() ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
             val coverPath = publication.cover()?.let { saveCover(contentHash, it) }
             val now = System.currentTimeMillis()

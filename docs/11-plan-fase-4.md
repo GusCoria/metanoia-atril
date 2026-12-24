@@ -523,7 +523,7 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 - Una marca de chincheta en las colecciones fijadas, en la pestaña Colecciones. **Pedida por el usuario el 2026-12-22**; hecha en la 0.3.7 (`08`, M-23).
 - Las opciones de la colección (nombre, portada, fijar) también dentro de su pantalla.
 
-## Carpeta de Atril y varios libros a la vez (anotado el 2026-12-24 para el 2026-12-25; sin empezar)
+## Carpeta de Atril y varios libros a la vez (aprobado el 2026-12-24; se empieza el 2026-12-25)
 
 **Pedido por el usuario:**
 1. Una carpeta de Atril con esta estructura:
@@ -538,13 +538,66 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 
 **Lo que ya existe:** «Seleccionar varios» en la biblioteca, con favoritos y colecciones (V-1 a V-6); mover y eliminar de uno en uno (`BookMover`, `BookFiles.delete`); una carpeta para los libros y otra para las copias, que se eligen por separado en Ajustes.
 
-**Por decidir antes de programar:**
+**Decidido (usuario, cuestionario del 2026-12-24):**
 
-| Tema | Pregunta | Propuesta (sin aprobar) |
+| Tema | Decisión |
+|---|---|
+| **Dónde está** | A la vista, en la raíz del teléfono, con el nombre `metanoia-atril`. |
+| **Almacenamiento privado** | Desaparece como opción: lo que hoy va ahí irá a `libros`. **Cambia RF-IMP-002.** |
+| **Copias de seguridad** | Las que se crean van a `respaldos`; también la que se elige para restaurar. |
+| **Libros y copias de ahora** | Al crear la carpeta, Atril pregunta una sola vez si los mueve, con avance y cancelar. Si no, se quedan donde están. |
+| **Eliminar varios** | Una casilla sin marcar para borrar también los archivos de la carpeta, como con un solo libro (E-2). |
+
+**Cuándo se crea (usuario, 2026-12-24):** en una pantalla, la primera vez que se abre Atril. Al instalar no se puede: una app no hace nada hasta que se abre.
+
+**Con un botón, sin escribir nada:** «Crear carpeta» abre el selector en la raíz con el nombre `metanoia-atril` ya puesto (`ACTION_CREATE_DOCUMENT` con el tipo de carpeta) y el usuario pulsa «Guardar». Después se abre dentro de ella (`ACTION_OPEN_DOCUMENT_TREE` con `EXTRA_INITIAL_URI`) y pulsa «Usar esta carpeta» y «Permitir». Atril crea `libros` y `respaldos`. Los dos pasos probados en el emulador (API 37) lanzando los selectores a mano, no desde Atril. Crear una carpeta así no está descrito en la documentación de Android: si en algún teléfono falla, se crea a mano en el selector. Si la carpeta ya existe, por ejemplo al reinstalar, hay que ofrecer «Ya la tengo» para ir directo al segundo paso.
+
+**Comprobado en el emulador (API 37, 2026-12-24):** el selector no deja usar la raíz, pero sí crear `metanoia-atril` en ella y usarla; el permiso queda solo sobre esa carpeta. Mover un libro ahí funciona con la 0.3.27. Falta comprobar que Atril cree dentro `libros` y `respaldos`.
+
+**A tener en cuenta:** la búsqueda de libros nuevos y la carpeta de las copias (`12`, C-7) tendrían que apuntar a las nuevas. Si el usuario borra la carpeta o retira el permiso, hay que volver a pedirla, porque ya no habrá almacenamiento privado al que recurrir. Mover varios necesita avance, poder cancelar y pararse si no hay espacio.
+
+**Encontrado al dibujar la maqueta (2026-12-24):** los ajustes solo recuerdan una carpeta de copias. Al pasar a `respaldos` (0.3.28), las copias de la carpeta anterior dejarían de salir en la lista y la pregunta de moverlas (0.3.29, K-5) no sabría dónde buscarlas. La etapa 1 tiene que guardar cuál era la carpeta anterior; hasta la 0.3.29, esas copias se restauran con «Elegir un archivo».
+
+**Maqueta aprobada (usuario, 2026-12-24):** `diseno/atril-aves.html`, sección «Carpeta de Atril», y en Biblioteca, mover y eliminar varios. **Confirmado el mismo día:** «Ya la tengo» y «Elegir otra…» admiten una carpeta con otro nombre o en la tarjeta SD; Atril crea dentro `libros` y `respaldos`.
+
+### Plan por etapas (aprobado, usuario, 2026-12-24)
+
+| Etapa | Contenido | APK |
 |---|---|---|
-| **Dónde está la carpeta** | ¿A la vista, por ejemplo en Documentos, o dentro del almacenamiento interno, que nadie ve? | A la vista: los EPUB y las copias siguen ahí al desinstalar Atril. Dentro no cambiaría nada para el usuario: hoy ya van a `files/books`. |
-| **Almacenamiento privado** | Si es a la vista, ¿`libros` lo sustituye o queda como tercera opción? | Decidirlo con el usuario: sustituirlo cambia RF-IMP-002. |
-| **Libros y copias de ahora** | ¿Se pasan a la carpeta nueva los libros privados, los de otra carpeta y las copias ya hechas? | Ofrecerlo, nunca moverlos sin preguntar. |
-| **Eliminar varios** | ¿Qué pasa con los EPUB que están en una carpeta del usuario? | Como con un solo libro (E-2): una casilla para borrarlos también, y confirmar con el número de libros. |
+| 1 | **La carpeta. Hecha en la 0.3.28, por probar en el teléfono.** Maqueta de las pantallas nuevas y comprobar desde Atril los selectores, crear `libros` y `respaldos`, y que el permiso siga tras reiniciar. Después: la pantalla de la primera vez («Crear carpeta», «Ya la tengo», «Ahora no»); importar guarda en `libros` y las copias en `respaldos`; el almacenamiento privado sale de Ajustes y de mover; aviso para crearla o elegirla otra vez si se borra o se pierde el permiso. | 0.3.28 |
+| 2 | **Mover varios.** «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.29 |
+| 3 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.30 |
 
-**A tener en cuenta:** sin permisos globales, Android no deja crear la carpeta sin que el usuario elija antes dónde, una sola vez, y no permite elegir la raíz del teléfono ni Descargas. La búsqueda de libros nuevos (V-2 y V-3 de la carpeta vinculada) y la carpeta de las copias (`12`, C-7) tendrían que apuntar a las nuevas. Mover varios necesita avance, poder cancelar y pararse si no hay espacio.
+Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente hasta que pasen.
+
+**Aprobadas (usuario, 2026-12-24):**
+
+| # | Tema | Decisión |
+|---|---|---|
+| K-1 | **«Ahora no» en la primera pantalla** | Se puede entrar, leer y ver todo. Al importar o crear una copia se vuelve a pedir la carpeta, porque ya no hay otro sitio donde guardar. |
+| K-2 | **La carpeta de libros elegida hoy** | Deja de vigilarse: Atril solo busca libros nuevos en `libros`. Los que ya se añadieron siguen abriéndose desde donde están, aunque no se muevan (V-8). |
+| K-3 | **Mover un libro a otra carpeta** | «Elegir carpeta…» se conserva al cambiar la ubicación de uno o varios libros. Ya existe y no estorba. |
+| K-4 | **Restaurar un archivo de otro sitio** | Al pulsar «Restaurar» se guarda una copia en `respaldos`, si no estaba. Con solo mirar la vista previa, no. |
+| K-5 | **La pregunta de mover lo que ya hay** | Tres casillas marcadas, cada una con su número: libros dentro de Atril, libros de otras carpetas y copias de seguridad. Así se pueden dejar los de otras carpetas donde están. |
+| K-6 | **Eliminar varios, con alguno todavía dentro de Atril** | Su archivo se borra siempre, como hoy (E-2), y la confirmación dice cuántos son. |
+
+**Cómo se hará:**
+- Sin cambios en la base de datos, permisos ni bibliotecas. `libros` y `respaldos` se guardan en ajustes nuevos, que tampoco van en las copias. Los dos de antes no se reutilizan (cambio sobre lo previsto): el de las copias hace falta para la pregunta de la 0.3.29 (K-5).
+- `BookFiles`, `BookFolder` y `BackupStore` suponen que la carpeta es la que eligió el usuario. Tendrán que aceptar una de dentro.
+- Mover varios repite `BookMover.move`, que ya copia, comprueba y solo entonces borra. Las copias de seguridad se mueven igual.
+- `StorageLocation.PRIVATE` se queda en la base: lo usan los libros que no se muevan y los que vienen de una copia sin su archivo.
+
+**Riesgos:**
+- Crear la carpeta con el nombre ya puesto solo se ha probado en Android 17 (API 37), el único emulador instalado; Atril admite desde Android 10. Si falla, se crea a mano en el selector.
+- Un archivo a la vista lo puede borrar o cambiar otra app o el propio usuario. El libro sale entonces como «Falta el archivo».
+
+### Resultado de la etapa 1 (0.3.28, 2026-12-24)
+
+- **Primera vez:** pantalla completa al abrir, también al actualizar. Si se sale después de crear la carpeta y antes de permitirla, la siguiente vez dice «Falta un paso» y va directo al permiso.
+- **Se comprueba al abrir Atril, al importar y al crear una copia.** Si faltan solo `libros` o `respaldos`, se crean otra vez sin preguntar. Si falta la carpeta, «No encuentro tu carpeta»; su dirección no se olvida, porque puede ser una tarjeta SD que se ha sacado.
+- **Lo que se estaba haciendo sigue después:** importar, crear la copia o el libro recibido con Compartir o Abrir con, también al girar la pantalla.
+- **Si ya hay una `metanoia-atril`** y se pulsa «Crear carpeta», Android crea `metanoia-atril (1)`. Atril no puede saberlo antes de tener permiso; para eso está «Ya la tengo».
+- **Hasta la 0.3.29,** las copias hechas en la carpeta anterior no salen en la lista: se restauran con «Elegir un archivo».
+- Código: `data/book/AtrilFolder.kt` (estado y preparación) y `ui/folder/` (pantalla y diálogo de Ajustes). `StorageLocationDialog` desaparece.
+
+**Verificación:** 67 pruebas instrumentadas, con las nuevas de la carpeta, importar y mover a `libros`, y guardar en `respaldos`. En el emulador (API 37), con los selectores reales abiertos desde Atril: crear, salir antes del permiso, permitir, importar, crear una copia, mover un libro de dentro de Atril, reiniciar el teléfono, perder y recuperar la carpeta, compartir un libro sin carpeta, «Ya la tengo» con otro nombre, restaurar una copia de otro sitio, «Ahora no», letra al 200 %, pantalla girada y tema oscuro. El APK firmado se instaló encima de la 0.3.27: conserva el libro que tenía, crea la carpeta, lo mueve, detecta un EPUB dejado en `libros` y hace una copia. 125 pruebas unitarias pasan y lint no da errores. **Sin probar:** tarjeta SD y Android 10 a 16.

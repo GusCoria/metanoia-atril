@@ -12,15 +12,19 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.FolderProvider
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
 import io.github.guscoria.metanoiaatril.data.db.FolderFileEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.settings.AtrilFolders
 import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import java.io.File
 import java.io.RandomAccessFile
+import java.time.LocalDateTime
 import java.util.zip.ZipFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,9 +129,14 @@ class BackupArchiveTest {
         settings.edit {
             it[doublePreferencesKey("reader_font_size")] = 1.0
             it[stringSetPreferencesKey("reader_pinned_fonts")] = setOf("Garamond.ttf")
-            it[StorageSettings.EXTERNAL_TREE_URI] = "content://libros"
-            it[StorageSettings.BACKUP_TREE_URI] = "content://copias"
+            it[StorageSettings.OLD_BOOKS_TREE_URI] = "content://libros"
+            it[StorageSettings.OLD_BACKUP_TREE_URI] = "content://copias"
             it[HandledIntents.LAST_SIGNATURE] = "firma"
+        }
+        StorageSettings(settings).run {
+            setFolders(AtrilFolders("content://libros".toUri(), "content://respaldos".toUri()))
+            setCreatedFolder("content://creada".toUri())
+            postponeFolder()
         }
 
         val json = BackupArchive.settingsJson(settings.data.first())
@@ -180,12 +189,14 @@ class BackupArchiveTest {
 
     @Test
     fun sinCarpetaOCanceladaNoDejaNada() = runBlocking {
-        val store = BackupStore(context, archive, BookFiles(context), StorageSettings(settings), scope)
+        val storage = StorageSettings(settings)
+        val store = BackupStore(context, archive, BookFiles(context), storage, scope)
         store.create()
         store.creating.first { !it }
         assertEquals(BackupNotice.FOLDER_UNAVAILABLE, store.notice.value)
 
-        store.setFolder("content://com.android.externalstorage.documents/tree/primary%3ANoExiste".toUri())
+        val missing = "content://com.android.externalstorage.documents/tree/primary%3ANoExiste".toUri()
+        storage.setFolders(AtrilFolders(missing, missing))
         assertEquals(null, store.folder.first().copies)
         store.dismissNotice()
         store.create()
@@ -198,6 +209,38 @@ class BackupArchiveTest {
         store.creating.first { !it }
         assertEquals(null, store.notice.value)
         assertFalse(File(context.cacheDir, "backup.zip").exists() || File(context.cacheDir, "backup-work").exists())
+    }
+
+    @Test
+    fun seGuardaEnRespaldosYLaRestauradaNoSeRepite() = runBlocking {
+        val shared = File(dir, "metanoia-atril").apply { mkdirs() }
+        val provider = FolderProvider(shared)
+        val resolver = provider.resolver(context)
+        val withFolder = object : ContextWrapper(context) {
+            override fun getContentResolver() = resolver
+        }
+        val files = BookFiles(withFolder)
+        val storage = StorageSettings(settings)
+        val store = BackupStore(withFolder, archive, files, storage, scope)
+        archive.write(copy)
+        val date = LocalDateTime.of(2026, 12, 1, 9, 10)
+
+        // Sin carpeta no hay dónde guardarla, y no es un fallo.
+        assertTrue(store.keep(copy, date))
+        assertTrue(AtrilFolder(storage, files).use(provider.tree))
+
+        store.create()
+        store.creating.first { !it }
+        assertEquals(BackupNotice.CREATED, store.notice.value)
+        assertTrue(store.keep(copy, date))
+        assertTrue(store.keep(copy, date))
+        val names = File(shared, "respaldos").list().orEmpty().sorted()
+        assertEquals(listOf(2, "Atril 2026-12-01 09.10.zip"), listOf(names.size, names.first()))
+        assertEquals(names, store.folder.first().copies?.map { it.name }?.sorted())
+
+        assertTrue(shared.deleteRecursively())
+        assertFalse(store.keep(copy, date))
+        assertEquals(null, store.folder.first().copies)
     }
 
     private fun note(id: String, title: String) =

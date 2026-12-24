@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import javax.inject.Inject
@@ -12,40 +13,61 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** Destino de los libros que se importen a partir de ahora (RF-IMP-002). */
-sealed interface BookDestination {
-    data object Private : BookDestination
+/** `libros` y `respaldos`, dentro de la carpeta que eligió el usuario y vistas con el permiso que dio sobre ella. */
+data class AtrilFolders(val books: Uri, val backups: Uri)
 
-    /** Carpeta elegida con SAF; la app conserva permiso persistente de lectura y escritura sobre ella. */
-    data class ExternalFolder(val treeUri: Uri) : BookDestination
-}
-
+/** Dónde está la carpeta de Atril (docs/11, «Carpeta de Atril y varios libros a la vez»). */
 @Singleton
 class StorageSettings @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
-    val destination: Flow<BookDestination> = dataStore.data.map { preferences ->
-        preferences[EXTERNAL_TREE_URI]?.let { BookDestination.ExternalFolder(it.toUri()) } ?: BookDestination.Private
-    }
+    /** null si aún no se ha creado ni elegido. */
+    val folders: Flow<AtrilFolders?> = dataStore.data.map {
+        val books = it[BOOKS_FOLDER_URI] ?: return@map null
+        val backups = it[BACKUPS_FOLDER_URI] ?: return@map null
+        AtrilFolders(books.toUri(), backups.toUri())
+    }.distinctUntilChanged()
 
-    suspend fun setDestination(destination: BookDestination) {
-        dataStore.edit { preferences ->
-            when (destination) {
-                BookDestination.Private -> preferences.remove(EXTERNAL_TREE_URI)
-                is BookDestination.ExternalFolder -> preferences[EXTERNAL_TREE_URI] = destination.treeUri.toString()
-            }
+    suspend fun setFolders(folders: AtrilFolders) {
+        dataStore.edit {
+            it[BOOKS_FOLDER_URI] = folders.books.toString()
+            it[BACKUPS_FOLDER_URI] = folders.backups.toString()
+            it.remove(CREATED_FOLDER_URI)
         }
     }
 
-    /** Carpeta de las copias de seguridad, elegida con SAF; null si aún no se ha elegido. */
-    val backupFolder: Flow<Uri?> = dataStore.data.map { it[BACKUP_TREE_URI]?.toUri() }.distinctUntilChanged()
+    /** La carpeta recién creada, mientras falta el permiso para usarla: así no se crea otra. */
+    val createdFolder: Flow<Uri?> = dataStore.data.map { it[CREATED_FOLDER_URI]?.toUri() }
 
-    suspend fun setBackupFolder(treeUri: Uri) {
-        dataStore.edit { it[BACKUP_TREE_URI] = treeUri.toString() }
+    suspend fun setCreatedFolder(folder: Uri) {
+        dataStore.edit { it[CREATED_FOLDER_URI] = folder.toString() }
+    }
+
+    /** «Ahora no» en la primera pantalla: no vuelve a salir sola (K-1). */
+    val folderPostponed: Flow<Boolean> = dataStore.data.map { it[FOLDER_POSTPONED] ?: false }
+
+    suspend fun postponeFolder() {
+        dataStore.edit { it[FOLDER_POSTPONED] = true }
     }
 
     internal companion object {
-        val EXTERNAL_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
-        val BACKUP_TREE_URI = stringPreferencesKey("backup_tree_uri")
+        private val BOOKS_FOLDER_URI = stringPreferencesKey("atril_books_folder_uri")
+        private val BACKUPS_FOLDER_URI = stringPreferencesKey("atril_backups_folder_uri")
+        private val CREATED_FOLDER_URI = stringPreferencesKey("atril_created_folder_uri")
+        private val FOLDER_POSTPONED = booleanPreferencesKey("atril_folder_postponed")
+
+        /** Las carpetas de antes de la 0.3.28. Ya no se usan; la de copias hará falta para ofrecer moverlas (K-5). */
+        val OLD_BOOKS_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
+        val OLD_BACKUP_TREE_URI = stringPreferencesKey("backup_tree_uri")
+
+        /** Solo valen en este teléfono: no van en las copias de seguridad. */
+        val DEVICE_ONLY = setOf<Preferences.Key<*>>(
+            BOOKS_FOLDER_URI,
+            BACKUPS_FOLDER_URI,
+            CREATED_FOLDER_URI,
+            FOLDER_POSTPONED,
+            OLD_BOOKS_TREE_URI,
+            OLD_BACKUP_TREE_URI,
+        )
     }
 }

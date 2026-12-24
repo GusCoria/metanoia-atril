@@ -43,16 +43,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
+import io.github.guscoria.metanoiaatril.ui.folder.FolderDialog
+import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
+import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto, voces, cronómetro de lectura, ubicación de los libros (RF-IMP-002) y copias de seguridad. Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, voces, cronómetro de lectura, carpeta de Atril (docs/11) y copias de seguridad. Los de lectura siguen en el panel «Aa». */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -65,9 +67,9 @@ fun SettingsScreen(
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val destination by viewModel.destination.collectAsStateWithLifecycle()
     val backups by viewModel.backups.collectAsStateWithLifecycle()
-    var showStorageDialog by rememberSaveable { mutableStateOf(false) }
+    var showFolder by rememberSaveable { mutableStateOf(false) }
+    val openFolder = rememberWithFolder { showFolder = true }
 
     Scaffold(topBar = { SectionTopBar(stringResource(R.string.settings_title)) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
@@ -75,7 +77,7 @@ fun SettingsScreen(
             SettingsEntry(R.drawable.ic_headphones, R.string.settings_tab_voice, stringResource(R.string.settings_voice_detail), onOpenVoices)
             SettingsEntry(R.drawable.ic_font, R.string.settings_fonts, stringResource(R.string.settings_fonts_detail), onOpenFonts)
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
-            SettingsEntry(R.drawable.ic_collections, R.string.settings_storage, destination?.summary()) { showStorageDialog = true }
+            SettingsEntry(R.drawable.ic_collections, R.string.folder_title, backups?.folderSummary(), openFolder)
             SettingsEntry(R.drawable.ic_backup, R.string.backup_title, backups?.summary(), onOpenBackups)
             touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
             settings?.let {
@@ -86,21 +88,17 @@ fun SettingsScreen(
         }
     }
 
-    if (showStorageDialog) {
-        destination?.let { current ->
-            StorageLocationDialog(
-                current = current,
-                onSelect = viewModel::setDestination,
-                onDismiss = { showStorageDialog = false },
-            )
-        }
-    }
+    backups?.uri?.takeIf { showFolder }?.let { FolderDialog(it, onDismiss = { showFolder = false }) }
 }
 
+/** Una fila de Ajustes. Sin [onClick] solo informa. */
 @Composable
-internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, onClick: () -> Unit) {
+internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, onClick: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let { Icon(painterResource(it), contentDescription = null) }
@@ -108,7 +106,7 @@ internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+        if (onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
     }
 }
 
@@ -216,15 +214,17 @@ private fun LazyGridScope.themes(@StringRes title: Int, themes: List<ReaderTheme
     items(themes, key = { it }) { theme -> ThemeCard(theme, selected = theme == selected, onClick = { onSelect(theme) }) }
 }
 
+/** Dónde está la carpeta de Atril, o por qué no se puede usar. */
 @Composable
-private fun BookDestination.summary(): String = when (this) {
-    BookDestination.Private -> stringResource(R.string.storage_private)
-    is BookDestination.ExternalFolder -> stringResource(R.string.storage_external_current, folderLabel(treeUri))
+private fun BackupFolder.folderSummary(): String = when {
+    uri == null -> stringResource(R.string.folder_none)
+    copies == null -> stringResource(R.string.folder_unavailable)
+    else -> folderLabel(uri)
 }
 
 @Composable
 private fun BackupFolder.summary(): String = when {
-    uri != null && copies == null -> stringResource(R.string.backup_folder_unavailable)
+    uri != null && copies == null -> stringResource(R.string.folder_unavailable)
     copies.isNullOrEmpty() -> stringResource(R.string.backup_empty)
     else -> stringResource(R.string.backup_last, backupDay(copies.first().createdAt))
 }

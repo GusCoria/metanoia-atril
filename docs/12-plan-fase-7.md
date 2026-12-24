@@ -59,7 +59,7 @@ La maqueta ya recoge las cinco (`diseno/atril-aves.html`, «Ajustes y copias»).
 
 ## Etapa 1: copia manual (0.3.22)
 
-- **Dónde:** Ajustes › Copias de seguridad. Sin carpeta elegida, «Crear copia ahora» la pide y después crea la copia. La fila de Ajustes enseña la fecha de la última.
+- **Dónde:** Ajustes › Copias de seguridad. Desde la 0.3.28 se guardan en `respaldos`, dentro de la carpeta de Atril (`11`, última sección); sin ella, «Crear copia ahora» la pide y después crea la copia. La fila de Ajustes enseña la fecha de la última.
 - **Nombre:** `Atril 2026-12-23 16.42.zip`. La lista lee la fecha de ahí y solo enseña archivos con ese nombre; los demás de la carpeta ni se muestran ni se tocan.
 - **Base de datos:** se copia con una transacción abierta, para que nadie escriba entretanto. En la copia se quita la lista de archivos vistos en la carpeta y se compacta, para que no queden restos de lo borrado.
 - **Comprobación:** el ZIP se verifica con el manifiesto. En la carpeta se escribe como `.parcial`, se relee entero y solo entonces recibe su nombre; un `.parcial` olvidado se borra al crear la siguiente. Exige que la carpeta permita renombrar, como las de Android, SD y USB; si no, avisa y no deja copia.
@@ -96,7 +96,7 @@ Todavía no se nota al usar Atril: prepara la restauración de la etapa 3.
 
 ## Etapa 3: restaurar (0.3.24)
 
-**Dónde:** Ajustes › Copias de seguridad › Restaurar una copia. Salen las de la carpeta, «Elegir un archivo» y, tras restaurar, «Deshacer la última restauración».
+**Dónde:** Ajustes › Copias de seguridad › Restaurar una copia. Salen las de la carpeta, «Elegir un archivo» y, tras restaurar, «Deshacer la última restauración». Desde la 0.3.28, un archivo de otro sitio se guarda también en `respaldos` al restaurarlo (`11`, K-4).
 
 **Pasos:** se comprueba la copia sin cambiar nada → vista previa → conflictos, si hay → copia protectora → se combina todo en una transacción. Sigue aunque se salga de la pantalla y ya no se puede cancelar. Si algo falla, la base, los ajustes, las letras y las portadas quedan como estaban.
 

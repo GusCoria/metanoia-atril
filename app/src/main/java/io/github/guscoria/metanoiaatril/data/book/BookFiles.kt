@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteFullException
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.system.ErrnoException
 import android.system.OsConstants
@@ -14,9 +15,9 @@ import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
@@ -29,21 +30,24 @@ internal fun Throwable.isOutOfSpace(): Boolean = generateSequence(this) { it.cau
 /** El EPUB ya guardado en su ubicación definitiva. */
 data class StoredBook(val uri: Uri, val location: StorageLocation)
 
+/** Un archivo o una carpeta de dentro de otra. */
+class Child(val uri: Uri, val name: String, val size: Long, val isFolder: Boolean)
+
+/** El documento de una carpeta: la que se eligió en el selector o una de dentro (`…/tree/elegida/document/esta`). */
+internal fun Uri.folderId(): String =
+    if (DocumentsContract.isTreeUri(this) && pathSegments.size > 2) DocumentsContract.getDocumentId(this) else DocumentsContract.getTreeDocumentId(this)
+
 /** Archivos propios de los libros: el EPUB en su destino y la miniatura de la portada. */
 @Singleton
 class BookFiles @Inject constructor(@param:ApplicationContext private val context: Context) {
-    private val booksDir = File(context.filesDir, "books")
     private val coversDir = File(context.filesDir, "covers")
 
     /**
-     * Copia [source] (EPUB temporal ya validado) a [destination].
-     * Devuelve null si la carpeta externa ya no es accesible o no se pudo escribir. Sin espacio, lanza la IOException.
+     * Copia [source] (EPUB temporal ya validado) a [folder].
+     * Devuelve null si la carpeta ya no es accesible o no se pudo escribir. Sin espacio, lanza la IOException.
      */
-    fun store(source: File, displayName: String, contentHash: String, destination: BookDestination): StoredBook? =
-        when (destination) {
-            BookDestination.Private -> storePrivately(source, contentHash)
-            is BookDestination.ExternalFolder -> storeInFolder(source, displayName, destination.treeUri)
-        }
+    fun store(source: File, displayName: String, folder: Uri): StoredBook? =
+        copyToFolder(source, displayName, EPUB_MIME, folder)?.let { StoredBook(it, StorageLocation.EXTERNAL) }
 
     /**
      * Dónde dejar una copia de paso. No existe hasta que se escribe en él: sin espacio, File.createTempFile falla sin decir
@@ -93,24 +97,50 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
     }
 
     /**
-     * [uri] visto desde la carpeta [destination], si está dentro de ella y la app puede leerlo; si no, null.
+     * [uri] visto desde la carpeta [folder], si está dentro de ella y la app puede leerlo; si no, null.
      * Así, importar un archivo que ya está en la carpeta de libros no crea una segunda copia.
      */
-    fun inside(uri: Uri, destination: BookDestination): StoredBook? {
-        if (destination !is BookDestination.ExternalFolder || uri.authority != destination.treeUri.authority) return null
-        if (!DocumentsContract.isDocumentUri(context, uri)) return null
-        val document = DocumentsContract.buildDocumentUriUsingTree(destination.treeUri, DocumentsContract.getDocumentId(uri))
-        return StoredBook(document, StorageLocation.EXTERNAL).takeIf { isReadable(document) }
+    fun inside(uri: Uri, folder: Uri): StoredBook? {
+        if (uri.authority != folder.authority || !DocumentsContract.isDocumentUri(context, uri)) return null
+        val document = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getDocumentId(uri))
+        return StoredBook(document, StorageLocation.EXTERNAL).takeIf { contains(folder, document) && isReadable(document) }
     }
 
-    /** El EPUB de [book] ya está en [destination]. */
-    fun isIn(book: BookEntity, destination: BookDestination): Boolean = when (destination) {
-        BookDestination.Private -> book.storageLocation == StorageLocation.PRIVATE
-        is BookDestination.ExternalFolder -> {
-            val uri = book.fileUri.toUri()
-            book.storageLocation == StorageLocation.EXTERNAL && uri.authority == destination.treeUri.authority &&
-                DocumentsContract.getTreeDocumentId(uri) == DocumentsContract.getTreeDocumentId(destination.treeUri)
+    /** El EPUB de [book] ya está en [folder] o en una de sus subcarpetas. */
+    fun isIn(book: BookEntity, folder: Uri): Boolean =
+        book.storageLocation == StorageLocation.EXTERNAL && contains(folder, book.fileUri.toUri())
+
+    private fun contains(folder: Uri, document: Uri): Boolean = folder.authority == document.authority && try {
+        DocumentsContract.isChildDocument(context.contentResolver, folder.asDocument(), document)
+    } catch (e: FileNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    } catch (e: IllegalArgumentException) {
+        // Así responden algunos proveedores cuando el archivo o la carpeta ya no existen.
+        false
+    }
+
+    private fun Uri.asDocument(): Uri = DocumentsContract.buildDocumentUriUsingTree(this, folderId())
+
+    /** Lo que hay en [folder], sin entrar en sus subcarpetas; null si ya no existe o se perdió el permiso. */
+    fun children(folder: Uri): List<Child>? = try {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(folder, folder.folderId())
+        context.contentResolver.query(uri, CHILD_COLUMNS, null, null, null)?.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val document = DocumentsContract.buildDocumentUriUsingTree(folder, it.getString(0))
+                    add(Child(document, it.getString(1).orEmpty(), it.getLong(2), it.getString(3) == Document.MIME_TYPE_DIR))
+                }
+            }
         }
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Sin permiso para leer la carpeta", e)
+        null
+    } catch (e: IllegalArgumentException) {
+        // Así responden algunos proveedores cuando la carpeta ya no existe.
+        Log.w(TAG, "La carpeta no existe", e)
+        null
     }
 
     /** Guarda una miniatura JPEG de la portada. Devuelve su ruta, o null si no se pudo escribir. Sin espacio, lanza la IOException. */
@@ -150,37 +180,37 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         StorageLocation.EXTERNAL -> deleteDocument(stored.uri)
     }
 
-    private fun storePrivately(source: File, contentHash: String): StoredBook? {
-        val target = File(booksDir, "$contentHash.epub")
-        return try {
-            booksDir.mkdirs()
-            source.copyTo(target, overwrite = true)
-            StoredBook(Uri.fromFile(target), StorageLocation.PRIVATE)
-        } catch (e: IOException) {
-            // Una copia a medias solo ocuparía el poco espacio que quede.
-            target.delete()
-            if (e.isOutOfSpace()) throw e
-            Log.w(TAG, "No se pudo copiar al almacenamiento privado", e)
-            null
-        }
+    /** Crea la carpeta [name] dentro de [parent]; null si no se pudo. */
+    fun createFolder(parent: Uri, name: String): Uri? = try {
+        DocumentsContract.createDocument(context.contentResolver, parent.asDocument(), Document.MIME_TYPE_DIR, name)
+    } catch (e: IOException) {
+        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        null
+    } catch (e: SecurityException) {
+        Log.w(TAG, "Sin permiso para crear la carpeta $name", e)
+        null
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        null
+    } catch (e: IllegalStateException) {
+        // Así responde Android cuando no puede crearla en el disco.
+        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        null
+    } catch (e: UnsupportedOperationException) {
+        Log.w(TAG, "El proveedor no permite crear carpetas", e)
+        null
     }
 
-    private fun storeInFolder(source: File, displayName: String, treeUri: Uri): StoredBook? =
-        copyToFolder(source, displayName, EPUB_MIME, treeUri)?.let { StoredBook(it, StorageLocation.EXTERNAL) }
-
     /**
-     * Copia [source] a la carpeta [treeUri] y devuelve el documento creado; null si la carpeta ya no es accesible o no se
-     * pudo escribir. Sin espacio, lanza la IOException.
+     * Copia [source] a [folder] y devuelve el documento creado; null si la carpeta ya no es accesible o no se pudo
+     * escribir. Sin espacio, lanza la IOException.
      */
-    fun copyToFolder(source: File, displayName: String, mime: String, treeUri: Uri): Uri? {
+    fun copyToFolder(source: File, displayName: String, mime: String, folder: Uri): Uri? {
         val resolver = context.contentResolver
-        val canWrite = resolver.persistedUriPermissions.any { it.uri == treeUri && it.isWritePermission }
-        if (!canWrite) return null
         var document: Uri? = null
         return try {
-            val folder = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
             // Si ya existe un archivo con ese nombre, el proveedor añade un sufijo; nunca se sobrescribe.
-            document = DocumentsContract.createDocument(resolver, folder, mime, displayName) ?: return null
+            document = DocumentsContract.createDocument(resolver, folder.asDocument(), mime, displayName) ?: return null
             val output = resolver.openOutputStream(document) ?: throw IOException("Sin flujo de escritura")
             output.use { out -> source.inputStream().use { it.copyTo(out) } }
             document
@@ -227,6 +257,8 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         const val EPUB_MIME = "application/epub+zip"
         const val TREE_PERMISSIONS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private const val TAG = "BookFiles"
+        private val CHILD_COLUMNS =
+            arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_SIZE, Document.COLUMN_MIME_TYPE)
         private const val COVER_MAX_WIDTH = 400
         private const val COVER_MAX_HEIGHT = 600
         private const val COVER_JPEG_QUALITY = 85

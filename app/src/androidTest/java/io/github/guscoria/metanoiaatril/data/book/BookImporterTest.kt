@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,13 +44,19 @@ class BookImporterTest {
     private lateinit var dao: BookDao
     private lateinit var files: BookFiles
     private lateinit var importer: BookImporter
+    private lateinit var provider: FolderProvider
+    private lateinit var settings: StorageSettings
     private val settingsScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     @Before
     fun setUp() {
         val target = InstrumentationRegistry.getInstrumentation().targetContext
         dir = File(target.cacheDir, "importer-test").apply { deleteRecursively() }
+        val shared = File(dir, "metanoia-atril").apply { File(this, "origen").mkdirs() }
+        provider = FolderProvider(shared)
+        val resolver = provider.resolver(target)
         val context = object : ContextWrapper(target) {
+            override fun getContentResolver() = resolver
             override fun getFilesDir() = File(dir, "files").apply { mkdirs() }
             override fun getCacheDir() = File(dir, "cache").apply { mkdirs() }
             override fun getApplicationContext(): Context = this
@@ -56,7 +64,8 @@ class BookImporterTest {
         database = Room.inMemoryDatabaseBuilder(target, AtrilDatabase::class.java).build()
         dao = database.bookDao()
         files = BookFiles(context)
-        val settings = StorageSettings(PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") })
+        settings = StorageSettings(PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") })
+        runBlocking { assertTrue(AtrilFolder(settings, files).use(provider.tree)) }
         importer = BookImporter(dao, files, EpubOpener(context, FontStore(context, files)), settings)
     }
 
@@ -74,8 +83,9 @@ class BookImporterTest {
         assertEquals(ImportResult.Imported("uno.epub", "Niebla"), importer.import(uri))
         val book = dao.observeAll().first().single()
         assertEquals("Miguel de Unamuno", book.authors)
-        assertEquals(StorageLocation.PRIVATE, book.storageLocation)
-        assertTrue(File(requireNotNull(Uri.parse(book.fileUri).path)).exists())
+        assertEquals(StorageLocation.EXTERNAL, book.storageLocation)
+        assertEquals("libros/uno.epub", file(book).run { "${parentFile?.name}/$name" })
+        assertTrue(file(book).exists())
 
         assertEquals(ImportResult.Duplicate("uno.epub", "Niebla"), importer.import(uri))
         assertEquals(1, dao.observeAll().first().size)
@@ -96,7 +106,7 @@ class BookImporterTest {
         assertNull(restored.deletedAt)
         assertEquals(0.4, restored.progression, 0.0)
         assertTrue(restored.favorite)
-        assertTrue(File(requireNotNull(Uri.parse(restored.fileUri).path)).exists())
+        assertTrue(file(restored).exists())
     }
 
     @Test
@@ -104,7 +114,7 @@ class BookImporterTest {
         val uri = epub("uno.epub", "Niebla", "Miguel de Unamuno", "Augusto apareció en la puerta.")
         importer.import(uri)
         val book = dao.observeAll().first().single()
-        val stored = File(requireNotNull(Uri.parse(book.fileUri).path))
+        val stored = file(book)
         assertTrue(stored.delete())
 
         assertEquals(ImportResult.FileReplaced("uno.epub", "Niebla", book.id), importer.import(uri))
@@ -119,7 +129,7 @@ class BookImporterTest {
         importer.import(uri)
         val book = dao.observeAll().first().single()
         val cover = File(requireNotNull(book.coverPath))
-        assertTrue(cover.delete() && File(requireNotNull(Uri.parse(book.fileUri).path)).delete())
+        assertTrue(cover.delete() && file(book).delete())
         dao.update(book.copy(fileUri = "", coverPath = null))
 
         importer.import(uri)
@@ -137,9 +147,19 @@ class BookImporterTest {
         assertEquals(1, dao.observeAll().first().size)
         assertEquals(ImportResult.Imported("dos.epub", "Niebla"), importer.import(other, allowSimilar = true))
 
-        val text = File(dir, "notas.txt").apply { writeText("Solo texto.") }
-        assertEquals(ImportResult.Failed("notas.txt", ImportFailure.NOT_EPUB), importer.import(Uri.fromFile(text)))
+        val text = provider.uri("origen/notas.txt").also { provider.file(it).writeText("Solo texto.") }
+        assertEquals(ImportResult.Failed("notas.txt", ImportFailure.NOT_EPUB), importer.import(text))
         assertEquals(2, dao.observeAll().first().size)
+    }
+
+    /** La interfaz la pide antes, pero puede perderse justo mientras se importa. */
+    @Test
+    fun sinLaCarpetaNoSeAnadeNada() = runTest {
+        val uri = epub("uno.epub", "Niebla", "Miguel de Unamuno", "Augusto apareció en la puerta.")
+        assertTrue(provider.file(provider.uri("libros")).delete())
+
+        assertEquals(ImportResult.Failed("uno.epub", ImportFailure.DESTINATION_UNAVAILABLE), importer.import(uri))
+        assertEquals(0, dao.observeAll().first().size)
     }
 
     @Test
@@ -150,5 +170,7 @@ class BookImporterTest {
     }
 
     private fun epub(name: String, title: String, author: String, text: String, cover: Boolean = false): Uri =
-        Uri.fromFile(File(dir, name).apply { writeEpub(title, author, text, cover) })
+        provider.uri("origen/$name").also { provider.file(it).writeEpub(title, author, text, cover) }
+
+    private fun file(book: BookEntity) = provider.file(Uri.parse(book.fileUri))
 }

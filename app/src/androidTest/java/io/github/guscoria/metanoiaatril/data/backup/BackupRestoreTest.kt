@@ -70,7 +70,8 @@ class BackupRestoreTest {
         val reader = ReaderSettingsRepository(store)
         val files = BookFiles(context)
         val archive = BackupArchive(context, database, store)
-        val restore = BackupRestore(context, archive, database, store, reader, files, FontStore(context, files), scope)
+        val backups = BackupStore(context, archive, files, StorageSettings(store), scope)
+        val restore = BackupRestore(context, archive, database, store, reader, files, FontStore(context, files), backups, scope)
 
         fun file(path: String) = File(context.filesDir, path).apply { parentFile?.mkdirs() }
 
@@ -132,7 +133,7 @@ class BackupRestoreTest {
         val settings = new.reader.settings.first()
         assertEquals(listOf(ReaderTheme.SEPIA, "Garamond.ttf", mapOf("Garamond.ttf" to "Garamond")), settings.run { listOf(theme, font, importedFonts) })
         // Los permisos de carpetas del otro teléfono no se trasladan, y no queda nada temporal.
-        assertNull(new.store.data.first()[StorageSettings.EXTERNAL_TREE_URI])
+        assertNull(new.store.data.first()[StorageSettings.OLD_BOOKS_TREE_URI])
         assertEquals(emptyList<String>(), listOf("restore", "backup-work").filter { File(new.context.cacheDir, it).exists() })
     }
 
@@ -150,7 +151,7 @@ class BackupRestoreTest {
         // La misma letra con otro nombre de archivo, y otra distinta con el de la copia.
         new.font("fonts/Newsreader.ttf")
         new.reader.update { it.copy(theme = ReaderTheme.DARK, importedFonts = mapOf("Newsreader.ttf" to "Mi letra")) }
-        new.store.edit { it[StorageSettings.BACKUP_TREE_URI] = "content://mis-copias" }
+        new.store.edit { it[StorageSettings.OLD_BACKUP_TREE_URI] = "content://mis-copias" }
         val before = new.dao.read()
         val settings = new.store.data.first()
 
@@ -162,7 +163,7 @@ class BackupRestoreTest {
         // No se duplica: ya estaba, con otro nombre.
         assertEquals(listOf("Newsreader.ttf"), new.names("fonts"))
         assertEquals("Newsreader.ttf", new.reader.settings.first().font)
-        assertEquals("content://mis-copias", new.store.data.first()[StorageSettings.BACKUP_TREE_URI])
+        assertEquals("content://mis-copias", new.store.data.first()[StorageSettings.OLD_BACKUP_TREE_URI])
         assertEquals(2, new.names("collection-covers").size)
         assertNotNull(new.restore.undoable.first())
 
@@ -332,7 +333,7 @@ class BackupRestoreTest {
         database.tagDao().run { addToNotes(obtain("Unamuno", "unamuno"), listOf("n1")) }
         font("fonts/Garamond.ttf")
         reader.update { it.copy(theme = ReaderTheme.SEPIA, font = "Garamond.ttf", importedFonts = mapOf("Garamond.ttf" to "Garamond")) }
-        store.edit { it[StorageSettings.EXTERNAL_TREE_URI] = "content://libros" }
+        store.edit { it[StorageSettings.OLD_BOOKS_TREE_URI] = "content://libros" }
     }
 
     private fun Phone.font(path: String) = file(path).also { file ->

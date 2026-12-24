@@ -1,6 +1,5 @@
 package io.github.guscoria.metanoiaatril.ui.settings
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,13 +24,6 @@ class BackupViewModel @Inject constructor(private val backups: BackupStore) : Vi
     val creating: StateFlow<Boolean> = backups.creating
 
     val notice: StateFlow<BackupNotice?> = backups.notice
-
-    fun setFolder(uri: Uri, thenCreate: Boolean) {
-        viewModelScope.launch {
-            backups.setFolder(uri)
-            if (thenCreate) backups.create()
-        }
-    }
 
     fun create() = backups.create()
 

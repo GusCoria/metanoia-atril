@@ -32,9 +32,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -53,6 +55,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.book.FolderState
+import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
+import io.github.guscoria.metanoiaatril.ui.folder.FolderViewModel
 import io.github.guscoria.metanoiaatril.ui.hideKeyboard
 import io.github.guscoria.metanoiaatril.ui.library.CollectionBooksScreen
 import io.github.guscoria.metanoiaatril.ui.library.CollectionsScreen
@@ -198,6 +203,35 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
         if (pendingImport.isNotEmpty()) backStack.showOnly(Route.Library)
     }
 
+    // La carpeta de Atril se comprueba al abrir la app y al recibir un libro, que espera a tener dónde guardarse.
+    val folder = hiltViewModel<FolderViewModel>()
+    var askingFolder by rememberSaveable { mutableStateOf<FolderState?>(null) }
+    var folderChecked by rememberSaveable { mutableStateOf(false) }
+    var importReady by remember { mutableStateOf(false) }
+    LaunchedEffect(pendingImport) {
+        importReady = false
+        // Tras girar la pantalla, la que ya se estaba pidiendo sigue pendiente.
+        if (askingFolder != null || (folderChecked && pendingImport.isEmpty())) return@LaunchedEffect
+        askingFolder = if (pendingImport.isEmpty()) folder.missingAtStart() else folder.state().takeIf { it != FolderState.READY }
+        folderChecked = true
+        importReady = askingFolder == null && pendingImport.isNotEmpty()
+    }
+    askingFolder?.let { state ->
+        FolderPrompt(
+            state,
+            folder,
+            onReady = {
+                askingFolder = null
+                importReady = pendingImport.isNotEmpty()
+            },
+            onDismiss = {
+                askingFolder = null
+                folder.postpone()
+                onPendingImportConsumed()
+            },
+        )
+    }
+
     // Fuera de las pestañas, para que viva lo que la actividad: cambiar de pestaña no corta una importación ni el borrado
     // o el traslado de un libro. Por eso los filtros y la búsqueda de la biblioteca se conservan hasta cerrar la app.
     val library = hiltViewModel<LibraryViewModel>()
@@ -237,7 +271,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                 else -> WindowInsets.navigationBars
             }
             Box(Modifier.weight(1f).consumeWindowInsets(taken)) {
-                Screens(backStack, library, pendingImport, onPendingImportConsumed)
+                Screens(backStack, library, if (importReady) pendingImport else emptyList(), onPendingImportConsumed)
                 DeletedNoteNotice(hiltViewModel<NotesViewModel>(), Modifier.align(Alignment.BottomCenter))
             }
             if (tab != null && !rail) {

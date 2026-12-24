@@ -5,11 +5,9 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.backup.BackupStore
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
-import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.tts.TtsController
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,7 +19,6 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val readerSettings: ReaderSettingsRepository,
-    private val storageSettings: StorageSettings,
     private val ttsController: TtsController,
     backupStore: BackupStore,
 ) : ViewModel() {
@@ -71,19 +68,12 @@ class SettingsViewModel @Inject constructor(
     /** Un libro puede seguir sonando fuera del lector: se pausa para que no se mezcle con la prueba de una voz. */
     fun pauseListening() = ttsController.pause()
 
-    val destination: StateFlow<BookDestination?> = storageSettings.destination
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
-
     /** null hasta leer la carpeta. */
     val backups: StateFlow<BackupFolder?> = backupStore.folder
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun setTheme(theme: ReaderTheme) {
         viewModelScope.launch { readerSettings.update { it.copy(theme = theme) } }
-    }
-
-    fun setDestination(destination: BookDestination) {
-        viewModelScope.launch { storageSettings.setDestination(destination) }
     }
 
     private companion object {

@@ -28,7 +28,6 @@ import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import javax.inject.Inject
@@ -39,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
@@ -72,7 +72,7 @@ class LibraryViewModel @Inject constructor(
     private val noteRepository: NoteRepository,
     private val mover: BookMover,
     private val folder: BookFolder,
-    storageSettings: StorageSettings,
+    private val storageSettings: StorageSettings,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -249,9 +249,9 @@ class LibraryViewModel @Inject constructor(
     // Las importaciones se encadenan: una nueva petición (p. ej. desde Compartir) espera a la anterior.
     private val importMutex = Mutex()
 
-    /** Hay una carpeta de libros elegida en Ajustes. */
-    val hasFolder: StateFlow<Boolean> = storageSettings.destination.map { it is BookDestination.ExternalFolder }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+    /** `libros`; null si aún no hay carpeta de Atril. */
+    val booksFolder: StateFlow<Uri?> = storageSettings.folders.map { it?.books }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private val _folderProgress = MutableStateFlow<ImportState.InProgress?>(null)
 
@@ -382,13 +382,20 @@ class LibraryViewModel @Inject constructor(
     /** Se está moviendo un archivo: mientras tanto no se puede abrir el libro. */
     val moving: StateFlow<Boolean> = _moving.asStateFlow()
 
-    /** Cambia de sitio el archivo de un libro, sin tocar la ubicación de Ajustes (docs/11, U-2). */
-    fun moveBook(book: BookEntity, destination: BookDestination) {
+    /** El archivo de [book] ya está en `libros`. */
+    suspend fun isInBooksFolder(book: BookEntity): Boolean = storageSettings.folders.first()?.let { mover.isIn(book, it.books) } ?: false
+
+    fun moveToBooksFolder(book: BookEntity) {
+        viewModelScope.launch { storageSettings.folders.first()?.let { moveBook(book, it.books) } }
+    }
+
+    /** Cambia de sitio el archivo de un libro, sin tocar la carpeta de Atril (docs/11, U-2). */
+    fun moveBook(book: BookEntity, folder: Uri) {
         viewModelScope.launch {
             importMutex.withLock {
                 _moving.value = true
                 try {
-                    _notice.value = when (mover.move(book, destination)) {
+                    _notice.value = when (mover.move(book, folder)) {
                         MoveResult.MOVED -> R.string.move_done
                         MoveResult.OLD_FILE_LEFT -> R.string.move_old_left
                         MoveResult.ALREADY_THERE -> R.string.move_already_there

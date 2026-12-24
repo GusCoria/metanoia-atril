@@ -61,8 +61,8 @@ class OpenedBackup internal constructor(
 
 /** Lo último que pasó y el usuario aún no ha visto. */
 sealed interface RestoreNotice {
-    /** [unavailable]: libros de la biblioteca que no tienen su EPUB. */
-    data class Restored(val unavailable: Int) : RestoreNotice
+    /** [unavailable]: libros de la biblioteca que no tienen su EPUB. [kept]: la copia está en `respaldos` (docs/11, K-4). */
+    data class Restored(val unavailable: Int, val kept: Boolean = true) : RestoreNotice
 
     data object Undone : RestoreNotice
 
@@ -82,6 +82,7 @@ class BackupRestore @Inject constructor(
     private val readerSettings: ReaderSettingsRepository,
     private val files: BookFiles,
     private val fonts: FontStore,
+    private val backups: BackupStore,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val work = File(context.cacheDir, "restore")
@@ -119,7 +120,7 @@ class BackupRestore @Inject constructor(
                 return@withContext fail(RestoreNotice.Failure.NEWER)
             }
             val content = emptyWork()
-            val file = File(work, "copia.zip")
+            val file = opened()
             files.copyAndHash(uri, file) ?: return@withContext fail(RestoreNotice.Failure.NOT_READ)
             if (!BackupArchive.isIntact(file, content)) return@withContext fail(RestoreNotice.Failure.NOT_VALID)
             read(content, localTime(Instant.parse(manifest.getString("createdAt")).toEpochMilli()))
@@ -159,7 +160,7 @@ class BackupRestore @Inject constructor(
         }
         // Solo ahora sustituye a la anterior: si algo hubiera fallado, aquella seguiría sirviendo.
         if (!before.renameTo(protective)) Log.e(TAG, "La restauración no se podrá deshacer")
-        RestoreNotice.Restored(unavailable)
+        RestoreNotice.Restored(unavailable, kept = backups.keep(opened(), backup.createdAt))
     }
 
     /** Deja todo como estaba antes de la última restauración (C-2); los libros importados después se quedan. */
@@ -186,6 +187,9 @@ class BackupRestore @Inject constructor(
         protective.delete()
         RestoreNotice.Undone
     }
+
+    /** La copia que se está restaurando, tal como se eligió. */
+    private fun opened() = File(work, "copia.zip")
 
     private fun start(action: suspend () -> RestoreNotice) {
         if (!_working.compareAndSet(expect = false, update = true)) return

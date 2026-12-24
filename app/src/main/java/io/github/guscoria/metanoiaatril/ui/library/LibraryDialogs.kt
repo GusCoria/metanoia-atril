@@ -1,5 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.library
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -41,10 +42,9 @@ import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
-import io.github.guscoria.metanoiaatril.data.settings.BookDestination
 import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
-import io.github.guscoria.metanoiaatril.ui.settings.folderLabel
+import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
 
 /** Resultado de cada archivo importado (RF-IMP-001). Si solo era uno y falló, lo cuenta la urraca. */
 @Composable
@@ -184,7 +184,7 @@ fun FolderBooksDialog(
             }
         },
         dismissButton = {
-            if (books.isNotEmpty()) TextButton(onClick = onPostpone) { Text(stringResource(R.string.recover_later)) }
+            if (books.isNotEmpty()) TextButton(onClick = onPostpone) { Text(stringResource(R.string.action_not_now)) }
         },
     )
 }
@@ -243,27 +243,28 @@ fun DeleteBookDialog(book: BookEntity, onConfirm: (alsoExternal: Boolean) -> Uni
     )
 }
 
-/** Dónde está el archivo y a dónde moverlo; elegir el destino lo mueve (docs/11, U-1 y U-4). */
+/** Dónde está el archivo y a dónde moverlo; elegir el destino lo mueve (docs/11, U-1 y U-4). [onMoveToBooks]: null si ya está en `libros`. */
 @Composable
-fun MoveBookDialog(book: BookEntity, onMove: (BookDestination) -> Unit, onDismiss: () -> Unit) {
+fun MoveBookDialog(book: BookEntity, onMoveToBooks: (() -> Unit)?, onMove: (folder: Uri) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val external = book.storageLocation == StorageLocation.EXTERNAL
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         if (treeUri != null) {
             context.contentResolver.takePersistableUriPermission(treeUri, BookFiles.TREE_PERMISSIONS)
-            onMove(BookDestination.ExternalFolder(treeUri))
+            onMove(treeUri)
         }
     }
-    val place = if (external) folderLabel(book.fileUri.toUri()) else stringResource(R.string.storage_private)
+    val place = if (book.storageLocation == StorageLocation.EXTERNAL) {
+        stringResource(R.string.move_from_folder, folderLabel(book.fileUri.toUri()))
+    } else {
+        stringResource(R.string.move_from_app)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.move_title)) },
         text = { Text(stringResource(R.string.move_detail, book.title, place)) },
         confirmButton = {
-            if (external) {
-                TextButton(onClick = { onMove(BookDestination.Private) }) { Text(stringResource(R.string.move_to_private)) }
-            }
-            TextButton(onClick = { pickFolder.launch(null) }) { Text(stringResource(R.string.storage_choose_folder)) }
+            TextButton(onClick = { pickFolder.launch(null) }) { Text(stringResource(R.string.move_choose_folder)) }
+            onMoveToBooks?.let { TextButton(onClick = it) { Text(stringResource(R.string.move_to_books)) } }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
@@ -310,6 +311,6 @@ fun RecoverNotesDialog(
                 Text(stringResource(if (recovered.isEmpty()) R.string.recover_none else R.string.recover_confirm))
             }
         },
-        dismissButton = { TextButton(onClick = onPostpone) { Text(stringResource(R.string.recover_later)) } },
+        dismissButton = { TextButton(onClick = onPostpone) { Text(stringResource(R.string.action_not_now)) } },
     )
 }
