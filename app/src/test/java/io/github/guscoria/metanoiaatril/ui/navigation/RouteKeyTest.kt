@@ -15,6 +15,7 @@ class RouteKeyTest {
             Route.FontSettings,
             Route.AppFont,
             Route.Backups,
+            Route.Restore,
             Route.Trash,
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),

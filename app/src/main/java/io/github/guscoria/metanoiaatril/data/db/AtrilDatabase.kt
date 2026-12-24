@@ -1,14 +1,16 @@
 package io.github.guscoria.metanoiaatril.data.db
 
+import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class],
-    version = 16,
+    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class, DeletionEntity::class],
+    version = 17,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -41,6 +43,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 14, to = 15),
         // 15 → 16: añade la marca de colección fijada en la biblioteca (pinned); las existentes quedan sin fijar.
         AutoMigration(from = 15, to = 16),
+        // 16 → 17: añade las marcas de lo borrado (deletions; docs/12, etapa 2). Las demás tablas no cambian.
+        AutoMigration(from = 16, to = 17),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -57,6 +61,16 @@ abstract class AtrilDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
 
     abstract fun folderFileDao(): FolderFileDao
+
+    abstract fun backupDao(): BackupDao
+
+    companion object {
+        /** La base de datos de la app. [name]: su nombre, o la ruta completa en las pruebas. */
+        fun build(context: Context, name: String): AtrilDatabase = Room.databaseBuilder(context, AtrilDatabase::class.java, name)
+            .openHelperFactory(CopyBeforeMigrating())
+            .addCallback(DeletionMarks)
+            .build()
+    }
 }
 
 internal class CopyFinishedBooks : AutoMigrationSpec {

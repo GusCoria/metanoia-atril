@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.BookStep
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
@@ -123,6 +124,7 @@ fun LibraryScreen(
     /** Libro cuya hoja de opciones está abierta. */
     var optionsId by rememberSaveable { mutableStateOf<Long?>(null) }
     val recovering by viewModel.recovering.collectAsStateWithLifecycle()
+    val suspendedNotes by viewModel.suspendedNotes.collectAsStateWithLifecycle()
 
     // Varios libros a la vez (docs/11, etapa 8). Atrás termina la selección antes que la búsqueda o la colección.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
@@ -247,7 +249,7 @@ fun LibraryScreen(
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 emptyList<BookEntity>() -> if (progress != null) {
-                    val text = stringResource(progressText, progress.current, progress.total)
+                    val text = listOfNotNull(stringResource(progressText, progress.current, progress.total), progress.step?.text()).joinToString("\n")
                     BirdMessage(R.drawable.ave_pelicano, 190.dp, stringResource(R.string.import_bringing), text) {
                         ProgressBar(progress)
                         onCancel?.let { CancelImport(progress, it) }
@@ -316,8 +318,9 @@ fun LibraryScreen(
             )
         }
     }
-    // Una pregunta a la vez: espera a que terminen las de la importación.
-    if (importState == ImportState.Idle && recovering.isEmpty()) {
+    // Una pregunta a la vez: espera a que terminen las de la importación. Un libro que vuelve sin notas pendientes no pregunta.
+    val askingNotes = books.orEmpty().any { it.id in recovering && it.contentHash in suspendedNotes }
+    if (importState == ImportState.Idle && !askingNotes) {
         folderFindings?.let { FolderBooksDialog(it, onConfirm = viewModel::addFromFolder, onPostpone = viewModel::postponeFolder) }
     }
     (importState as? ImportState.AskingSimilar)?.let { SimilarBookDialog(it.similar, onAnswer = viewModel::answerSimilar) }
@@ -364,11 +367,25 @@ private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int, 
         Bird(R.drawable.ave_pelicano, 56.dp)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
+            // Siempre ocupa su línea: si no, la biblioteca saltaría con cada libro.
+            Text(
+                state.step?.text().orEmpty(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
             Spacer(Modifier.height(8.dp))
             ProgressBar(state)
         }
         onCancel?.let { CancelImport(state, it) }
     }
+}
+
+@Composable
+private fun BookStep.text() = when (this) {
+    is BookStep.Reading -> stringResource(R.string.import_step_reading, fileName)
+    is BookStep.Linking -> stringResource(R.string.import_step_linking, title)
 }
 
 /** Se cancela entre libros: con uno solo, o ya en el último, no queda nada que cancelar. */
@@ -492,6 +509,7 @@ private fun BookCell(book: BookEntity, chosen: Boolean) {
             modifier = Modifier.padding(top = 8.dp),
         )
         Authors(book)
+        if (!book.hasFile) NoFile(stringResource(R.string.library_no_file))
     }
 }
 
@@ -540,7 +558,10 @@ private fun BookRow(book: BookEntity, chosen: Boolean) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Authors(book)
-            if (finished || book.isStarted) {
+            if (!book.hasFile) {
+                NoFile(if (book.isStarted && !finished) stringResource(R.string.library_no_file_progress, book.percent) else stringResource(R.string.library_no_file_detail))
+            }
+            if (finished || book.isStarted && book.hasFile) {
                 Text(
                     if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
                     style = MaterialTheme.typography.labelLarge,
@@ -581,6 +602,12 @@ private fun Authors(book: BookEntity) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Vino de una copia de seguridad y falta importar su EPUB (docs/12). */
+@Composable
+private fun NoFile(text: String) {
+    Text(text, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 }
 
 internal val BookEntity.percent get() = (progression * 100).roundToInt()

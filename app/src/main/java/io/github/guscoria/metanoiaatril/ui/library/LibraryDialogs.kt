@@ -145,6 +145,9 @@ fun FolderBooksDialog(
         title = { Text(stringResource(R.string.folder_search)) },
         text = {
             Column {
+                if (findings.linked > 0) {
+                    Text(pluralStringResource(R.plurals.books_linked, findings.linked, findings.linked), Modifier.padding(bottom = 8.dp))
+                }
                 Text(
                     if (books.isEmpty()) stringResource(R.string.folder_nothing_new)
                     else pluralStringResource(R.plurals.folder_found, books.size, books.size),

@@ -16,9 +16,6 @@ import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
 import java.io.IOException
-import java.util.zip.CRC32
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -110,9 +107,26 @@ class BookImporterTest {
         val stored = File(requireNotNull(Uri.parse(book.fileUri).path))
         assertTrue(stored.delete())
 
-        assertEquals(ImportResult.FileReplaced("uno.epub", "Niebla"), importer.import(uri))
+        val steps = mutableListOf<BookStep>()
+        assertEquals(ImportResult.FileReplaced("uno.epub", "Niebla", book.id), importer.import(uri, onStep = steps::add))
+        assertEquals(listOf(BookStep.Reading("uno.epub"), BookStep.Linking("Niebla")), steps)
         assertTrue(stored.exists())
         assertEquals(1, dao.observeAll().first().size)
+    }
+
+    /** Así queda un libro que vino de una copia de seguridad (docs/12). */
+    @Test
+    fun alReponerElArchivoRecuperaLaPortadaQueFaltaba() = runTest {
+        val uri = epub("uno.epub", "Niebla", "Miguel de Unamuno", "Augusto apareció en la puerta.", cover = true)
+        importer.import(uri)
+        val book = dao.observeAll().first().single()
+        val cover = File(requireNotNull(book.coverPath))
+        assertTrue(cover.delete() && File(requireNotNull(Uri.parse(book.fileUri).path)).delete())
+        dao.update(book.copy(fileUri = "", coverPath = null))
+
+        importer.import(uri)
+        assertEquals(cover.path, dao.get(book.id)?.coverPath)
+        assertTrue(cover.exists())
     }
 
     @Test
@@ -137,47 +151,6 @@ class BookImporterTest {
         assertFalse(IOException("No se pudo leer").isOutOfSpace())
     }
 
-    /** Un EPUB 3 mínimo y válido; [text] cambia su huella. */
-    private fun epub(name: String, title: String, author: String, text: String): Uri {
-        val file = File(dir, name)
-        ZipOutputStream(file.outputStream()).use { zip ->
-            fun entry(path: String, content: String, stored: Boolean = false) {
-                val bytes = content.toByteArray()
-                val entry = ZipEntry(path)
-                if (stored) {
-                    // El primer archivo, sin comprimir, como pide el formato.
-                    entry.method = ZipEntry.STORED
-                    entry.size = bytes.size.toLong()
-                    entry.compressedSize = entry.size
-                    entry.crc = CRC32().apply { update(bytes) }.value
-                }
-                zip.putNextEntry(entry)
-                zip.write(bytes)
-                zip.closeEntry()
-            }
-            fun page(body: String) = """<?xml version="1.0" encoding="UTF-8"?>
-                <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="es">
-                <head><title>$title</title></head><body>$body</body></html>"""
-            entry("mimetype", "application/epub+zip", stored = true)
-            entry(
-                "META-INF/container.xml",
-                """<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
-                <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""",
-            )
-            entry(
-                "OEBPS/content.opf",
-                """<?xml version="1.0" encoding="UTF-8"?>
-                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="es">
-                <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">urn:uuid:$name</dc:identifier>
-                <dc:title>$title</dc:title><dc:creator>$author</dc:creator><dc:language>es</dc:language>
-                <meta property="dcterms:modified">2026-12-21T00:00:00Z</meta></metadata>
-                <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-                <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
-                <spine><itemref idref="c1"/></spine></package>""",
-            )
-            entry("OEBPS/nav.xhtml", page("""<nav epub:type="toc"><ol><li><a href="c1.xhtml">Uno</a></li></ol></nav>"""))
-            entry("OEBPS/c1.xhtml", page("<h1>$title</h1><p>$text</p>"))
-        }
-        return Uri.fromFile(file)
-    }
+    private fun epub(name: String, title: String, author: String, text: String, cover: Boolean = false): Uri =
+        Uri.fromFile(File(dir, name).apply { writeEpub(title, author, text, cover) })
 }

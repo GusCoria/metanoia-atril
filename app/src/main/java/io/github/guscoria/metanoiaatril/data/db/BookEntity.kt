@@ -20,7 +20,7 @@ data class BookEntity(
     /** Ruta absoluta de la miniatura en el almacenamiento privado; null si el EPUB no trae portada. */
     @ColumnInfo(name = "cover_path") val coverPath: String?,
     @ColumnInfo(name = "storage_location") val storageLocation: StorageLocation,
-    /** URI file:// (privado) o content:// (carpeta externa) del EPUB. */
+    /** URI file:// (privado) o content:// (carpeta externa) del EPUB; vacía si vino de una copia de seguridad y falta importarlo. */
     @ColumnInfo(name = "file_uri") val fileUri: String,
     @ColumnInfo(name = "added_at") val addedAt: Long,
     @ColumnInfo(name = "last_read_at") val lastReadAt: Long? = null,
@@ -39,4 +39,7 @@ data class BookEntity(
      * progreso, los resaltados y las colecciones al reimportar el mismo EPUB (RF-IMP-006, docs/11 E-3).
      */
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
-)
+) {
+    /** false: no disponible hasta importar su EPUB (docs/12, etapa 3). */
+    val hasFile: Boolean get() = fileUri.isNotEmpty()
+}

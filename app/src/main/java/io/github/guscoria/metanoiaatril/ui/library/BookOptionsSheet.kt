@@ -99,7 +99,7 @@ internal fun BookOptionsSheet(
             if (suspendedCount > 0) {
                 Option(R.drawable.ic_note, stringResource(R.string.recover_menu, suspendedCount), onClick = then(onRecoverNotes))
             }
-            Option(R.drawable.ic_move, stringResource(R.string.move_title), onClick = then(onMove))
+            if (book.hasFile) Option(R.drawable.ic_move, stringResource(R.string.move_title), onClick = then(onMove))
             Option(R.drawable.ic_delete, stringResource(R.string.library_delete), stringResource(R.string.library_delete_keeps_notes), then(onDelete))
         }
     }

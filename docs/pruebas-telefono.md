@@ -219,3 +219,35 @@ Copia de seguridad manual (`12`, etapa 1). Aún no se puede restaurar: llega en 
 99. Tocar la copia › «Compartir»: avisa de que quien la reciba podrá leer tus notas y sale el menú de Android. Enviarla a otro sitio tuyo y ver que llega.
 100. Crear otra, tocar una de las dos › «Eliminar»: pide confirmación y desaparece de la lista y de la carpeta. Tus libros y notas siguen igual.
 101. Borrar o cambiar de nombre la carpeta con el gestor de archivos y volver a entrar: avisa de que no se puede abrir y deja elegir otra.
+
+## Cambios del APK 0.3.23 (pasaron, usuario, 2026-12-23)
+Marcas de lo borrado (`12`, etapa 2). No cambia nada a la vista: se comprueba que actualizar no toca tus datos. Antes de instalarlo, crea una copia en Ajustes › Copias de seguridad.
+102. Instalar encima de la 0.3.22 y abrir: están todos tus libros con su progreso, y tus notas, resaltados, etiquetas y colecciones.
+103. Eliminar un resaltado y una colección de prueba, y pulsar «Deshacer» en cada una: vuelven como estaban.
+104. Eliminar una nota de prueba, borrarla del todo en la papelera y cerrar Atril. Al abrirlo, no vuelve.
+105. «Crear copia ahora»: sale «Copia creada y comprobada», como antes.
+
+## Cambios del APK 0.3.24 (pasaron, usuario, 2026-12-23; dos fallos, corregidos en la 0.3.25)
+Restaurar una copia (docs/12, etapa 3). Incluye la 0.3.23: las pruebas 102 a 105 valen con este APK. Antes de empezar, «Crear copia ahora» y compártela a un sitio seguro.
+106. Crear una nota de prueba y un resaltado, y «Crear copia ahora». Después cambiar el texto de la nota, el color del resaltado y borrar una colección de prueba que ya estuviera en la copia.
+107. Copias de seguridad › Restaurar una copia › la que acabas de crear: la vista previa dice cuántos libros, notas, resaltados, colecciones y letras tiene. «Recuperar también lo que borraste» y «Ajustes» salen apagados.
+108. Pulsar «Restaurar» sin encender nada: pregunta por la nota y por el resaltado, con la versión más reciente ya marcada. Elegir la de la copia en uno. Al acabar sale «Copia restaurada»: están las versiones que elegiste, y la colección no volvió.
+109. Restaurar la misma copia con «Recuperar también lo que borraste» encendido: la colección vuelve con sus libros. Si dejaste alguna versión de aquí, vuelve a preguntar por ella.
+110. «Deshacer la última restauración»: avisa y, al aceptar, la colección desaparece otra vez. La opción de deshacer ya no sale.
+111. Restaurar una copia › Elegir un archivo › uno cualquiera que no sea una copia: dice «Esta copia no sirve» y no cambia nada.
+112. Si tienes otro teléfono, una tableta o un segundo usuario de Android: instalar ahí Atril, restaurar la copia y abrir la biblioteca. Los libros salen con su progreso y «No está el archivo» o «Falta el archivo». Importar uno: recupera su portada y se abre donde ibas. **No borres los datos de Atril en tu teléfono para probarlo:** los EPUB no van en la copia.
+
+**Fallos que encontró el usuario (2026-12-23), reproducidos con pruebas y corregidos en la 0.3.25:**
+- **Deshacer deja los favoritos y el progreso.** `booksAfterUndo` conservaba entera la ficha de un libro que no estaba antes de restaurar y se importó después, con el favorito, el progreso, la posición y el terminado que trajo la copia. Aparte, solo se deshace la última restauración: lo que trajo una anterior se queda, y no se avisaba.
+- **Tras restaurar, vincular los libros tarda y parece trabado.** `BookFolder.refresh` leía todos los archivos de la carpeta y solo al final los vinculaba, abriendo cada EPUB otra vez para la portada, con la barra parada en el último número.
+
+## Cambios del APK 0.3.25 (pasaron, usuario, 2026-12-24; un cambio pedido)
+Arreglos de restaurar (`12`, «Arreglos de la 0.3.25»). Las pruebas 113 a 115 necesitan un Atril sin libros: otro teléfono, una tableta o un segundo usuario de Android. **No borres los datos de Atril en tu teléfono para hacerlas:** los EPUB no van en la copia.
+113. Con Atril vacío, restaurar una copia con libros favoritos y con progreso. Después, en Ajustes › Ubicación de los libros, elegir la carpeta donde estén sus EPUB y volver a la biblioteca: la franja de arriba dice «Revisando tu carpeta: 3 de 40…» y debajo «Leyendo…» y «Vinculando «título»…». Los libros van recuperando su portada uno a uno, sin esperar al final, y la barra no se queda parada.
+114. Al terminar sale «Se vincularon N libros con su progreso y sus notas». Abrir uno: sigue donde ibas. Si en la carpeta hay además libros que no estaban en la copia, sale la lista para añadirlos, con ese mismo aviso arriba.
+115. «Deshacer la última restauración»: los libros que se vincularon siguen en la biblioteca, con su archivo y su portada, pero sin favorito, sin progreso y sin «Terminado».
+116. En tu teléfono, restaurar una copia dos veces: en la segunda, la vista previa avisa de que solo se puede deshacer la última restauración. «Deshacer» también lo dice, y dice qué pasa con los libros importados. Al aceptar, se deshace solo la segunda.
+117. Importar a mano dos o tres libros nuevos: debajo de «Importando 1 de 3…» sale «Leyendo» y el nombre del archivo. Al acabar, «Se importaron los 3 libros», como antes.
+118. Con una carpeta de libros elegida, cambiar el nombre de un EPUB con el gestor de archivos y volver a Atril: sale «Se vinculó 1 libro con su progreso y sus notas» y el libro se abre donde ibas.
+
+**Cambio pedido (usuario, 2026-12-24), sin hacer:** al importar y al vincular la carpeta, los textos «Leyendo…» y «Vinculando…» pasan tan rápido que no se pueden leer. Volver a como estaba antes: solo la barra y el número de libros. La velocidad y vincular uno a uno se quedan.

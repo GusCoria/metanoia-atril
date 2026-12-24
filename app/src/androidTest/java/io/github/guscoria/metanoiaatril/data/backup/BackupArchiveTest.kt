@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ class BackupArchiveTest {
             override fun getCacheDir() = File(dir, "cache").apply { mkdirs() }
             override fun getApplicationContext(): Context = this
         }
-        database = Room.databaseBuilder(target, AtrilDatabase::class.java, File(dir, "prueba.db").path).build()
+        database = AtrilDatabase.build(target, File(dir, "prueba.db").path)
         settings = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "ajustes.preferences_pb") }
         archive = BackupArchive(context, database, settings)
     }
@@ -151,7 +152,7 @@ class BackupArchiveTest {
                 assertEquals(ids.indices.toList(), ids)
             }
         }
-        writer.cancel()
+        writer.cancelAndJoin()
     }
 
     @Test

@@ -74,6 +74,8 @@ import io.github.guscoria.metanoiaatril.ui.settings.BackupViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.FontsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.settings.RestoreScreen
+import io.github.guscoria.metanoiaatril.ui.settings.RestoreViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.VoiceSettingsScreen
@@ -103,6 +105,9 @@ sealed interface Route {
 
     /** Ajustes > Copias de seguridad (docs/12). */
     data object Backups : Route
+
+    /** Ajustes > Copias de seguridad > Restaurar una copia (docs/12, etapa 3). */
+    data object Restore : Route
 
     data object Trash : Route
 
@@ -141,6 +146,7 @@ internal fun Route.key(): String = when (this) {
     Route.AppFont -> "app-font"
     Route.ReadingSettings -> "reading"
     Route.Backups -> "backups"
+    Route.Restore -> "restore"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
@@ -159,6 +165,7 @@ internal fun routeOf(key: String): Route {
         "app-font" -> Route.AppFont
         "reading" -> Route.ReadingSettings
         "backups" -> Route.Backups
+        "restore" -> Route.Restore
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
@@ -340,7 +347,14 @@ private fun Screens(
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Backups> {
-                BackupScreen(hiltViewModel<BackupViewModel>(), onBack = dropUnlessResumed { back() })
+                BackupScreen(
+                    hiltViewModel<BackupViewModel>(),
+                    onRestore = dropUnlessResumed { open(Route.Restore) },
+                    onBack = dropUnlessResumed { back() },
+                )
+            }
+            entry<Route.Restore> {
+                RestoreScreen(hiltViewModel<RestoreViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Appearance> {
                 AppearanceScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })

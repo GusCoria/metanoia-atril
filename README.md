@@ -45,8 +45,8 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
-│   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, etiquetas, colecciones y carpeta vinculada
-│   ├── backup/            Copias de seguridad: el archivo ZIP y la carpeta donde se guardan
+│   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, etiquetas, colecciones, carpeta vinculada y marcas de lo borrado; copia previa a cada migración
+│   ├── backup/            Copias de seguridad: el archivo ZIP, la carpeta donde se guardan y cómo se combinan al restaurar
 │   ├── book/              Importación, archivos (EPUB y portadas), carpeta vinculada y repositorio de libros
 │   ├── highlight/         Resaltados: guardar, unir y quitar
 │   ├── note/              Repositorio de notas, título automático, formato de cita y exportación

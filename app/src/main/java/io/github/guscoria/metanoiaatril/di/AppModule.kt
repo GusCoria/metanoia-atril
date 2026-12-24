@@ -5,7 +5,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import androidx.room.Room
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,7 +36,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AtrilDatabase =
-        Room.databaseBuilder(context, AtrilDatabase::class.java, "atril.db").build()
+        AtrilDatabase.build(context, "atril.db")
 
     @Provides
     fun provideBookDao(database: AtrilDatabase): BookDao = database.bookDao()

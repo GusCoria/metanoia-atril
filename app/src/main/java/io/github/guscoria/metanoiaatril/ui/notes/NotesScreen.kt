@@ -754,7 +754,7 @@ private const val COVER_RATIO = 2f / 3f
 private const val EDITED_AFTER_MS = 60_000L
 
 /** Barra con el color del resaltado del que viene la cita (docs/10, N-14). */
-private fun Modifier.highlightBar(color: Int?): Modifier =
+internal fun Modifier.highlightBar(color: Int?): Modifier =
     if (color == null) this else drawBehind {
         drawRoundRect(Color(color), size = Size(4.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx()))
     }.padding(start = 12.dp)

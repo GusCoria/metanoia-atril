@@ -4,6 +4,8 @@ import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,14 +60,16 @@ import io.github.guscoria.metanoiaatril.ui.newSharedFile
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.Label
 import io.github.guscoria.metanoiaatril.ui.shareFile
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Ajustes > Copias de seguridad: las manuales, en la carpeta que elija el usuario (RF-BCK-004, docs/12). */
 @Composable
-fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
+fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val loaded by viewModel.folder.collectAsStateWithLifecycle()
@@ -128,6 +132,8 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                         }
                     }
                 }
+                HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
+                SettingsEntry(R.drawable.ic_undo, R.string.restore_title, stringResource(R.string.restore_detail), onRestore)
             }
             if (copies.isEmpty()) {
                 item {
@@ -142,7 +148,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                 }
             } else {
                 item {
-                    HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp))
+                    HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                     Text(
                         pluralStringResource(
                             R.plurals.backup_total,
@@ -155,7 +161,7 @@ fun BackupScreen(viewModel: BackupViewModel, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                items(copies, key = { it.uri.toString() }) { copy -> CopyRow(copy, onClick = { optionsFor = copy }) }
+                items(copies, key = { it.uri.toString() }) { copy -> CopyRow(copy, R.string.backup_options, R.drawable.ic_more_vert, onClick = { optionsFor = copy }) }
             }
         }
     }
@@ -210,12 +216,13 @@ private fun Creating(onCancel: () -> Unit) {
     }
 }
 
+/** Una copia de la lista. [action]: lo que hace tocarla, para los lectores de pantalla. */
 @Composable
-private fun CopyRow(copy: BackupFile, onClick: () -> Unit) {
+internal fun CopyRow(copy: BackupFile, @StringRes action: Int, @DrawableRes icon: Int, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = stringResource(R.string.backup_options), role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = stringResource(action), role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -224,7 +231,7 @@ private fun CopyRow(copy: BackupFile, onClick: () -> Unit) {
             Text(copy.createdAt.format(DATE_TIME), style = MaterialTheme.typography.bodyLarge)
             Text(copy.sizeText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(painterResource(R.drawable.ic_more_vert), contentDescription = null)
+        Icon(painterResource(icon), contentDescription = null)
     }
 }
 
@@ -263,8 +270,12 @@ private val BackupNotice.failure: Pair<Int, Int>?
     }
 
 // En español, como los textos de la app, aunque el teléfono esté en otro idioma.
-private val SPANISH = Locale.forLanguageTag("es")
+internal val SPANISH: Locale = Locale.forLanguageTag("es")
 private val DATE_TIME = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, H:mm", SPANISH)
 private val DATE = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", SPANISH)
 
 internal fun backupDay(date: LocalDateTime): String = date.format(DATE)
+
+internal fun backupMoment(date: LocalDateTime): String = date.format(DATE_TIME)
+
+internal fun backupMoment(millis: Long): String = backupMoment(LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), ZoneId.systemDefault()))

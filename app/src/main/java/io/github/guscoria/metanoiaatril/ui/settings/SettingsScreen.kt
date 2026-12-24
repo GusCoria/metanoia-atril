@@ -150,11 +150,14 @@ fun AppearanceScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     }
 }
 
+@Composable
+internal fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) = SubscreenTopBar(stringResource(title), onBack)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) {
+internal fun SubscreenTopBar(title: String, onBack: () -> Unit) {
     TopAppBar(
-        title = { Text(stringResource(title)) },
+        title = { Text(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))

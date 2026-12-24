@@ -1,12 +1,14 @@
 package io.github.guscoria.metanoiaatril.epub
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.cover
 import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.data.Container
@@ -41,6 +43,15 @@ class EpubOpener @Inject constructor(@ApplicationContext context: Context, priva
     private val publicationOpener = PublicationOpener(
         publicationParser = DefaultPublicationParser(context, httpClient, assetRetriever, pdfFactory = null),
     )
+
+    /** La portada de [uri]; null si no tiene o no se puede abrir. */
+    suspend fun cover(uri: Uri): Bitmap? = (open(uri) as? EpubOpenResult.Success)?.publication?.let { publication ->
+        try {
+            publication.cover()
+        } finally {
+            publication.close()
+        }
+    }
 
     suspend fun open(uri: Uri): EpubOpenResult = try {
         openOrError(uri)

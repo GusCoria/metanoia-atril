@@ -292,7 +292,11 @@ internal fun SettingSlider(
 }
 
 @Composable
-internal fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes detail: Int? = null, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes detail: Int? = null, onChange: (Boolean) -> Unit) =
+    SettingSwitch(label, detail?.let { stringResource(it) }, checked, onChange)
+
+@Composable
+internal fun SettingSwitch(@StringRes label: Int, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -338,8 +342,11 @@ internal fun Label(@StringRes text: Int) {
 }
 
 @Composable
-internal fun Detail(@StringRes text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Detail(@StringRes text: Int) = Detail(stringResource(text))
+
+@Composable
+private fun Detail(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private fun percent(value: Double) = "${(value * 100).roundToInt()} %"

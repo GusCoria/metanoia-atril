@@ -107,7 +107,7 @@ class FontStore @Inject constructor(
 
 internal fun fontsDir(context: Context) = File(context.filesDir, "fonts")
 
-private fun isFont(file: File) = Typeface.Builder(file).build() != null
+internal fun isFont(file: File) = Typeface.Builder(file).build() != null
 
 /** Por los primeros bytes: el nombre del archivo puede mentir. Una colección (TTC) no vale: el lector no las admite. */
 internal fun fontExtension(header: ByteArray): String? = when (header.toString(Charsets.ISO_8859_1)) {

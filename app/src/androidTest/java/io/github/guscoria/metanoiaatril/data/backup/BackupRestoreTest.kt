@@ -1,0 +1,365 @@
+package io.github.guscoria.metanoiaatril.data.backup
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
+import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
+import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
+import io.github.guscoria.metanoiaatril.data.db.NoteEntity
+import io.github.guscoria.metanoiaatril.data.db.Snapshot
+import io.github.guscoria.metanoiaatril.data.font.FontStore
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
+import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
+import java.io.File
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Dos «teléfonos», cada uno con su carpeta, su base de datos y sus ajustes: no toca los datos del usuario. */
+@RunWith(AndroidJUnit4::class)
+class BackupRestoreTest {
+    private val target = InstrumentationRegistry.getInstrumentation().targetContext
+    private val root = File(target.cacheDir, "restore-test")
+    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val zip get() = File(root, "copia.zip")
+    private lateinit var old: Phone
+    private lateinit var new: Phone
+
+    private inner class Phone(name: String) {
+        val dir = File(root, name).apply { mkdirs() }
+        val context = object : ContextWrapper(target) {
+            override fun getFilesDir() = File(dir, "files").apply { mkdirs() }
+            override fun getCacheDir() = File(dir, "cache").apply { mkdirs() }
+            override fun getApplicationContext(): Context = this
+        }
+        val database = AtrilDatabase.build(target, File(dir, "atril.db").path)
+        val dao = database.backupDao()
+        val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "ajustes.preferences_pb") }
+        val reader = ReaderSettingsRepository(store)
+        val files = BookFiles(context)
+        val archive = BackupArchive(context, database, store)
+        val restore = BackupRestore(context, archive, database, store, reader, files, FontStore(context, files), scope)
+
+        fun file(path: String) = File(context.filesDir, path).apply { parentFile?.mkdirs() }
+
+        fun names(folder: String) = File(context.filesDir, folder).list().orEmpty().sorted()
+
+        suspend fun open(file: File = zip) = restore.open(Uri.fromFile(file))
+
+        suspend fun apply(backup: OpenedBackup, recover: Boolean = false, settings: Boolean = false, fromCopy: Set<String> = emptySet()): RestoreNotice? {
+            restore.restore(backup, recover, settings, fromCopy)
+            return finished()
+        }
+
+        suspend fun undo(): RestoreNotice? {
+            restore.undo()
+            return finished()
+        }
+
+        private suspend fun finished(): RestoreNotice? {
+            restore.working.first { !it }
+            return restore.notice.value.also { restore.dismissNotice() }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        root.deleteRecursively()
+        old = Phone("viejo")
+        new = Phone("nuevo")
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        old.database.close()
+        new.database.close()
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun enOtroTelefonoVuelveTodoMenosLosEpub() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+
+        val backup = requireNotNull(new.open())
+        assertTrue(backup.here.isEmpty)
+        assertEquals(1, backup.fontCount)
+        assertEquals(RestoreNotice.Restored(unavailable = 1), new.apply(backup, settings = true))
+
+        val rows = new.dao.read()
+        val book = rows.books.single()
+        assertEquals(listOf("Niebla", 0.42, "", null), book.run { listOf(title, progression, fileUri, coverPath) })
+        assertEquals(old.dao.read().run { notes to tags.map { it.name } }, rows.run { notes to tags.map { it.name } })
+        assertEquals(listOf(CollectionBookEntity("c1", "h1")), rows.collectionBooks)
+        // La portada de la colección está en este teléfono, con otro nombre.
+        val cover = File(requireNotNull(rows.collections.single().coverPath))
+        assertEquals(new.file("collection-covers/x").parentFile, cover.parentFile)
+        assertArrayEquals(old.file("collection-covers/c.jpg").readBytes(), cover.readBytes())
+        assertEquals(listOf("Garamond.ttf"), new.names("fonts"))
+        val settings = new.reader.settings.first()
+        assertEquals(listOf(ReaderTheme.SEPIA, "Garamond.ttf", mapOf("Garamond.ttf" to "Garamond")), settings.run { listOf(theme, font, importedFonts) })
+        // Los permisos de carpetas del otro teléfono no se trasladan, y no queda nada temporal.
+        assertNull(new.store.data.first()[StorageSettings.EXTERNAL_TREE_URI])
+        assertEquals(emptyList<String>(), listOf("restore", "backup-work").filter { File(new.context.cacheDir, it).exists() })
+    }
+
+    @Test
+    fun deshacerDejaTodoComoEstaba() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+        new.dao.write(
+            Snapshot(
+                books = listOf(book("h1", "Niebla", 0.1, lastReadAt = 1), book("h2", "La Regenta", 0.5, lastReadAt = 1)),
+                notes = listOf(note("mia", "Mía"), note("n1", "Otra versión")),
+                collections = listOf(CollectionEntity("mia", "Viajes", "viajes", 1, new.cover("collection-covers/mia.jpg").path)),
+            ),
+        )
+        // La misma letra con otro nombre de archivo, y otra distinta con el de la copia.
+        new.font("fonts/Newsreader.ttf")
+        new.reader.update { it.copy(theme = ReaderTheme.DARK, importedFonts = mapOf("Newsreader.ttf" to "Mi letra")) }
+        new.store.edit { it[StorageSettings.BACKUP_TREE_URI] = "content://mis-copias" }
+        val before = new.dao.read()
+        val settings = new.store.data.first()
+
+        assertEquals(RestoreNotice.Restored(unavailable = 0), new.apply(requireNotNull(new.open()), settings = true, fromCopy = setOf("n1")))
+        val merged = new.dao.read()
+        assertEquals(setOf("mia", "c1"), merged.collections.map { it.id }.toSet())
+        assertEquals("Sobre Niebla", merged.notes.single { it.id == "n1" }.title)
+        assertEquals("file:///h1", merged.books.first { it.contentHash == "h1" }.fileUri)
+        // No se duplica: ya estaba, con otro nombre.
+        assertEquals(listOf("Newsreader.ttf"), new.names("fonts"))
+        assertEquals("Newsreader.ttf", new.reader.settings.first().font)
+        assertEquals("content://mis-copias", new.store.data.first()[StorageSettings.BACKUP_TREE_URI])
+        assertEquals(2, new.names("collection-covers").size)
+        assertNotNull(new.restore.undoable.first())
+
+        // Después: se importa otro libro, se borra una nota y se cambia la portada de una colección.
+        new.dao.saveBooks(listOf(book("h3", "Marianela", 0.0)))
+        new.database.noteDao().run { setDeleted("mia", 1); deleteForever("mia") }
+        new.file("collection-covers/mia.jpg").delete()
+
+        assertEquals(RestoreNotice.Undone, new.undo())
+        val after = new.dao.read()
+        assertEquals(before.books, after.books.filter { it.contentHash != "h3" })
+        assertEquals("Marianela", after.books.single { it.contentHash == "h3" }.title)
+        assertEquals(before.copy(books = emptyList()), after.copy(books = emptyList()))
+        assertEquals(settings, new.store.data.first())
+        assertEquals(listOf("mia.jpg") to listOf("Newsreader.ttf"), new.names("collection-covers") to new.names("fonts"))
+        assertNull(new.restore.undoable.first())
+    }
+
+    @Test
+    fun alDeshacerElLibroImportadoDespuesSeQuedaSinLoQueTrajoLaCopia() = runBlocking {
+        old.fill()
+        old.dao.read().books.single().let { old.dao.saveBooks(listOf(it.copy(favorite = true, finishedAt = 6, locatorJson = "{}", ttsLocatorJson = "{}"))) }
+        old.archive.write(zip)
+        new.apply(requireNotNull(new.open()))
+        // Se importa su EPUB: el libro de la copia recupera archivo y portada.
+        val restored = new.dao.read().books.single()
+        assertEquals(listOf(0.42, true, 6L), restored.run { listOf(progression, favorite, finishedAt) })
+        new.database.bookDao().run {
+            updateFile(restored.id, "file:///h1", StorageLocation.PRIVATE)
+            setCover(restored.id, "/covers/h1.jpg")
+        }
+
+        assertEquals(RestoreNotice.Undone, new.undo())
+        assertEquals(listOf(book("h1", "Niebla", 0.0).copy(id = restored.id)), new.dao.read().books)
+    }
+
+    @Test
+    fun siAlgoFallaNoCambiaNada() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+        new.dao.write(Snapshot(notes = listOf(note("mia", "Mía"))))
+        new.reader.update { it.copy(theme = ReaderTheme.DARK) }
+        val before = new.dao.read()
+        val settings = new.store.data.first()
+        val backup = requireNotNull(new.open())
+        // Falla al final, con los libros, las notas y las letras ya escritos.
+        new.database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER falla BEFORE INSERT ON collection_books BEGIN SELECT RAISE(ABORT, 'a propósito'); END",
+        )
+
+        assertEquals(RestoreNotice.Failure.NOT_RESTORED, new.apply(backup, settings = true))
+        assertEquals(before, new.dao.read())
+        assertEquals(settings, new.store.data.first())
+        assertEquals(emptyList<String>() to emptyList<String>(), new.names("fonts") to new.names("collection-covers"))
+        assertNull(new.restore.undoable.first())
+    }
+
+    @Test
+    fun laMismaCopiaDosVecesNoDuplicaNada() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+        new.apply(requireNotNull(new.open()))
+        val once = new.dao.read()
+        val covers = new.names("collection-covers")
+        val fonts = new.names("fonts")
+
+        new.apply(requireNotNull(new.open()))
+        assertEquals(once, new.dao.read())
+        assertEquals(covers to fonts, new.names("collection-covers") to new.names("fonts"))
+    }
+
+    @Test
+    fun rechazaLoQueNoEsUnaCopiaValida() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+        val good = zip.readBytes()
+
+        suspend fun assertRejected(case: String, reason: RestoreNotice) {
+            new.restore.dismissNotice()
+            assertNull(case, new.open())
+            assertEquals(case, reason, new.restore.notice.value)
+        }
+
+        zip.writeText("no es un zip")
+        assertRejected("otro archivo", RestoreNotice.Failure.NOT_VALID)
+        zip.writeBytes(good.copyOf(good.size / 2))
+        assertRejected("cortada", RestoreNotice.Failure.NOT_VALID)
+        assertEquals(RestoreNotice.Failure.NOT_READ, run { new.open(File(root, "no-existe.zip")); new.restore.notice.value })
+
+        // Copias con el manifiesto en regla, hechas a propósito para hacer daño.
+        zip.writeBytes(good)
+        tamper(manifest = { put("schema", 99) })
+        assertRejected("más nueva", RestoreNotice.Failure.NEWER)
+        zip.writeBytes(good)
+        tamper(extra = mapOf("../../databases/atril.db" to "x".toByteArray()))
+        assertRejected("sale de su carpeta", RestoreNotice.Failure.NOT_VALID)
+        for ((case, database) in listOf("base ilegible" to "no es una base de datos".repeat(500).toByteArray(), "base vacía" to ByteArray(0))) {
+            zip.writeBytes(good)
+            tamper(extra = mapOf("atril.db" to database))
+            assertRejected(case, RestoreNotice.Failure.NOT_VALID)
+        }
+        zip.writeBytes(good)
+        // Guardado así, Atril fallaría cada vez que se abriera.
+        tamper(extra = mapOf("settings.json" to """{"string": {"reader_font_size": "grande"}}""".toByteArray()))
+        assertRejected("ajuste de otro tipo", RestoreNotice.Failure.NOT_VALID)
+        assertEquals(Snapshot(), new.dao.read())
+
+        // Una letra o una portada que no lo son se quedan fuera, sin estropear el resto.
+        zip.writeBytes(good)
+        tamper(extra = mapOf("fonts/Garamond.ttf" to "no es una letra".toByteArray(), "collection-covers/c.jpg" to "no es una imagen".toByteArray()))
+        val backup = requireNotNull(new.open())
+        assertEquals(0 to null, backup.fontCount to backup.data.collections.single().coverPath)
+        assertEquals(RestoreNotice.Restored(1), new.apply(backup, settings = true))
+        assertEquals("ORIGINAL", new.reader.settings.first().font)
+    }
+
+    @Test
+    fun unaCopiaEnormeSeCorta() = runBlocking {
+        old.archive.write(zip)
+        tamper(extra = mapOf("settings.json" to ByteArray(5 * 1024 * 1024) { ' '.code.toByte() }))
+        assertFalse(BackupArchive.isIntact(zip))
+    }
+
+    @Test
+    fun aceptaUnaCopiaDeLaBaseAnterior() = runBlocking {
+        old.fill()
+        old.archive.write(zip)
+        // La 16 no tenía las marcas de lo borrado; lo demás es igual.
+        val previous = File(root, "anterior.db")
+        ZipFile(zip).use { source -> source.getInputStream(source.getEntry("atril.db")).use { input -> previous.outputStream().use { input.copyTo(it) } } }
+        android.database.sqlite.SQLiteDatabase.openDatabase(previous.path, null, 0).use { db ->
+            db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'trigger'", null).use { cursor ->
+                val triggers = buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+                triggers.forEach { db.execSQL("DROP TRIGGER $it") }
+            }
+            db.execSQL("DROP TABLE deletions")
+            db.version = 16
+        }
+        tamper(manifest = { put("schema", 16) }, extra = mapOf("atril.db" to previous.readBytes()))
+        assertEquals(listOf("Niebla"), requireNotNull(new.open()).data.books.map { it.title })
+    }
+
+    /** Si se añade una tabla, hay que añadirla a [Snapshot] y a BackupDao: si no, restaurar la perdería. */
+    @Test
+    fun laCopiaCuentaConTodasLasTablas() {
+        val tables = new.database.openHelper.readableDatabase.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        } - setOf("android_metadata", "room_master_table", "sqlite_sequence", "folder_files")
+        assertEquals(
+            setOf(
+                "books", "reading_sessions", "finished_readings", "tags", "notes", "note_tags", "highlights", "collections", "collection_books", "deletions",
+            ),
+            tables,
+        )
+        assertEquals(tables.size, Snapshot::class.java.declaredFields.count { it.type == List::class.java })
+    }
+
+    private suspend fun Phone.fill() {
+        dao.write(
+            Snapshot(
+                books = listOf(book("h1", "Niebla", 0.42, lastReadAt = 5)),
+                notes = listOf(note("n1", "Sobre Niebla")),
+                collections = listOf(CollectionEntity("c1", "Clásicos", "clásicos", 1, cover("collection-covers/c.jpg").path)),
+                collectionBooks = listOf(CollectionBookEntity("c1", "h1")),
+            ),
+        )
+        database.tagDao().run { addToNotes(obtain("Unamuno", "unamuno"), listOf("n1")) }
+        font("fonts/Garamond.ttf")
+        reader.update { it.copy(theme = ReaderTheme.SEPIA, font = "Garamond.ttf", importedFonts = mapOf("Garamond.ttf" to "Garamond")) }
+        store.edit { it[StorageSettings.EXTERNAL_TREE_URI] = "content://libros" }
+    }
+
+    private fun Phone.font(path: String) = file(path).also { file ->
+        target.resources.openRawResource(R.font.newsreader).use { input -> file.outputStream().use { input.copyTo(it) } }
+    }
+
+    private fun Phone.cover(path: String) = file(path).also { file ->
+        file.outputStream().use { Bitmap.createBitmap(40, 60, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    }
+
+    private fun book(hash: String, title: String, progression: Double, lastReadAt: Long? = null) =
+        BookEntity(0, hash, title, null, null, null, "/covers/$hash.jpg", StorageLocation.PRIVATE, "file:///$hash", 1, lastReadAt, progression = progression)
+
+    private fun note(id: String, title: String) = NoteEntity(id, null, null, null, null, null, null, null, title, createdAt = 1, modifiedAt = 1)
+
+    /** Rehace la copia con archivos cambiados o añadidos y las huellas en regla, como quien quiere colar algo. */
+    private fun tamper(manifest: JSONObject.() -> Unit = {}, extra: Map<String, ByteArray> = emptyMap()) {
+        val entries = ZipFile(zip).use { source -> source.entries().asSequence().associate { it.name to source.getInputStream(it).use { input -> input.readBytes() } } } + extra
+        val json = JSONObject(entries.getValue("manifest.json").decodeToString())
+        val hashes = JSONObject()
+        (entries - "manifest.json").forEach { (name, bytes) -> hashes.put(name, MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }) }
+        json.put("files", hashes).manifest()
+        ZipOutputStream(zip.outputStream()).use { out ->
+            (mapOf("manifest.json" to json.toString().toByteArray()) + (entries - "manifest.json")).forEach { (name, bytes) ->
+                out.putNextEntry(ZipEntry(name))
+                out.write(bytes)
+            }
+        }
+    }
+}

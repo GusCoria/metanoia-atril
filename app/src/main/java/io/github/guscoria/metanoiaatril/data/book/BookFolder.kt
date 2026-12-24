@@ -28,8 +28,8 @@ data class FolderBook(val file: FolderFileEntity, val similar: Boolean, val dele
     val suggested get() = !similar && !deleted && !file.dismissed
 }
 
-/** [unreadable]: archivos .epub que no se pudieron leer como EPUB. */
-data class FolderFindings(val books: List<FolderBook>, val unreadable: Int)
+/** [unreadable]: archivos .epub que no se pudieron leer como EPUB. [linked]: libros que han recuperado su archivo. */
+data class FolderFindings(val books: List<FolderBook>, val unreadable: Int, val linked: Int)
 
 /**
  * Busca libros nuevos en la carpeta elegida en Ajustes (docs/11, etapa 7), sin copiarlos ni modificarlos. También vuelve a
@@ -44,43 +44,61 @@ class BookFolder @Inject constructor(
     private val bookFiles: BookFiles,
     private val epubOpener: EpubOpener,
 ) {
-    private class Listed(val uri: Uri, val size: Long, val modified: Long)
+    private class Listed(val uri: Uri, val name: String, val size: Long, val modified: Long)
 
     /** "Ahora no": no se vuelve a preguntar sola por ellos hasta reiniciar la app. */
     private val postponed = mutableSetOf<String>()
 
     /**
-     * Pone al día lo que se sabe de la carpeta. Devuelve false si hay una carpeta elegida y no se puede leer.
-     * [onProgress] solo se llama si hay archivos que leer enteros: los nuevos o cambiados.
+     * Pone al día lo que se sabe de la carpeta y devuelve cuántos libros han recuperado su archivo; null si hay una carpeta
+     * elegida y no se puede leer. [onProgress] solo se llama si hay trabajo: archivos nuevos o cambiados, que se leen
+     * enteros, o archivos ya leídos de un libro que perdió el suyo.
      */
-    suspend fun refresh(onProgress: (current: Int, total: Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        val folder = storageSettings.destination.first() as? BookDestination.ExternalFolder ?: return@withContext true
-        val inUse = bookDao.getAll().filter { it.deletedAt == null }.map { it.fileUri }.toSet()
-        val files = list(folder.treeUri)?.filter { it.uri.toString() !in inUse } ?: return@withContext false
+    suspend fun refresh(onProgress: (current: Int, total: Int, step: BookStep) -> Unit): Int? = withContext(Dispatchers.IO) {
+        val folder = storageSettings.destination.first() as? BookDestination.ExternalFolder ?: return@withContext 0
+        val books = bookDao.getAll().filter { it.deletedAt == null }.associateBy { it.contentHash }
+        val inUse = books.values.map { it.fileUri }.toSet()
+        val files = list(folder.treeUri)?.filter { it.uri.toString() !in inUse } ?: return@withContext null
         val known = fileDao.getAll()
         val byUri = known.associateBy { it.uri }
         val dismissed = known.filter { it.dismissed }.map { it.hash }.toSet()
         fun cached(file: Listed) = byUri[file.uri.toString()]?.takeIf { it.size == file.size && it.modified == file.modified }
-        val total = files.count { cached(it) == null }
+        val pending = files.filter { file -> cached(file)?.let { books[it.hash]?.isLost() == true } ?: true }.toSet()
         var current = 0
+        var linked = 0
+        /** Si [hash] es de un libro que perdió su archivo, le pone [file]. [readable]: dónde leer la portada. */
+        suspend fun link(hash: String, file: Listed, readable: Uri): Boolean {
+            val book = bookDao.findByHash(hash)?.takeIf { it.deletedAt == null && it.isLost() } ?: return false
+            onProgress(current, pending.size, BookStep.Linking(book.title))
+            // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
+            val cover = if (book.coverPath == null) epubOpener.cover(readable)?.let { bookFiles.saveCover(hash, it) } else null
+            bookDao.updateFile(book.id, file.uri.toString(), StorageLocation.EXTERNAL)
+            if (cover != null) bookDao.setCover(book.id, cover)
+            linked++
+            return true
+        }
+        // Se vincula y se guarda uno a uno: se va viendo en la biblioteca y, si se interrumpe, continúa donde iba.
         val seen = files.mapNotNull { file ->
             ensureActive()
-            cached(file) ?: run {
-                onProgress(++current, total)
-                // Se guarda uno a uno: si se interrumpe, la próxima vez continúa donde iba.
-                read(file, dismissed)?.also { fileDao.save(it) }
-            }
+            val read = cached(file)
+            if (file !in pending) return@mapNotNull read
+            current++
+            if (read != null) return@mapNotNull read.takeUnless { link(it.hash, file, file.uri) }
+            onProgress(current, pending.size, BookStep.Reading(file.name))
+            read(file, dismissed) { hash, copy -> link(hash, file, copy) }?.also { fileDao.save(it) }
         }
         // Solo se escribe si cambió algo: esta búsqueda se repite cada vez que se ve la biblioteca.
-        if (total > 0 || seen.size != known.size) fileDao.replaceAll(seen)
-        relink(seen)
-        true
+        if (pending.isNotEmpty() || seen.size != known.size) fileDao.replaceAll(seen)
+        linked
     }
 
+    /** El libro ya no se puede abrir: su archivo se renombró, se movió o se quedó en otro teléfono. */
+    private fun BookEntity.isLost() = !bookFiles.isReadable(fileUri.toUri())
+
     /** Libros que se pueden añadir; si la búsqueda no es [manual], solo los que no se han ofrecido antes. */
-    suspend fun findings(manual: Boolean): FolderFindings {
+    suspend fun findings(manual: Boolean, linked: Int): FolderFindings {
         val (readable, unreadable) = fileDao.getAll().partition { it.title != null }
-        return FolderFindings(folderBooks(readable, bookDao.getAll(), if (manual) null else postponed), unreadable.size)
+        return FolderFindings(folderBooks(readable, bookDao.getAll(), if (manual) null else postponed), unreadable.size, linked)
     }
 
     fun postpone(books: List<FolderBook>) {
@@ -89,26 +107,21 @@ class BookFolder @Inject constructor(
 
     suspend fun dismiss(books: List<FolderBook>) = books.forEach { fileDao.dismiss(it.file.hash) }
 
-    private suspend fun relink(files: List<FolderFileEntity>) {
-        val byHash = files.associateBy { it.hash }
-        bookDao.getAll().filter { it.deletedAt == null }.forEach { book ->
-            val file = byHash[book.contentHash] ?: return@forEach
-            if (!bookFiles.isReadable(book.fileUri.toUri())) bookDao.updateFile(book.id, file.uri, StorageLocation.EXTERNAL)
-        }
-    }
-
-    /** null si no se pudo leer ahora: se reintenta en la próxima búsqueda. */
-    private suspend fun read(file: Listed, dismissed: Set<String>): FolderFileEntity? {
+    /**
+     * null si [link], que recibe la huella y la copia temporal, lo unió a un libro, o si no se pudo leer ahora: se reintenta
+     * en la próxima búsqueda.
+     */
+    private suspend fun read(file: Listed, dismissed: Set<String>, link: suspend (hash: String, copy: Uri) -> Boolean): FolderFileEntity? {
         val temp = File.createTempFile("folder", ".epub", context.cacheDir)
         try {
             val hash = bookFiles.copyAndHash(file.uri, temp) ?: return null
+            if (link(hash, Uri.fromFile(temp))) return null
             var title: String? = null
             var authors: String? = null
             when (val opened = epubOpener.open(Uri.fromFile(temp))) {
                 is EpubOpenResult.Success -> {
                     val metadata = opened.publication.metadata
-                    title = metadata.title?.takeIf(String::isNotBlank)
-                        ?: bookFiles.displayName(file.uri)?.removeSuffix(".epub") ?: file.uri.lastPathSegment.orEmpty()
+                    title = metadata.title?.takeIf(String::isNotBlank) ?: file.name.removeSuffix(".epub")
                     authors = metadata.authors.joinToString(", ") { it.name }.ifBlank { null }
                     opened.publication.close()
                 }
@@ -137,7 +150,7 @@ class BookFolder @Inject constructor(
                             name.startsWith(".") -> Unit
                             it.getString(2) == Document.MIME_TYPE_DIR -> pending += id
                             name.endsWith(".epub", ignoreCase = true) -> found +=
-                                Listed(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), it.getLong(3), it.getLong(4))
+                                Listed(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name, it.getLong(3), it.getLong(4))
                         }
                     }
                 }

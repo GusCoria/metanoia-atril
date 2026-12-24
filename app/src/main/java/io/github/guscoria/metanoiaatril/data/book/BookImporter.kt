@@ -29,7 +29,7 @@ sealed interface ImportResult {
     data class Restored(override val fileName: String, val title: String, val bookId: Long) : ImportResult
 
     /** Mismo archivo que un libro cuyo EPUB se había perdido: se repuso (docs/11, D-1). */
-    data class FileReplaced(override val fileName: String, val title: String) : ImportResult
+    data class FileReplaced(override val fileName: String, val title: String, val bookId: Long) : ImportResult
 
     /** Parece otra edición de un libro que ya está. No se ha importado: hay que preguntar (docs/11, D-2 y D-3). */
     data class Similar(override val fileName: String, val uri: Uri, val existing: BookEntity) : ImportResult
@@ -41,6 +41,14 @@ sealed interface ImportResult {
     data class Duplicate(override val fileName: String, val existingTitle: String) : ImportResult
 
     data class Failed(override val fileName: String, val reason: ImportFailure) : ImportResult
+}
+
+/** Lo que se está haciendo con un libro, para contarlo mientras dura. */
+sealed interface BookStep {
+    data class Reading(val fileName: String) : BookStep
+
+    /** Se une a la ficha que ya tenía, con su progreso, sus notas y sus colecciones. */
+    data class Linking(val title: String) : BookStep
 }
 
 enum class ImportFailure {
@@ -77,11 +85,12 @@ class BookImporter @Inject constructor(
     private val storageSettings: StorageSettings,
 ) {
     /** [allowSimilar]: el usuario ya aceptó añadirlo aunque se parezca a otro. */
-    suspend fun import(uri: Uri, allowSimilar: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, allowSimilar: Boolean = false, onStep: (BookStep) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
         val fileName = bookFiles.displayName(uri) ?: uri.lastPathSegment ?: uri.toString()
+        onStep(BookStep.Reading(fileName))
         val temp = File.createTempFile("import", ".epub", context.cacheDir)
         try {
-            importVia(temp, uri, fileName, allowSimilar)
+            importVia(temp, uri, fileName, allowSimilar, onStep)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -98,7 +107,7 @@ class BookImporter @Inject constructor(
         }
     }
 
-    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
+    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean, onStep: (BookStep) -> Unit): ImportResult {
         suspend fun store(contentHash: String): StoredBook? {
             val destination = storageSettings.destination.first()
             return bookFiles.inside(uri, destination) ?: bookFiles.store(temp, fileName, contentHash, destination)
@@ -107,9 +116,12 @@ class BookImporter @Inject constructor(
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) {
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
+            onStep(BookStep.Linking(known.title))
             val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
-            return ImportResult.FileReplaced(fileName, known.title)
+            // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
+            if (known.coverPath == null) epubOpener.cover(Uri.fromFile(temp))?.let { bookFiles.saveCover(contentHash, it) }?.let { bookDao.setCover(known.id, it) }
+            return ImportResult.FileReplaced(fileName, known.title, known.id)
         }
 
         // Todo EPUB es un ZIP. La copia lleva la extensión .epub y Readium tomaría cualquier otro archivo por un EPUB dañado.
@@ -136,6 +148,7 @@ class BookImporter @Inject constructor(
                 bookDao.observeAll().first().find { it.isSameWork(title, authors) }
                     ?.let { return ImportResult.Similar(fileName, uri, it) }
             }
+            if (known != null) onStep(BookStep.Linking(known.title))
             val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
             val coverPath = publication.cover()?.let { bookFiles.saveCover(contentHash, it) }

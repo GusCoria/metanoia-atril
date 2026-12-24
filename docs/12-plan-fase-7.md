@@ -1,7 +1,7 @@
 # Fase 7: copias de seguridad
 
 Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`, §5. Este documento manda donde difieran.
-**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Etapa 1 hecha en la 0.3.22. Cómo se combina al restaurar sigue como propuesta, para la etapa 3.
+**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25.
 
 ## Decisiones confirmadas (usuario, 2026-12-23)
 
@@ -32,7 +32,7 @@ Un ZIP con la base de datos, las portadas de las colecciones (`files/collection-
 
 Fuera: los EPUB, las portadas de los libros (salen del EPUB al reimportarlo), la lista de archivos vistos en la carpeta y los permisos de carpetas, que Android no deja trasladar.
 
-## Cómo se combina (propuesta)
+## Cómo se combina (aprobado, usuario, 2026-12-23)
 
 | Dato | Regla |
 |---|---|
@@ -41,7 +41,7 @@ Fuera: los EPUB, las portadas de los libros (salen del EPUB al reimportarlo), la
 | Libros | Por su huella. Gana la posición de la lectura más reciente; sesiones y libros terminados se unen sin duplicar. Sin EPUB salen como «no disponible» y se reconectan al importarlo, que además tendrá que recuperar la portada. |
 | Colecciones | Se unen sus libros. Se conserva la portada de aquí; si no hay, entra la de la copia. Las rutas se rehacen: la base guarda la ruta completa. |
 | Etiquetas | Por su nombre normalizado, que es único y no se puede cambiar. No hace falta el UUID previsto en `03`, §5.3. |
-| Letras | La misma no se duplica. Si otra tiene el mismo nombre de archivo, se guardan las dos. |
+| Letras | La misma no se duplica. Si otra tiene el mismo nombre de archivo, se guardan las dos. Las borradas vuelven siempre: no dejan marca. |
 
 Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo se trata como no fiable: se validan las rutas del ZIP, los tamaños, la base, las letras y las imágenes.
 
@@ -50,8 +50,8 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | Etapa | Contenido |
 |---|---|
 | 1 | **Copia manual:** elegir carpeta, crear, verificar, lista, compartir y eliminar. **Hecha en la 0.3.22.** |
-| 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). |
-| 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. |
+| 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). **Hecha en la 0.3.23.** |
+| 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
 | 4 | **Contraseña opcional.** |
 | 5 | **Automáticas** e informe de actividad (RF-BCK-012). |
 
@@ -66,6 +66,82 @@ La maqueta ya recoge las cinco (`diseno/atril-aves.html`, «Ajustes y copias»).
 - **Ajustes:** van todos salvo los permisos de carpetas y el último archivo recibido. Uno nuevo entra solo.
 - Sigue aunque se salga de la pantalla, y se puede cancelar hasta que empieza a escribir en la carpeta.
 - Código: `data/backup/` y `ui/settings/BackupScreen.kt`. Sin bibliotecas ni permisos nuevos.
+
+## Etapa 2: marcas de eliminado (0.3.23)
+
+Todavía no se nota al usar Atril: prepara la restauración de la etapa 3.
+
+**Qué deja marca** (tabla `deletions`, base de datos versión 17): qué era, su identificador y cuándo se borró; nunca el texto.
+
+| Se borra | Marca |
+|---|---|
+| Una nota, del todo | Su id. En la papelera no hace falta: la nota sigue existiendo, con su fecha. |
+| Un resaltado | Su id. |
+| Una etiqueta | Su nombre normalizado, que es como se reconoce al combinar. |
+| Una colección | Su id. |
+| Un libro de una colección | La colección y la huella del libro: al combinar se unen los libros, y sin marca volvería. |
+
+- **No la necesitan:** los libros, que conservan su ficha con la fecha (`books.deleted_at`), ni quitar una etiqueta de una nota, que cambia la nota y saldrá como diferencia (C-8). Las letras tampoco: por C-5 se recuperan siempre.
+- **Los 30 días** cuentan desde que se borra del todo, no desde que se envía a la papelera. Las marcas caducadas se quitan al abrir Atril.
+- **Deshacer** no quita la marca: si lo borrado existe otra vez, la marca no cuenta. La etapa 3 debe mirarlo así.
+- **Cómo:** un disparador de SQLite por tabla (`DeletionMarks`), una regla que la propia base ejecuta al borrar una fila. Frente a añadirlo en cada consulta, ningún borrado puede olvidarlo, tampoco los futuros. Room no los conoce: se crean al abrir la base, por si una migración rehace una tabla y se los lleva. **Los marcadores (Fase 6) necesitarán el suyo.** Si una migración futura rehace la propia tabla `deletions`, antes tendrá que quitar los disparadores.
+
+**Copia previa a cada migración** (`CopyBeforeMigrating`, para todas las futuras):
+- La base se copia tal como estaba en `databases/before-migration`, dentro de Atril. Se guarda solo la última, 30 días.
+- Android migra dentro de una transacción: si algo falla, la base vuelve sola a como estaba. Atril no se abriría hasta instalar una versión corregida, pero no se pierde nada.
+- La copia cubre lo que eso no ve: una migración que termina, pero deja mal los datos. **Hoy no hay ningún botón para recuperarla.**
+- Si no hay espacio para copiarla, se migra igualmente: la transacción sigue protegiendo los datos.
+
+**Verificación:** 7 pruebas nuevas (cada forma de borrar, caducidad, migración con lo último solo en el diario de SQLite y migración que falla). Con la base real del emulador, de la 16 a la 17, todas las tablas quedaron iguales.
+
+## Etapa 3: restaurar (0.3.24)
+
+**Dónde:** Ajustes › Copias de seguridad › Restaurar una copia. Salen las de la carpeta, «Elegir un archivo» y, tras restaurar, «Deshacer la última restauración».
+
+**Pasos:** se comprueba la copia sin cambiar nada → vista previa → conflictos, si hay → copia protectora → se combina todo en una transacción. Sigue aunque se salga de la pantalla y ya no se puede cancelar. Si algo falla, la base, los ajustes, las letras y las portadas quedan como estaban.
+
+**Detalles técnicos que la tabla de arriba no fijaba** (decididos al programar; se pueden cambiar):
+
+| Caso | Qué hace |
+|---|---|
+| Favorito | Queda si lo es en cualquiera de los dos sitios. |
+| Libro nunca abierto aquí | Toma de la copia todo lo de la lectura. Con la misma fecha de última lectura, se queda lo de aquí. |
+| Nota en la papelera de aquí y activa en la copia | Cuenta como borrada (C-1): solo vuelve con el interruptor. |
+| Recuperar una etiqueta borrada | Vuelve a sus notas sin preguntar. |
+| Nota de un libro que sigue eliminado | Llega sin asociar. Recuperar la asociación lo decide el usuario (RF-NOT-018). |
+| Marcas de borrado de la copia | No se usan: lo borrado en otro teléfono no borra nada aquí. |
+| Copia de una versión más nueva de Atril | No se abre: pide actualizar. |
+
+**Deshacer** reemplaza todo por la copia protectora (`files/before-restore.zip`), con un matiz de C-2: **los libros importados después se quedan**, porque su EPUB puede ser el único que tenga el usuario, pero solo con su archivo, su portada y sus datos: el favorito, el progreso, las posiciones y el terminado se quitan (usuario, 2026-12-23). Solo se guarda la última, y se borra al usarla. Lo avisan el diálogo de deshacer y, si ya hay una restauración sin deshacer, la vista previa.
+
+**Libros sin su archivo:** en la lista, «No está el archivo. Impórtalo para seguir en el 8 %»; en la cuadrícula, «Falta el archivo». Se reconectan al importarlos o si aparecen en la carpeta vinculada, y recuperan la portada.
+
+**La copia no es de fiar:** solo se aceptan los nombres que escribe Atril, hasta 512 MB en total y 4 MB por archivo de texto. Se comprueban las huellas, la base, el tipo de cada ajuste, las letras y las portadas. **No se comprueba** que el valor de un ajuste sea razonable, solo su tipo.
+
+**Verificación:** 12 pruebas de la combinación, 8 de restaurar entre dos «teléfonos» simulados (otro teléfono, deshacer, fallo a la mitad, la misma copia dos veces, copias dañadas o manipuladas, copia de la base 16) y 1 de la portada. En el emulador: Atril vacío, conflictos, deshacer con las diez tablas iguales a antes, y libros reconectados al importar y por carpeta.
+
+Código: `BackupRestore` (abre, combina, deshace), `BackupMerge` (las reglas, sin Android), `BackupDao` y `ui/settings/RestoreScreen.kt`. Sin bibliotecas ni permisos nuevos; la base sigue en la versión 17.
+
+### Arreglos de la 0.3.25
+
+Los dos primeros los encontró el usuario en el teléfono. Se reprodujeron con una prueba antes de corregirlos.
+
+- **Deshacer dejaba los favoritos y el progreso** de los libros importados después. `booksAfterUndo` rehace ahora esa ficha solo con los datos del libro.
+- **Vincular la carpeta parecía trabado.** `BookFolder.refresh` vincula cada libro en cuanto lo lee, con la portada sacada de la misma copia temporal. Un archivo ya leído en otra búsqueda se vincula sin volver a leerlo entero.
+- **Tras importar a mano un libro que se vinculaba, la carpeta dejaba de ofrecer libros nuevos** hasta cerrar la app: Atril esperaba una pregunta sobre notas pendientes que no existía. Encontrado al comprobar lo anterior.
+- **Dice lo que hace** (petición del usuario, 2026-12-23): debajo de «Importando 3 de 5…» o «Revisando tu carpeta: 3 de 40…» sale «Leyendo» el archivo o «Vinculando» el libro. Al final, «Se vincularon N libros con su progreso y sus notas».
+
+40 EPUB de 2,2 MB en el emulador, con el proveedor de archivos de Android; tres vueltas, el mejor y el peor valor:
+
+| | Total | Primer libro vinculado | Mayor tiempo sin avanzar |
+|---|---|---|---|
+| Carpeta, antes | 4,2 a 4,9 s | 4,2 a 4,9 s | 3,2 a 3,6 s |
+| Carpeta, ahora | 2,1 a 2,3 s | 0,1 a 0,2 s | 0,04 a 0,13 s |
+| A mano (no cambia) | 2,4 a 2,6 s | 0,06 a 0,07 s | 0,07 a 0,11 s |
+
+**Importar a mano no tenía el problema:** ya vinculaba uno a uno y sacaba la portada de la copia temporal. En un teléfono todo será más lento; lo que no se ha medido ahí es cuánto.
+
+**Verificación:** 3 pruebas instrumentadas nuevas y una unitaria ampliada. En el emulador: restaurar en un Atril vacío, 3 libros a mano, 37 por la carpeta, deshacer (40 libros con archivo y portada; ninguno con favorito, progreso ni fecha de lectura) y letra grande.
 
 ## Cuánto ocupan
 

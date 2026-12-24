@@ -276,7 +276,7 @@ El usuario eligió la **versión reducida: D-1 a D-3, sin «Sustituir»**. D-4 a
 | V-3 | **Qué pregunta** | «Hay 3 libros nuevos en tu carpeta», con casillas marcadas. Se leen desde ahí, sin copiarlos. |
 | V-4 | **Los que desmarques** | No se vuelven a ofrecer solos; «Buscar libros nuevos» sí los muestra. Igual con un libro eliminado cuyo archivo siga en la carpeta. |
 | V-5 | **Repetidos** | El mismo archivo no se ofrece. Otra edición sale sin marcar, con «Parecido a uno que ya tienes». |
-| V-6 | **Archivo renombrado o movido** | Si sigue dentro de la carpeta, Atril lo reconoce por su contenido y lo vuelve a enlazar sin preguntar. |
+| V-6 | **Archivo renombrado o movido** | Si sigue dentro de la carpeta, Atril lo reconoce por su contenido y lo vuelve a enlazar sin preguntar. Desde la 0.3.25 avisa al terminar de cuántos vinculó. |
 | V-7 | **Los libros que ya tienes** | No se mueven. Para llevarlos a la carpeta está «Cambiar la ubicación del archivo». |
 | V-8 | **Cambiar de carpeta o dejar de usarla** | Los libros añadidos siguen en la biblioteca y se leen desde donde están. |
 

@@ -9,6 +9,9 @@
     <string name="library_import">Importar</string>
     <string name="library_no_author">Autor desconocido</string>
     <string name="library_finished">Terminado</string>
+    <string name="library_no_file">Falta el archivo</string>
+    <string name="library_no_file_detail">No está el archivo. Impórtalo para leerlo.</string>
+    <string name="library_no_file_progress">No está el archivo. Impórtalo para seguir en el %1$d %%.</string>
     <string name="library_book_options">Opciones del libro</string>
     <string name="library_mark_finished">Marcar como terminado</string>
     <string name="library_mark_finished_detail">«%1$s» aparecerá como terminado.</string>
@@ -167,6 +170,8 @@
 
     <!-- Importación -->
     <string name="import_in_progress">Importando %1$d de %2$d…</string>
+    <string name="import_step_reading">Leyendo %1$s…</string>
+    <string name="import_step_linking">Vinculando «%1$s»…</string>
     <string name="import_bringing">Trayendo tus libros</string>
     <string name="import_failed_title">No se pudo importar</string>
     <string name="import_pick_another">Elegir otro archivo</string>
@@ -176,6 +181,11 @@
         <item quantity="one">Se importó el libro.</item>
         <item quantity="many">Se importaron los %1$d libros.</item>
         <item quantity="other">Se importaron los %1$d libros.</item>
+    </plurals>
+    <plurals name="books_linked">
+        <item quantity="one">Se vinculó %1$d libro con su progreso y sus notas.</item>
+        <item quantity="many">Se vincularon %1$d libros con su progreso y sus notas.</item>
+        <item quantity="other">Se vincularon %1$d libros con su progreso y sus notas.</item>
     </plurals>
     <plurals name="import_cancelled">
         <item quantity="one">Importación cancelada. Se importó %1$d libro.</item>
@@ -286,6 +296,82 @@
     <string name="backup_delete_failed_title">No se pudo eliminar la copia</string>
     <string name="backup_read_failed_title">No se pudo leer la copia</string>
     <string name="backup_file_unavailable">Quizá ya no está en la carpeta, o la carpeta no está disponible.</string>
+
+    <!-- Restaurar una copia (docs/12, etapa 3) -->
+    <string name="restore_title">Restaurar una copia</string>
+    <string name="restore_detail">Se combina con lo que tienes</string>
+    <string name="restore_action">Restaurar</string>
+    <string name="restore_in_folder">En la carpeta</string>
+    <string name="restore_pick_file">Elegir un archivo</string>
+    <string name="restore_pick_file_detail">Si la copia está en otro sitio</string>
+    <string name="restore_checking">Comprobando la copia…</string>
+    <string name="restore_working">Restaurando…</string>
+    <string name="restore_copy_from">Copia del %1$s</string>
+    <string name="restore_books">Libros</string>
+    <string name="restore_highlights">Resaltados</string>
+    <string name="restore_fonts">Letras</string>
+    <string name="restore_deleted">Recuperar también lo que borraste</string>
+    <plurals name="restore_deleted_notes">
+        <item quantity="one">%1$d nota</item>
+        <item quantity="many">%1$d notas</item>
+        <item quantity="other">%1$d notas</item>
+    </plurals>
+    <plurals name="restore_deleted_highlights">
+        <item quantity="one">%1$d resaltado</item>
+        <item quantity="many">%1$d resaltados</item>
+        <item quantity="other">%1$d resaltados</item>
+    </plurals>
+    <plurals name="restore_deleted_tags">
+        <item quantity="one">%1$d etiqueta</item>
+        <item quantity="many">%1$d etiquetas</item>
+        <item quantity="other">%1$d etiquetas</item>
+    </plurals>
+    <plurals name="restore_deleted_collections">
+        <item quantity="one">%1$d colección</item>
+        <item quantity="many">%1$d colecciones</item>
+        <item quantity="other">%1$d colecciones</item>
+    </plurals>
+    <plurals name="restore_deleted_collection_books">
+        <item quantity="one">%1$d libro quitado de una colección</item>
+        <item quantity="many">%1$d libros quitados de colecciones</item>
+        <item quantity="other">%1$d libros quitados de colecciones</item>
+    </plurals>
+    <string name="restore_settings_detail">Tema, letra, voces y márgenes de la copia</string>
+    <string name="restore_protective">Primero se guardará una copia de lo que tienes ahora.</string>
+    <string name="restore_replaces_undo">Solo se puede deshacer la última restauración: la anterior ya no se podrá.</string>
+    <string name="restore_conflict_title">Conflicto %1$d de %2$d</string>
+    <string name="restore_conflict_here">En este dispositivo</string>
+    <string name="restore_conflict_copy">En la copia</string>
+    <string name="restore_conflict_highlight">Resaltado</string>
+    <string name="restore_conflict_highlight_in">Resaltado en «%1$s»</string>
+    <string name="restore_conflict_no_text">Sin texto</string>
+    <string name="restore_conflict_tags">Etiquetas: %1$s</string>
+    <string name="restore_conflict_no_tags">Sin etiquetas</string>
+    <string name="restore_conflict_book">Libro: %1$s</string>
+    <string name="restore_conflict_no_book">Sin libro</string>
+    <string name="restore_conflict_keep">Conservar esta y seguir</string>
+    <string name="restore_conflict_keep_last">Conservar esta y restaurar</string>
+    <string name="restore_conflict_newest">Usar la más reciente en todos</string>
+    <string name="restore_done_title">Copia restaurada</string>
+    <string name="restore_done">Se combinó con lo que tenías. Si no es lo que esperabas, puedes deshacerlo aquí mismo.</string>
+    <plurals name="restore_done_unavailable">
+        <item quantity="one">Falta el archivo de %1$d libro: las copias no los guardan. Impórtalo y seguirá donde iba.</item>
+        <item quantity="many">Falta el archivo de %1$d libros: las copias no los guardan. Impórtalos y seguirán donde iban.</item>
+        <item quantity="other">Falta el archivo de %1$d libros: las copias no los guardan. Impórtalos y seguirán donde iban.</item>
+    </plurals>
+    <string name="restore_undo">Deshacer la última restauración</string>
+    <string name="restore_undo_detail">%1$s. Se pierde lo que hayas hecho después</string>
+    <string name="restore_undo_title">¿Deshacer la última restauración?</string>
+    <string name="restore_undo_text">Atril volverá a estar como el %1$s, justo antes de restaurar. Se perderá lo que hayas hecho después. Los libros nuevos que hayas importado se quedan, sin progreso ni favoritos.\n\nSolo se deshace la última restauración: lo que trajo una anterior se queda.</string>
+    <string name="restore_undone">Restauración deshecha</string>
+    <string name="restore_failed_title">No se pudo completar</string>
+    <string name="restore_failed">Algo falló. Tus datos siguen como estaban.</string>
+    <string name="restore_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo. Tus datos siguen como estaban.</string>
+    <string name="restore_failed_read">Quizá se movió o se borró. Tus datos siguen como estaban.</string>
+    <string name="restore_failed_valid_title">Esta copia no sirve</string>
+    <string name="restore_failed_valid">El archivo está dañado o no es una copia de Atril. Tus datos siguen como estaban.</string>
+    <string name="restore_failed_newer_title">La copia es de una versión más nueva</string>
+    <string name="restore_failed_newer">Actualiza Atril para poder restaurarla. Tus datos siguen como estaban.</string>
 
     <!-- Lector -->
     <string name="reader_error_unavailable_title">No encuentro este libro</string>

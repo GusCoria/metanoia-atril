@@ -37,6 +37,9 @@ interface BookDao {
     @Query("UPDATE books SET file_uri = :fileUri, storage_location = :location WHERE id = :id")
     suspend fun updateFile(id: Long, fileUri: String, location: StorageLocation)
 
+    @Query("UPDATE books SET cover_path = :coverPath WHERE id = :id")
+    suspend fun setCover(id: Long, coverPath: String)
+
     /** Saca el libro de la biblioteca y suspende la asociación de sus notas, también las de la papelera (RF-NOT-017). */
     @Transaction
     suspend fun markDeleted(id: Long, deletedAt: Long) {
