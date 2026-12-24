@@ -10,8 +10,8 @@
     <string name="library_no_author">Autor desconocido</string>
     <string name="library_finished">Terminado</string>
     <string name="library_no_file">Falta el archivo</string>
-    <string name="library_no_file_detail">No está el archivo. Impórtalo para leerlo.</string>
-    <string name="library_no_file_progress">No está el archivo. Impórtalo para seguir en el %1$d %%.</string>
+    <string name="library_no_file_detail">No está el archivo. Toca para buscarlo.</string>
+    <string name="library_no_file_progress">No está el archivo. Toca para buscarlo y seguir en el %1$d %%.</string>
     <string name="library_book_options">Opciones del libro</string>
     <string name="library_mark_finished">Marcar como terminado</string>
     <string name="library_mark_finished_detail">«%1$s» aparecerá como terminado.</string>
@@ -38,8 +38,11 @@
     <string name="move_source_unavailable">No se movió: el archivo del libro no se puede leer o ha cambiado.</string>
     <string name="move_no_space">No hay espacio suficiente para mover el archivo. El libro sigue donde estaba.</string>
     <string name="move_destination_failed">No se pudo guardar en ese sitio. El libro sigue donde estaba.</string>
+    <string name="import_title">Importar libros</string>
     <string name="import_pick_files">Elegir archivos…</string>
+    <string name="import_pick_files_detail">Uno o varios EPUB de tu teléfono</string>
     <string name="folder_search">Buscar libros nuevos</string>
+    <string name="folder_search_detail">Los que hayas dejado en la carpeta «libros»</string>
     <string name="folder_in_progress">Revisando tu carpeta: %1$d de %2$d…</string>
     <string name="folder_unavailable">No se puede abrir la carpeta de Atril. Quizá se borró o cambió de sitio.</string>
     <string name="folder_no_space">No hay espacio suficiente para revisar tu carpeta de libros. Libera espacio y vuelve a intentarlo.</string>
@@ -203,6 +206,13 @@
     <string name="similar_book">%1$s (%2$s)</string>
     <string name="similar_detail">«%1$s» parece otra edición de %2$s.\n\nSi lo añades, los dos quedarán en tu biblioteca, cada uno con su progreso y sus notas.</string>
     <string name="similar_add">Añadir como otro libro</string>
+    <string name="similar_several_title">Ya tienes libros parecidos</string>
+    <plurals name="similar_several_detail">
+        <item quantity="one">Este archivo parece otra edición de un libro de tu biblioteca. Si lo marcas, se añadirá aparte, con su propio progreso y sus notas.</item>
+        <item quantity="many">Estos %1$d archivos parecen otra edición de libros de tu biblioteca. Los que marques se añadirán aparte, con su propio progreso y sus notas.</item>
+        <item quantity="other">Estos %1$d archivos parecen otra edición de libros de tu biblioteca. Los que marques se añadirán aparte, con su propio progreso y sus notas.</item>
+    </plurals>
+    <string name="similar_all">Marcar todos</string>
     <string name="import_result_duplicate">Ya está en tu biblioteca. Se conservó el existente.</string>
     <string name="import_failure_unreadable">No se pudo leer el archivo.</string>
     <string name="import_failure_not_epub">No es un archivo EPUB compatible.</string>
@@ -392,7 +402,18 @@
     <string name="reader_error_unavailable_title">No encuentro este libro</string>
     <string name="reader_error_damaged_title">No se puede abrir este libro</string>
     <string name="reader_error_not_found">Este libro ya no está en la biblioteca.</string>
-    <string name="reader_error_unavailable">El archivo se movió, se borró o su carpeta no está disponible. Tus notas siguen guardadas. Si vuelves a importar el mismo archivo, seguirás donde ibas.</string>
+    <!-- Libro sin su archivo (docs/11, etapa 2 de la carpeta) -->
+    <string name="find_file">Buscar el archivo</string>
+    <string name="find_gone">El archivo ya no está %1$s. Quizá se borró o se movió con otra app.</string>
+    <string name="find_gone_elsewhere">El archivo ya no está %1$s. Quizá se borró, se movió con otra app o esa carpeta no se puede abrir ahora, como la de una tarjeta SD que se ha sacado.</string>
+    <string name="find_kept">Tu progreso y tus notas siguen guardados. Si el archivo vuelve a «libros», aunque tenga otro nombre, Atril lo reconoce solo.</string>
+    <string name="find_from_backup_title">Falta el archivo de este libro</string>
+    <string name="find_from_backup">Llegó con una copia de seguridad, y las copias no guardan los EPUB.</string>
+    <string name="find_from_backup_progress">Busca el suyo y seguirás en el %1$d %%, con tus notas.</string>
+    <string name="find_from_backup_new">Busca el suyo para leerlo, con tus notas.</string>
+    <string name="find_not_same_title">No es el mismo archivo</string>
+    <string name="find_not_same">«%1$s» no es el archivo que tenía «%2$s». El libro se queda como estaba.</string>
+    <string name="find_pick_another">Elegir otro</string>
     <string name="reader_error_damaged">El EPUB está dañado y no se puede abrir.</string>
 
     <!-- Controles del lector -->
@@ -643,6 +664,7 @@
     <string name="notes_export">Exportar</string>
     <string name="notes_export_visible">Exportar estas notas</string>
     <string name="notes_more">Más opciones</string>
+    <string name="notes_options">Opciones de la nota</string>
     <string name="selection_highlight">Resaltar</string>
     <string-array name="highlight_color_names">
         <item>amarillo</item>

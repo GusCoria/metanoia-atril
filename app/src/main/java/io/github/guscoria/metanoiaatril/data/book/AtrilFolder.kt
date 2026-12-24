@@ -2,6 +2,8 @@ package io.github.guscoria.metanoiaatril.data.book
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.AtrilFolders
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import javax.inject.Inject
@@ -54,6 +56,17 @@ class AtrilFolder @Inject constructor(private val settings: StorageSettings, pri
             settings.setFolders(AtrilFolders(books, backups))
             true
         }
+    }
+
+    /**
+     * El archivo de [book] se guardó en la carpeta que Atril usa ahora. Se mira en su dirección, sin leer la carpeta: hace falta
+     * justo cuando ya no se puede abrir.
+     */
+    suspend fun holds(book: BookEntity): Boolean {
+        val folder = settings.folders.first()?.books ?: return false
+        val file = book.fileUri.toUri()
+        return file.authority == folder.authority && DocumentsContract.isTreeUri(file) &&
+            DocumentsContract.getTreeDocumentId(file) == DocumentsContract.getTreeDocumentId(folder)
     }
 
     companion object {

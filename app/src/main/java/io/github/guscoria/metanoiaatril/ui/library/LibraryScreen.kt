@@ -30,8 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -167,24 +165,19 @@ fun LibraryScreen(
     // Buscar en `libros` o elegir archivos. Sin la carpeta, antes la pide (docs/11, K-1).
     var importMenu by remember { mutableStateOf(false) }
     val onImport = rememberWithFolder { importMenu = true }
-    val importOptions: @Composable () -> Unit = {
-        DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.folder_search)) },
-                onClick = {
-                    importMenu = false
-                    viewModel.searchFolder(manual = true)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.import_pick_files)) },
-                onClick = {
-                    importMenu = false
-                    onPickFiles()
-                },
-            )
+    if (importMenu) {
+        OptionsSheet(stringResource(R.string.import_title), onDismiss = { importMenu = false }) {
+            Option(R.drawable.ic_search, stringResource(R.string.folder_search), stringResource(R.string.folder_search_detail)) {
+                importMenu = false
+                viewModel.searchFolder(manual = true)
+            }
+            Option(R.drawable.ic_collections, stringResource(R.string.import_pick_files), stringResource(R.string.import_pick_files_detail)) {
+                importMenu = false
+                onPickFiles()
+            }
         }
     }
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -228,16 +221,13 @@ fun LibraryScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                 )
             } else if (!books.isNullOrEmpty() && !selecting) {
-                Box {
-                    ExtendedFloatingActionButton(
-                        text = { Text(stringResource(R.string.library_import)) },
-                        // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
-                        icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.library_import)) },
-                        onClick = onImport,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                    )
-                    importOptions()
-                }
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.library_import)) },
+                    // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = stringResource(R.string.library_import)) },
+                    onClick = onImport,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                )
             }
         },
     ) { padding ->
@@ -257,7 +247,7 @@ fun LibraryScreen(
                         onCancel?.let { CancelImport(progress, it) }
                     }
                 } else {
-                    EmptyLibrary(onImport, importOptions)
+                    EmptyLibrary(onImport)
                 }
                 // Sin la vista guardada no se dibuja nada: evita que la cuadrícula aparezca un instante antes que la lista.
                 else -> {
@@ -277,6 +267,7 @@ fun LibraryScreen(
                         else -> grid?.let {
                             BookCollection(
                                 visible,
+                                missing,
                                 it,
                                 arrangement = filters to sort,
                                 onOpenBook,
@@ -298,6 +289,7 @@ fun LibraryScreen(
         AddBooksDialog(
             pickInto.name,
             pickFrom.filter { book -> pickInto.books.none { it.id == book.id } },
+            missing,
             grid = grid != false,
             onAdd = { viewModel.addToCollection(pickInto.id, it) },
             onDismiss = { addingBooks = false },
@@ -325,7 +317,7 @@ fun LibraryScreen(
     if (importState == ImportState.Idle && !askingNotes) {
         folderFindings?.let { FolderBooksDialog(it, onConfirm = viewModel::addFromFolder, onPostpone = viewModel::postponeFolder) }
     }
-    (importState as? ImportState.AskingSimilar)?.let { SimilarBookDialog(it.similar, onAnswer = viewModel::answerSimilar) }
+    (importState as? ImportState.AskingSimilar)?.let { SimilarBooksDialog(it.similar, onAnswer = viewModel::answerSimilar) }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onPickAnother = onPickFiles, onDismiss = viewModel::dismissImportResults)
     }
@@ -398,23 +390,21 @@ private fun ProgressBar(state: ImportState.InProgress) {
 }
 
 @Composable
-private fun EmptyLibrary(onImport: () -> Unit, importOptions: @Composable () -> Unit) {
+private fun EmptyLibrary(onImport: () -> Unit) {
     BirdMessage(R.drawable.ave_cuervo, 200.dp, stringResource(R.string.library_empty_title), stringResource(R.string.library_empty_body)) {
-        Box {
-            Button(onClick = onImport) { Text(stringResource(R.string.library_import)) }
-            importOptions()
-        }
+        Button(onClick = onImport) { Text(stringResource(R.string.library_import)) }
     }
 }
 
 /**
  * Lista y cuadrícula comparten contenedor: la lista es una cuadrícula de una columna. Mantener pulsado abre las opciones;
  * mientras se eligen varios (V-1), tocar o mantener pulsado elige o quita. Con [picking], cada toque elige o quita
- * aunque no haya ninguno elegido (para llenar una colección).
+ * aunque no haya ninguno elegido (para llenar una colección). [missing]: archivos que no están.
  */
 @Composable
 internal fun BookCollection(
     books: List<BookEntity>,
+    missing: Set<String>,
     grid: Boolean,
     arrangement: Any,
     onOpenBook: (Long) -> Unit,
@@ -456,7 +446,8 @@ internal fun BookCollection(
                     )
                     .semantics { if (selecting) selected = chosen },
             ) {
-                if (grid) BookCell(book, chosen) else BookRow(book, chosen)
+                val hasFile = book.hasFile(missing)
+                if (grid) BookCell(book, hasFile, chosen) else BookRow(book, hasFile, chosen)
             }
         }
     }
@@ -474,7 +465,7 @@ internal fun GridToggle(grid: Boolean, onSet: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun BookCell(book: BookEntity, chosen: Boolean) {
+private fun BookCell(book: BookEntity, hasFile: Boolean, chosen: Boolean) {
     Column {
         Box {
             val finished = book.finishedAt != null
@@ -497,7 +488,7 @@ private fun BookCell(book: BookEntity, chosen: Boolean) {
             modifier = Modifier.padding(top = 8.dp),
         )
         Authors(book)
-        if (!book.hasFile) NoFile(stringResource(R.string.library_no_file))
+        if (!hasFile) NoFile(stringResource(R.string.library_no_file))
     }
 }
 
@@ -525,7 +516,7 @@ private fun StateBadge(book: BookEntity, modifier: Modifier) {
 }
 
 @Composable
-private fun BookRow(book: BookEntity, chosen: Boolean) {
+private fun BookRow(book: BookEntity, hasFile: Boolean, chosen: Boolean) {
     val finished = book.finishedAt != null
     val background = when {
         chosen -> MaterialTheme.colorScheme.secondaryContainer
@@ -546,10 +537,10 @@ private fun BookRow(book: BookEntity, chosen: Boolean) {
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Authors(book)
-            if (!book.hasFile) {
+            if (!hasFile) {
                 NoFile(if (book.isStarted && !finished) stringResource(R.string.library_no_file_progress, book.percent) else stringResource(R.string.library_no_file_detail))
             }
-            if (finished || book.isStarted && book.hasFile) {
+            if (finished || book.isStarted && hasFile) {
                 Text(
                     if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
                     style = MaterialTheme.typography.labelLarge,
@@ -597,5 +588,8 @@ private fun Authors(book: BookEntity) {
 private fun NoFile(text: String) {
     Text(text, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
 }
+
+/** Tiene su EPUB: ni vino sin él de una copia de seguridad ni faltaba en la última revisión ([missing]). */
+internal fun BookEntity.hasFile(missing: Set<String>) = hasFile && fileUri !in missing
 
 internal val BookEntity.percent get() = (progression * 100).roundToInt()

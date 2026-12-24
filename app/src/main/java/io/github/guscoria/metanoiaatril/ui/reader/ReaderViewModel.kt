@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.graphics.RectF
+import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
@@ -9,7 +10,11 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
+import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.book.FolderState
+import io.github.guscoria.metanoiaatril.data.book.ImportResult
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
 import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
@@ -76,9 +81,15 @@ sealed interface ReaderUiState {
     ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
+
+    /** Falta el archivo de [book]; [failed], por qué no valió el que se eligió (docs/11, etapa 2 de la carpeta). */
+    data class NoFile(val book: BookEntity, val inAtrilFolder: Boolean, val failed: ImportResult.Failed? = null) : ReaderUiState
+
+    /** El libro está en la carpeta de Atril, que no se puede abrir. */
+    data class NoFolder(val folder: FolderState) : ReaderUiState
 }
 
-enum class ReaderError { BOOK_NOT_FOUND, FILE_UNAVAILABLE, DAMAGED }
+enum class ReaderError { BOOK_NOT_FOUND, DAMAGED }
 
 /** Entrada del índice; [depth] es su nivel (0 = capítulo, 1 = sección…). */
 data class TocEntry(val title: String, val depth: Int, val link: Link)
@@ -149,6 +160,8 @@ class ReaderViewModel @AssistedInject constructor(
     private val readingLog: ReadingLog,
     private val noteRepository: NoteRepository,
     private val highlightRepository: HighlightRepository,
+    private val importer: BookImporter,
+    private val atrilFolder: AtrilFolder,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -504,12 +517,32 @@ class ReaderViewModel @AssistedInject constructor(
             }
             is EpubOpenResult.Unreadable -> {
                 Log.w(TAG, "Libro $bookId ilegible: ${result.detail}")
-                fail(ReaderError.FILE_UNAVAILABLE)
+                val inAtrilFolder = atrilFolder.holds(book)
+                val folder = if (inAtrilFolder) atrilFolder.state() else FolderState.READY
+                _state.value = if (folder == FolderState.READY) ReaderUiState.NoFile(book, inAtrilFolder) else ReaderUiState.NoFolder(folder)
             }
             is EpubOpenResult.Damaged -> fail(ReaderError.DAMAGED)
             EpubOpenResult.NotEpub -> fail(ReaderError.DAMAGED)
         }
     }
+
+    /** La carpeta de Atril ya se puede abrir. */
+    fun reopen() {
+        _state.value = ReaderUiState.Loading
+        viewModelScope.launch { open() }
+    }
+
+    /** «Buscar el archivo»: si [uri] es el EPUB de este libro, se guarda en `libros` y se abre. */
+    fun useFile(uri: Uri) {
+        val current = _state.value as? ReaderUiState.NoFile ?: return
+        _state.value = ReaderUiState.Loading
+        viewModelScope.launch {
+            val result = importer.import(uri, only = current.book)
+            if (result is ImportResult.Failed) _state.value = current.copy(failed = result) else open()
+        }
+    }
+
+    fun onFileFailureClosed() = _state.update { if (it is ReaderUiState.NoFile) it.copy(failed = null) else it }
 
     private fun fail(reason: ReaderError) {
         _state.value = ReaderUiState.Error(reason)

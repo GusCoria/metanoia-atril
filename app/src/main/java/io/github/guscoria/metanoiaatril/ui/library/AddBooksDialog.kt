@@ -33,7 +33,14 @@ import io.github.guscoria.metanoiaatril.ui.DialogSystemBars
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AddBooksDialog(collectionName: String, books: List<BookEntity>, grid: Boolean, onAdd: (Set<Long>) -> Unit, onDismiss: () -> Unit) {
+internal fun AddBooksDialog(
+    collectionName: String,
+    books: List<BookEntity>,
+    missing: Set<String>,
+    grid: Boolean,
+    onAdd: (Set<Long>) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var chosen by rememberSaveable { mutableStateOf(setOf<Long>()) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         DialogSystemBars()
@@ -72,6 +79,7 @@ internal fun AddBooksDialog(collectionName: String, books: List<BookEntity>, gri
             Box(Modifier.padding(padding)) {
                 BookCollection(
                     books,
+                    missing,
                     grid,
                     arrangement = Unit,
                     onOpenBook = {},

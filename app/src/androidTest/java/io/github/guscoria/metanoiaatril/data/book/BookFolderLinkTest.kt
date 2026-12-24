@@ -17,6 +17,7 @@ import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import io.github.guscoria.metanoiaatril.ui.library.ImportState
 import io.github.guscoria.metanoiaatril.ui.library.ImportedNotice
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
 import java.io.File
@@ -49,6 +50,7 @@ class BookFolderLinkTest {
     private lateinit var dao: BookDao
     private lateinit var files: BookFiles
     private lateinit var folder: BookFolder
+    private lateinit var importer: BookImporter
     private lateinit var viewModel: LibraryViewModel
 
     @Before
@@ -71,9 +73,10 @@ class BookFolderLinkTest {
         assertTrue(File(root, "otra").mkdir())
         val opener = EpubOpener(context, FontStore(context, files))
         folder = BookFolder(context, settings, dao, database.folderFileDao(), files, opener)
+        importer = BookImporter(dao, files, opener, settings)
         viewModel = LibraryViewModel(
             BookRepository(dao, files, settingsScope),
-            BookImporter(dao, files, opener, settings),
+            importer,
             LibrarySettings(store),
             CollectionRepository(database.collectionDao(), dao, CollectionCovers(context)),
             NoteRepository(database.noteDao()),
@@ -187,10 +190,135 @@ class BookFolderLinkTest {
         assertEquals(0.4, moved.progression, 0.0)
     }
 
+    @Test
+    fun marcaElQueFaltaYVuelveSoloAunqueTengaOtroNombre() = runBlocking {
+        val regenta = linked("La Regenta")
+        restored("Niebla")
+        folder.refresh { _, _ -> }
+        assertEquals(emptySet<String>(), folder.missing.value)
+        val before = dao.getAll()
+        val aside = File(dir, "apartado.epub")
+        assertTrue(File(shared, "La Regenta.epub").renameTo(aside))
+        provider.opened.clear()
+
+        assertEquals(0, folder.refresh { _, _ -> fail() })
+
+        // Solo se marca: ni la ficha ni el progreso cambian, y el que sigue en `libros` no se abre para comprobarlo.
+        assertEquals(setOf(regenta.fileUri), folder.missing.value)
+        assertEquals(before, dao.getAll())
+        assertFalse("Niebla.epub" in provider.opened)
+
+        assertTrue(aside.renameTo(File(shared, "otro nombre.epub")))
+        assertEquals(1, folder.refresh { _, _ -> })
+        val back = dao.getAll().single { it.id == regenta.id }
+        assertFalse(back.fileUri in folder.missing.value)
+        assertEquals(File(shared, "otro nombre.epub") to 0.4, provider.file(back.fileUri.toUri()) to back.progression)
+    }
+
+    @Test
+    fun sinPoderLeerLaCarpetaNoMarcaNinguno() = runBlocking {
+        val book = linked("Niebla")
+        assertTrue(File(shared, "Niebla.epub").renameTo(File(dir, "apartado.epub")))
+        folder.refresh { _, _ -> }
+        assertEquals(setOf(book.fileUri), folder.missing.value)
+
+        val away = File(dir, "lejos")
+        assertTrue(shared.renameTo(away))
+        assertEquals(null, folder.refresh { _, _ -> fail() })
+        assertEquals(emptySet<String>(), folder.missing.value)
+
+        // Al volver la carpeta, con el archivo, sigue sin marca.
+        assertTrue(File(dir, "apartado.epub").renameTo(File(away, "Niebla.epub")))
+        assertTrue(away.renameTo(shared))
+        assertEquals(0, folder.refresh { _, _ -> fail() })
+        assertEquals(emptySet<String>(), folder.missing.value)
+    }
+
+    /** También si no se puede abrir la carpeta entera, como la de una tarjeta SD que se ha sacado (docs/11, P-1). */
+    @Test
+    fun marcaLosGuardadosFueraDeLibros() = runBlocking {
+        val outside = File(root, "otra")
+        File(outside, "Fuera.epub").writeEpub("Fuera", "Autora", "Texto.")
+        insert("huella de fuera", "Fuera")
+        val external = dao.getAll().single().id
+        dao.updateFile(external, provider.uri("otra/Fuera.epub").toString(), StorageLocation.EXTERNAL)
+        val inApp = File(dir, "privado.epub").apply { writeEpub("Dentro", "Autora", "Texto.") }
+        insert("huella de dentro", "Dentro")
+        dao.updateFile(dao.getAll().single { it.id != external }.id, inApp.toUri().toString(), StorageLocation.PRIVATE)
+        folder.refresh { _, _ -> fail() }
+        assertEquals(emptySet<String>(), folder.missing.value)
+
+        val away = File(dir, "lejos")
+        assertTrue(outside.renameTo(away) && inApp.delete())
+        folder.refresh { _, _ -> fail() }
+        assertEquals(setOf(provider.uri("otra/Fuera.epub").toString(), inApp.toUri().toString()), folder.missing.value)
+
+        assertTrue(away.renameTo(outside))
+        folder.refresh { _, _ -> fail() }
+        assertEquals(setOf(inApp.toUri().toString()), folder.missing.value)
+    }
+
+    @Test
+    fun buscarElArchivoSoloAceptaElSuyo() = runBlocking {
+        val book = linked("Niebla")
+        val own = File(root, "otra/copia.epub")
+        assertTrue(File(shared, "Niebla.epub").renameTo(own))
+        File(root, "otra/marianela.epub").writeEpub("Marianela", "Autora", "Texto.")
+        folder.refresh { _, _ -> }
+
+        assertEquals(
+            ImportResult.Failed("marianela.epub", ImportFailure.NOT_THIS_BOOK),
+            importer.import(provider.uri("otra/marianela.epub"), only = book),
+        )
+        assertEquals(listOf(book), dao.getAll())
+        assertEquals(setOf(book.fileUri), folder.missing.value)
+        assertEquals(emptyList<String>(), listOf(shared, File(dir, "cache")).flatMap { it.list().orEmpty().toList() })
+
+        assertEquals(ImportResult.FileReplaced("copia.epub", "Niebla", book.id), importer.import(provider.uri("otra/copia.epub"), only = book))
+        val found = dao.getAll().single()
+        assertEquals(File(shared, "copia.epub") to 0.4, provider.file(found.fileUri.toUri()) to found.progression)
+    }
+
+    /** Vuelve a la misma dirección que se había marcado: la marca se quita sin esperar a otra revisión. */
+    @Test
+    fun alReponerElArchivoSeQuitaLaMarca() = runBlocking {
+        val book = linked("Niebla")
+        assertTrue(File(shared, "Niebla.epub").renameTo(File(root, "otra/Niebla.epub")))
+        folder.refresh { _, _ -> }
+        assertEquals(setOf(book.fileUri), folder.missing.value)
+
+        importer.import(provider.uri("otra/Niebla.epub"), only = book)
+
+        assertEquals(book.fileUri, dao.getAll().single().fileUri)
+        assertEquals(emptySet<String>(), folder.missing.value)
+    }
+
+    @Test
+    fun losParecidosSePreguntanJuntos() = runBlocking {
+        val titles = listOf("Marianela", "Niebla", "La Regenta")
+        titles.forEach { insert("huella de $it", it) }
+        val editions = (titles + "Nuevo").map { title ->
+            File(root, "otra/$title.epub").writeEpub(title, "Autora", "Otra edición de $title.")
+            provider.uri("otra/$title.epub")
+        }
+
+        viewModel.import(editions)
+        val asking = withTimeout(10_000) { viewModel.importState.first { it is ImportState.AskingSimilar } } as ImportState.AskingSimilar
+        assertEquals(titles, asking.similar.map { it.existing.title })
+        // El que no se parece a ninguno no espera a la respuesta.
+        assertEquals(1, dao.getAll().count { it.title == "Nuevo" })
+
+        viewModel.answerSimilar(setOf(editions[0], editions[2]))
+        val finished = withTimeout(10_000) { viewModel.importState.first { it is ImportState.Finished } } as ImportState.Finished
+        assertEquals(listOf(true, false, true, true), finished.results.map { it is ImportResult.Imported })
+        assertEquals(ImportResult.Skipped("Niebla.epub", "Niebla"), finished.results[1])
+        assertEquals(mapOf("Marianela" to 2, "Niebla" to 1, "La Regenta" to 2, "Nuevo" to 1), dao.getAll().groupingBy { it.title }.eachCount())
+    }
+
     private suspend fun linked(title: String): BookEntity {
         restored(title)
         folder.refresh { _, _ -> }
-        return dao.getAll().single()
+        return dao.getAll().single { it.title == title }
     }
 
     /** El libro sigue en la carpeta y no queda ninguna copia, ni a medias, en la app ni en el destino. */

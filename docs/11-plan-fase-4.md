@@ -241,7 +241,7 @@ Va después de la etapa 6, porque necesita sus reglas para los libros repetidos.
 |---|---|---|
 | D-1 | **Mismo archivo** | Como hoy: se conserva el que hay y se avisa. Novedad: si el archivo del libro se había perdido, el importado lo repone y todo sigue igual. |
 | D-2 | **Cuándo es otra edición** | Mismo título y mismo primer autor, sin mirar mayúsculas ni acentos, o el mismo identificador del EPUB. Es solo una sospecha: nunca se sustituye sin preguntar. |
-| D-3 | **Qué se pregunta** | «Ya tienes un libro parecido»: **Añadir como otro libro** (lo que pasa hoy), **Sustituir** o **Cancelar**. Al importar varios, se pregunta al final, uno por uno. |
+| D-3 | **Qué se pregunta** | «Ya tienes un libro parecido»: **Añadir como otro libro** (lo que pasa hoy), **Sustituir** o **Cancelar**. Al importar varios, se pregunta al final, uno por uno. **Cambia en la 0.3.29 (usuario, 2026-12-24):** si hay varios parecidos, una sola lista con casillas sin marcar y «Marcar todos»; con uno solo, el aviso de siempre. |
 | D-4 | **Revisión antes de sustituir** | Se busca cada resaltado y cada cita en la edición nueva y se muestra el resultado: «Se recuperan 12 de 14 resaltados y 5 de 6 notas», con la lista de los que no. Hasta confirmar no cambia nada. |
 | D-5 | **Cuándo se da por encontrado** | Si el texto aparece igual (sin mirar espacios ni tipo de comillas) y en **un solo sitio**, o si el texto de alrededor permite distinguir cuál es. Si hay duda, no se recupera. |
 | D-6 | **Lo no recuperado** | Los resaltados se guardan ocultos, unidos a la edición anterior: vuelven si la reimportas. Las notas no se pierden: siguen asociadas al libro, sin «Ir a la página». |
@@ -556,17 +556,18 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 
 **A tener en cuenta:** la búsqueda de libros nuevos y la carpeta de las copias (`12`, C-7) tendrían que apuntar a las nuevas. Si el usuario borra la carpeta o retira el permiso, hay que volver a pedirla, porque ya no habrá almacenamiento privado al que recurrir. Mover varios necesita avance, poder cancelar y pararse si no hay espacio.
 
-**Encontrado al dibujar la maqueta (2026-12-24):** los ajustes solo recuerdan una carpeta de copias. Al pasar a `respaldos` (0.3.28), las copias de la carpeta anterior dejarían de salir en la lista y la pregunta de moverlas (0.3.29, K-5) no sabría dónde buscarlas. La etapa 1 tiene que guardar cuál era la carpeta anterior; hasta la 0.3.29, esas copias se restauran con «Elegir un archivo».
+**Encontrado al dibujar la maqueta (2026-12-24):** los ajustes solo recuerdan una carpeta de copias. Al pasar a `respaldos` (0.3.28), las copias de la carpeta anterior dejarían de salir en la lista y la pregunta de moverlas (0.3.30, K-5) no sabría dónde buscarlas. La etapa 1 tiene que guardar cuál era la carpeta anterior; hasta la 0.3.30, esas copias se restauran con «Elegir un archivo».
 
 **Maqueta aprobada (usuario, 2026-12-24):** `diseno/atril-aves.html`, sección «Carpeta de Atril», y en Biblioteca, mover y eliminar varios. **Confirmado el mismo día:** «Ya la tengo» y «Elegir otra…» admiten una carpeta con otro nombre o en la tarjeta SD; Atril crea dentro `libros` y `respaldos`.
 
-### Plan por etapas (aprobado, usuario, 2026-12-24)
+### Plan por etapas (aprobado, usuario, 2026-12-24; la etapa 2 se añadió el mismo día y corre las demás)
 
 | Etapa | Contenido | APK |
 |---|---|---|
-| 1 | **La carpeta. Hecha en la 0.3.28, por probar en el teléfono.** Maqueta de las pantallas nuevas y comprobar desde Atril los selectores, crear `libros` y `respaldos`, y que el permiso siga tras reiniciar. Después: la pantalla de la primera vez («Crear carpeta», «Ya la tengo», «Ahora no»); importar guarda en `libros` y las copias en `respaldos`; el almacenamiento privado sale de Ajustes y de mover; aviso para crearla o elegirla otra vez si se borra o se pierde el permiso. | 0.3.28 |
-| 2 | **Mover varios.** «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.29 |
-| 3 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.30 |
+| 1 | **La carpeta. Hecha en la 0.3.28;** pruebas del teléfono 122 a 129 pasadas, la 130 (tarjeta SD) pendiente. Maqueta de las pantallas nuevas y comprobar desde Atril los selectores, crear `libros` y `respaldos`, y que el permiso siga tras reiniciar. Después: la pantalla de la primera vez («Crear carpeta», «Ya la tengo», «Ahora no»); importar guarda en `libros` y las copias en `respaldos`; el almacenamiento privado sale de Ajustes y de mover; aviso para crearla o elegirla otra vez si se borra o se pierde el permiso. | 0.3.28 |
+| 2 | **Hojas de opciones, libros parecidos y archivos que faltan.** **Hecha en la 0.3.29;** pruebas del teléfono 131 a 138 pasadas (usuario, 2026-12-24); de la 132 sale un cambio en RF-NOT-006, para la 0.3.30. Detalle en «Etapa 2», más abajo. | 0.3.29 |
+| 3 | **Mover varios.** «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.30 |
+| 4 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.31 |
 
 Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente hasta que pasen.
 
@@ -582,7 +583,7 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 | K-6 | **Eliminar varios, con alguno todavía dentro de Atril** | Su archivo se borra siempre, como hoy (E-2), y la confirmación dice cuántos son. |
 
 **Cómo se hará:**
-- Sin cambios en la base de datos, permisos ni bibliotecas. `libros` y `respaldos` se guardan en ajustes nuevos, que tampoco van en las copias. Los dos de antes no se reutilizan (cambio sobre lo previsto): el de las copias hace falta para la pregunta de la 0.3.29 (K-5).
+- Sin cambios en la base de datos, permisos ni bibliotecas. `libros` y `respaldos` se guardan en ajustes nuevos, que tampoco van en las copias. Los dos de antes no se reutilizan (cambio sobre lo previsto): el de las copias hace falta para la pregunta de la 0.3.30 (K-5).
 - `BookFiles`, `BookFolder` y `BackupStore` suponen que la carpeta es la que eligió el usuario. Tendrán que aceptar una de dentro.
 - Mover varios repite `BookMover.move`, que ya copia, comprueba y solo entonces borra. Las copias de seguridad se mueven igual.
 - `StorageLocation.PRIVATE` se queda en la base: lo usan los libros que no se muevan y los que vienen de una copia sin su archivo.
@@ -597,7 +598,49 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 - **Se comprueba al abrir Atril, al importar y al crear una copia.** Si faltan solo `libros` o `respaldos`, se crean otra vez sin preguntar. Si falta la carpeta, «No encuentro tu carpeta»; su dirección no se olvida, porque puede ser una tarjeta SD que se ha sacado.
 - **Lo que se estaba haciendo sigue después:** importar, crear la copia o el libro recibido con Compartir o Abrir con, también al girar la pantalla.
 - **Si ya hay una `metanoia-atril`** y se pulsa «Crear carpeta», Android crea `metanoia-atril (1)`. Atril no puede saberlo antes de tener permiso; para eso está «Ya la tengo».
-- **Hasta la 0.3.29,** las copias hechas en la carpeta anterior no salen en la lista: se restauran con «Elegir un archivo».
+- **Hasta la 0.3.30,** las copias hechas en la carpeta anterior no salen en la lista: se restauran con «Elegir un archivo».
 - Código: `data/book/AtrilFolder.kt` (estado y preparación) y `ui/folder/` (pantalla y diálogo de Ajustes). `StorageLocationDialog` desaparece.
 
 **Verificación:** 67 pruebas instrumentadas, con las nuevas de la carpeta, importar y mover a `libros`, y guardar en `respaldos`. En el emulador (API 37), con los selectores reales abiertos desde Atril: crear, salir antes del permiso, permitir, importar, crear una copia, mover un libro de dentro de Atril, reiniciar el teléfono, perder y recuperar la carpeta, compartir un libro sin carpeta, «Ya la tengo» con otro nombre, restaurar una copia de otro sitio, «Ahora no», letra al 200 %, pantalla girada y tema oscuro. El APK firmado se instaló encima de la 0.3.27: conserva el libro que tenía, crea la carpeta, lo mueve, detecta un EPUB dejado en `libros` y hace una copia. 125 pruebas unitarias pasan y lint no da errores. **Sin probar:** tarjeta SD y Android 10 a 16.
+
+### Etapa 2 (0.3.29): hojas de opciones, libros parecidos y archivos que faltan
+
+**Confirmado (usuario, 2026-12-24, al probar la 0.3.28):**
+1. El menú de «Importar» y los dos menús desplegables de Mis notas pasan a ser una hoja inferior con iconos, como las opciones de un libro.
+2. Varios libros parecidos: una sola lista al final, con casillas sin marcar y «Marcar todos». Con uno solo, el aviso actual. Cambia D-3.
+3. Al revisar la carpeta se detectan también los libros cuyo archivo ya no está, incluidos los guardados fuera de `libros`:
+   - Salen con «Falta el archivo», sin borrar su progreso ni sus notas.
+   - Al tocarlos se explica qué pasó y se ofrece «Buscar el archivo».
+   - Si el archivo vuelve, aunque tenga otro nombre, se vincula solo.
+   - Si no se puede leer la carpeta entera, no se marca ningún libro: solo «No encuentro tu carpeta».
+   - La revisión no puede hacer lenta la biblioteca.
+
+**Aprobado con la maqueta (usuario, 2026-12-24), en `diseno/atril-aves.html`:**
+- «Buscar el archivo» solo acepta el mismo EPUB, comparado por su contenido. Lo guarda en `libros` y abre el libro donde iba. Otra edición no vale: las notas podrían quedar fuera de sitio, y «Sustituir» (D-4 a D-9) sigue aplazado.
+- La explicación cambia según el caso: ya no está en `libros`, ya no está en otra carpeta (dice cuál) o llegó con una copia de seguridad, que no guarda los EPUB.
+
+**Decidido (usuario, 2026-12-24), las dos según lo recomendado:**
+
+| # | Tema | Decisión |
+|---|---|---|
+| P-1 | **Otra carpeta que no se puede leer,** por ejemplo en una tarjeta SD que se ha sacado | Marcar sus libros. «No encuentro tu carpeta» solo habla de la carpeta de Atril; sin la marca no habría aviso. Se quita sola al volver. |
+| P-2 | **Archivo que cambia de nombre fuera de `libros`** | No buscarlo solo: habría que leer enteros los EPUB de esas carpetas, que ya no se vigilan (K-2). Vuelve con «Buscar el archivo», dejándolo en `libros` o con su nombre y sitio de antes. |
+
+**Cómo se hará:**
+- Sin cambios en la base de datos: qué archivos faltan se calcula en cada revisión y no se guarda, así que una marca equivocada no puede quedarse.
+- Para `libros` basta comparar con la lista que la revisión ya lee, sin abrir nada más. Para los demás, una consulta por libro, en segundo plano y con la biblioteca ya a la vista.
+- La explicación y «Buscar el archivo» van en la pantalla que ya sale al no poder abrir un libro; así sirven también al llegar desde una nota.
+
+**Límite:** si otra app cambia el EPUB por dentro (Calibre, al editar los datos del libro), ya no es el mismo archivo y Atril no lo reconoce.
+
+### Resultado de la etapa 2 (0.3.29, 2026-12-24)
+
+- **Hojas:** `OptionsSheet` y `Option` (`ui/library/BookOptionsSheet.kt`) sirven para «Importar», Mis notas y una nota. No queda ningún menú desplegable en esas pantallas.
+- **Libros parecidos:** la importación guarda todos y pregunta una vez al final (`LibraryViewModel.resolveSimilar`).
+- **Archivos que faltan:** `BookFolder.refresh` los calcula y `BookFiles.missing` los tiene en memoria. La marca se quita al guardar el archivo, sin esperar a otra revisión. Un libro sin su archivo no ofrece «Cambiar la ubicación del archivo».
+- **Al tocarlos:** `ui/reader/MissingFileScreen.kt`. Si lo que falta es la carpeta de Atril entera, sale «No encuentro tu carpeta», y el libro se abre en cuanto vuelve.
+- **Libro en otra carpeta:** la explicación añade que quizá esa carpeta no se puede abrir ahora, como la de una tarjeta SD que se ha sacado (P-1).
+
+**Medido en el emulador (API 37):** 300 libros en `libros`, 0,25 s; con otros 300 en otra carpeta, 1,2 s; con otros 300 cuyo archivo falta, 3,2 s. Todo en segundo plano. Se pregunta si el archivo existe en vez de abrirlo: cuesta menos de la mitad.
+
+**Verificación:** 73 pruebas instrumentadas, 6 de ellas nuevas (marcar y volver con otro nombre, carpeta ilegible, fuera de `libros`, buscar el archivo, quitar la marca y varios parecidos), y 125 unitarias; lint sin errores. En el emulador, con los selectores reales: las tres hojas, varios parecidos, elegir un archivo equivocado y el bueno, un libro en otra carpeta y otro dentro de Atril, carpeta entera perdida y recuperada, y letra al 200 % con la pantalla girada. El APK firmado se instaló encima de la 0.3.28, y con él se buscó el archivo de un libro perdido, el de uno llegado con una copia y el de otro abierto desde una nota, también en un tema de noche. **Sin probar:** tarjeta SD y Android 10 a 16.

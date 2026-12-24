@@ -56,6 +56,9 @@ enum class ImportFailure {
     /** La carpeta de Atril no existe, ya no es accesible o no se pudo escribir en ella. */
     DESTINATION_UNAVAILABLE,
 
+    /** Se buscaba el archivo de un libro y este es otro (docs/11, etapa 2 de la carpeta). */
+    NOT_THIS_BOOK,
+
     /** No queda espacio para copiarlo: no es culpa del archivo. */
     NO_SPACE,
 
@@ -75,12 +78,15 @@ class BookImporter @Inject constructor(
     private val epubOpener: EpubOpener,
     private val storageSettings: StorageSettings,
 ) {
-    /** [allowSimilar]: el usuario ya aceptó añadirlo aunque se parezca a otro. */
-    suspend fun import(uri: Uri, allowSimilar: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
+    /**
+     * [allowSimilar]: el usuario ya aceptó añadirlo aunque se parezca a otro. [only]: libro cuyo archivo se busca; solo vale
+     * ese mismo EPUB, porque con otra edición sus notas podrían quedar fuera de sitio.
+     */
+    suspend fun import(uri: Uri, allowSimilar: Boolean = false, only: BookEntity? = null): ImportResult = withContext(Dispatchers.IO) {
         val fileName = bookFiles.displayName(uri) ?: uri.lastPathSegment ?: uri.toString()
         val temp = bookFiles.tempFile()
         try {
-            importVia(temp, uri, fileName, allowSimilar)
+            importVia(temp, uri, fileName, allowSimilar, only)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -105,12 +111,13 @@ class BookImporter @Inject constructor(
         null
     }
 
-    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
+    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean, only: BookEntity?): ImportResult {
         suspend fun store(): StoredBook? {
             val folder = storageSettings.folders.first()?.books ?: return null
             return bookFiles.inside(uri, folder) ?: bookFiles.store(temp, fileName, folder)
         }
         val contentHash = bookFiles.copyAndHash(uri, temp) ?: return ImportResult.Failed(fileName, ImportFailure.UNREADABLE)
+        if (only != null && only.contentHash != contentHash) return ImportResult.Failed(fileName, ImportFailure.NOT_THIS_BOOK)
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) {
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)

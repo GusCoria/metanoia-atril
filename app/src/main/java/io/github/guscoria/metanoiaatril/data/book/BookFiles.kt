@@ -22,6 +22,10 @@ import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** El almacenamiento está lleno. Android lo indica con ENOSPC dentro de la IOException; SQLite, con su propia excepción. */
 internal fun Throwable.isOutOfSpace(): Boolean = generateSequence(this) { it.cause }
@@ -42,12 +46,32 @@ internal fun Uri.folderId(): String =
 class BookFiles @Inject constructor(@param:ApplicationContext private val context: Context) {
     private val coversDir = File(context.filesDir, "covers")
 
+    private val _missing = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Archivos de libros de la biblioteca que no estaban en la última revisión (docs/11, etapa 2 de la carpeta). No se guarda:
+     * cada revisión lo calcula otra vez, así que una marca equivocada no se queda.
+     */
+    val missing: StateFlow<Set<String>> = _missing.asStateFlow()
+
+    fun setMissing(files: Set<String>) {
+        _missing.value = files
+        // Alguno pudo llegar mientras se revisaba. Se mira con la marca ya puesta: los que se guarden después la quitan ellos.
+        files.filter { isReadable(it.toUri()) }.forEach(::found)
+    }
+
+    private fun found(file: String) = _missing.update { it - file }
+
     /**
      * Copia [source] (EPUB temporal ya validado) a [folder].
      * Devuelve null si la carpeta ya no es accesible o no se pudo escribir. Sin espacio, lanza la IOException.
      */
     fun store(source: File, displayName: String, folder: Uri): StoredBook? =
-        copyToFolder(source, displayName, EPUB_MIME, folder)?.let { StoredBook(it, StorageLocation.EXTERNAL) }
+        copyToFolder(source, displayName, EPUB_MIME, folder)?.let {
+            // Puede tener el mismo nombre, y la misma dirección, que el que faltaba.
+            found(it.toString())
+            StoredBook(it, StorageLocation.EXTERNAL)
+        }
 
     /**
      * Dónde dejar una copia de paso. No existe hasta que se escribe en él: sin espacio, File.createTempFile falla sin decir
@@ -103,7 +127,9 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
     fun inside(uri: Uri, folder: Uri): StoredBook? {
         if (uri.authority != folder.authority || !DocumentsContract.isDocumentUri(context, uri)) return null
         val document = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getDocumentId(uri))
-        return StoredBook(document, StorageLocation.EXTERNAL).takeIf { contains(folder, document) && isReadable(document) }
+        if (!contains(folder, document) || !isReadable(document)) return null
+        found(document.toString())
+        return StoredBook(document, StorageLocation.EXTERNAL)
     }
 
     /** El EPUB de [book] ya está en [folder] o en una de sus subcarpetas. */

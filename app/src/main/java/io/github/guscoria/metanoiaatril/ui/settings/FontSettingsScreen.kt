@@ -294,7 +294,7 @@ private fun FontOptionsSheet(
                 R.drawable.ic_delete,
                 stringResource(R.string.settings_fonts_delete),
                 stringResource(R.string.settings_fonts_delete_detail),
-                then(onDelete),
+                onClick = then(onDelete),
             )
         }
     }

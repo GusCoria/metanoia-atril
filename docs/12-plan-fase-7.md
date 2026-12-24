@@ -114,7 +114,7 @@ Todavía no se nota al usar Atril: prepara la restauración de la etapa 3.
 
 **Deshacer** reemplaza todo por la copia protectora (`files/before-restore.zip`), con un matiz de C-2: **los libros importados después se quedan**, porque su EPUB puede ser el único que tenga el usuario, pero solo con su archivo, su portada y sus datos: el favorito, el progreso, las posiciones y el terminado se quitan (usuario, 2026-12-23). Solo se guarda la última, y se borra al usarla. Lo avisan el diálogo de deshacer y, si ya hay una restauración sin deshacer, la vista previa.
 
-**Libros sin su archivo:** en la lista, «No está el archivo. Impórtalo para seguir en el 8 %»; en la cuadrícula, «Falta el archivo». Se reconectan al importarlos o si aparecen en la carpeta vinculada, y recuperan la portada.
+**Libros sin su archivo:** en la lista, «No está el archivo. Toca para buscarlo y seguir en el 8 %»; en la cuadrícula, «Falta el archivo». Se reconectan con «Buscar el archivo», al importarlos o si aparecen en `libros`, y recuperan la portada. Desde la 0.3.29, igual para los que pierden su archivo (`11`, «Etapa 2»).
 
 **La copia no es de fiar:** solo se aceptan los nombres que escribe Atril, hasta 512 MB en total y 4 MB por archivo de texto. Se comprueban las huellas, la base, el tipo de cada ajuste, las letras y las portadas. **No se comprueba** que el valor de un ajuste sea razonable, solo su tipo.
 

@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -109,7 +111,7 @@ fun ImportResultsDialog(results: List<ImportResult>, onPickAnother: () -> Unit, 
 }
 
 @Composable
-private fun resultMessage(result: ImportResult): String = when (result) {
+internal fun resultMessage(result: ImportResult): String = when (result) {
     is ImportResult.Imported -> stringResource(R.string.import_result_imported)
     is ImportResult.Restored -> stringResource(R.string.import_result_restored)
     is ImportResult.FileReplaced -> stringResource(R.string.import_result_file_replaced)
@@ -123,6 +125,7 @@ private fun resultMessage(result: ImportResult): String = when (result) {
             ImportFailure.NOT_EPUB -> R.string.import_failure_not_epub
             ImportFailure.DAMAGED -> R.string.import_failure_damaged
             ImportFailure.DESTINATION_UNAVAILABLE -> R.string.import_failure_destination
+            ImportFailure.NOT_THIS_BOOK -> R.string.find_not_same_title
             ImportFailure.NO_SPACE -> R.string.import_failure_no_space
             ImportFailure.UNEXPECTED -> R.string.import_failure_unexpected
         },
@@ -189,9 +192,45 @@ fun FolderBooksDialog(
     )
 }
 
-/** Otra edición de un libro que ya está en la biblioteca: se añade aparte o no se importa (docs/11, D-3). */
+/** Otras ediciones de libros que ya están en la biblioteca: se añaden aparte o no se importan (docs/11, D-3). */
 @Composable
-fun SimilarBookDialog(similar: ImportResult.Similar, onAnswer: (add: Boolean) -> Unit) {
+fun SimilarBooksDialog(similar: List<ImportResult.Similar>, onAnswer: (chosen: Set<Uri>) -> Unit) {
+    similar.singleOrNull()?.let { only ->
+        SimilarBookDialog(only) { add -> onAnswer(if (add) setOf(only.uri) else emptySet()) }
+        return
+    }
+    /** Por su puesto en la lista. */
+    var chosen by rememberSaveable { mutableStateOf(setOf<Int>()) }
+    AlertDialog(
+        onDismissRequest = { onAnswer(emptySet()) },
+        title = { Text(stringResource(R.string.similar_several_title)) },
+        text = {
+            // Todo se desplaza: en horizontal o con letra grande, con el texto fijo no quedaría sitio para los libros.
+            LazyColumn {
+                item { Text(pluralStringResource(R.plurals.similar_several_detail, similar.size, similar.size)) }
+                item {
+                    val all = chosen.size == similar.size
+                    NameCheckRow(stringResource(R.string.similar_all), all) { chosen = if (it) similar.indices.toSet() else emptySet() }
+                    HorizontalDivider()
+                }
+                itemsIndexed(similar) { index, book ->
+                    NameCheckRow(book.existing.title, index in chosen, listOfNotNull(book.existing.authors, book.fileName).joinToString("\n")) {
+                        chosen = if (it) chosen + index else chosen - index
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAnswer(chosen.mapTo(HashSet()) { similar[it].uri }) }, enabled = chosen.isNotEmpty()) {
+                Text(if (chosen.isEmpty()) stringResource(R.string.action_add) else stringResource(R.string.folder_add, chosen.size))
+            }
+        },
+        dismissButton = { TextButton(onClick = { onAnswer(emptySet()) }) { Text(stringResource(R.string.folder_add_none)) } },
+    )
+}
+
+@Composable
+private fun SimilarBookDialog(similar: ImportResult.Similar, onAnswer: (add: Boolean) -> Unit) {
     val existing = similar.existing
     val name = existing.authors?.let { stringResource(R.string.similar_book, existing.title, it) } ?: existing.title
     AlertDialog(

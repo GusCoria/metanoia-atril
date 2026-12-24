@@ -19,6 +19,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -32,7 +33,7 @@ data class FolderFindings(val books: List<FolderBook>, val unreadable: Int, val 
 
 /**
  * Busca libros nuevos en `libros`, la carpeta de Atril (docs/11, etapa 7 y K-2), sin copiarlos ni modificarlos. También vuelve a
- * enlazar los libros cuyo archivo se renombró o se movió dentro de la carpeta (V-6).
+ * enlazar los libros cuyo archivo se renombró o se movió dentro de la carpeta (V-6) y anota en [missing] los que no lo tienen.
  */
 @Singleton
 class BookFolder @Inject constructor(
@@ -45,6 +46,9 @@ class BookFolder @Inject constructor(
 ) {
     private class Listed(val uri: Uri, val name: String, val size: Long, val modified: Long)
 
+    /** Archivos que faltan, también los de fuera de `libros`. */
+    val missing: StateFlow<Set<String>> = bookFiles.missing
+
     /** "Ahora no": no se vuelve a preguntar sola por ellos hasta reiniciar la app. */
     private val postponed = mutableSetOf<String>()
 
@@ -54,15 +58,27 @@ class BookFolder @Inject constructor(
      * enteros, o archivos ya leídos de un libro que perdió el suyo. Sin espacio, lanza la excepción (isOutOfSpace).
      */
     suspend fun refresh(onProgress: (current: Int, total: Int) -> Unit): Int? = withContext(Dispatchers.IO) {
-        val folder = storageSettings.folders.first()?.books ?: return@withContext 0
-        val books = bookDao.getAll().filter { it.deletedAt == null }.associateBy { it.contentHash }
-        val inUse = books.values.map { it.fileUri }.toSet()
-        val files = list(folder)?.filter { it.uri.toString() !in inUse } ?: return@withContext null
+        val folder = storageSettings.folders.first()?.books
+        val listed = if (folder == null) emptyList() else list(folder)
+        if (listed == null) {
+            // Sin poder leer la carpeta no se sabe cuáles faltan: solo se dice que falta la carpeta.
+            bookFiles.setMissing(emptySet())
+            return@withContext null
+        }
+        val books = bookDao.getAll().filter { it.deletedAt == null }
+        // Los de `libros` ya están en la lista: solo se comprueban uno a uno los demás.
+        val present = listed.mapTo(HashSet()) { it.uri.toString() }
+        val lost = books.filter { it.fileUri !in present && it.isLost() }
+        bookFiles.setMissing(lost.filter { it.hasFile }.mapTo(HashSet()) { it.fileUri })
+        if (folder == null) return@withContext 0
+        val lostHashes = lost.mapTo(HashSet()) { it.contentHash }
+        val inUse = books.mapTo(HashSet()) { it.fileUri }
+        val files = listed.filter { it.uri.toString() !in inUse }
         val known = fileDao.getAll()
         val byUri = known.associateBy { it.uri }
         val dismissed = known.filter { it.dismissed }.map { it.hash }.toSet()
         fun cached(file: Listed) = byUri[file.uri.toString()]?.takeIf { it.size == file.size && it.modified == file.modified }
-        val pending = files.filter { file -> cached(file)?.let { books[it.hash]?.isLost() == true } ?: true }.toSet()
+        val pending = files.filter { file -> cached(file)?.let { it.hash in lostHashes } ?: true }.toSet()
         var current = 0
         var linked = 0
         /** Si [hash] es de un libro que perdió su archivo, le pone [file]. [readable]: dónde leer la portada. */
@@ -90,7 +106,13 @@ class BookFolder @Inject constructor(
     }
 
     /** El libro ya no se puede abrir: su archivo se renombró, se movió o se quedó en otro teléfono. */
-    private fun BookEntity.isLost() = !bookFiles.isReadable(fileUri.toUri())
+    private fun BookEntity.isLost(): Boolean {
+        if (!hasFile) return true
+        val file = fileUri.toUri()
+        // Preguntar por él cuesta menos de la mitad que abrirlo: con cientos de libros fuera de `libros` se nota.
+        val exists = storageLocation == StorageLocation.EXTERNAL && bookFiles.displayName(file) != null
+        return !exists && !bookFiles.isReadable(file)
+    }
 
     /** Libros que se pueden añadir; si la búsqueda no es [manual], solo los que no se han ofrecido antes. */
     suspend fun findings(manual: Boolean, linked: Int): FolderFindings {

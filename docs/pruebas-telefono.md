@@ -262,7 +262,7 @@ Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.
 121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.
 
 ## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130 sigue pendiente: no tiene tarjeta SD)
-La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.29.
+La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.30.
 122. Abrir Atril: sale «Una carpeta para tus libros». «Crear carpeta» abre el selector de Android con el nombre `metanoia-atril` puesto. Pulsar «Guardar», «Usar esta carpeta» y «Permitir»: entra en la biblioteca, con todos tus libros. En el gestor de archivos están `metanoia-atril/libros` y `metanoia-atril/respaldos`.
 123. Importar un libro nuevo: el EPUB aparece en `libros` y se abre bien. Abrir también uno de los que ya tenías.
 124. Copiar un EPUB nuevo en `libros` con el gestor de archivos y volver a Atril: ofrece añadirlo.
@@ -273,7 +273,20 @@ La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0
 129. Con el gestor de archivos, cambiar el nombre de `metanoia-atril` y abrir Atril de nuevo: sale «No encuentro tu carpeta». «Ahora no» deja entrar. Pulsar «Importar»: vuelve a pedirla. Devolverle el nombre, «Elegirla otra vez», y todo sigue como estaba.
 130. Solo si tienes tarjeta SD: Ajustes › Carpeta de Atril › «Elegir otra…» y elegir una carpeta de la tarjeta: crea dentro `libros` y `respaldos`. Después volver a la de antes con «Elegir otra…».
 
-**Pedido por el usuario al probar (2026-12-24), sin hacer:**
+**Pedido por el usuario al probar (2026-12-24): hecho en la 0.3.29 (`11`, «Etapa 2»):**
 - **Menú de «Importar»** («Buscar libros nuevos» y «Elegir archivos…»): no se parece al resto de la app; que use el mismo estilo.
 - **«Ya tienes un libro parecido»** sale una vez por cada libro. Que sea una sola lista para elegir (cambia D-3 de `11`, que preguntaba uno por uno).
-- **Archivos movidos fuera de `libros` con el gestor:** el libro sigue en la biblioteca como si nada y al abrirlo sale «No encuentro este libro». El usuario pregunta cuál es la mejor forma de comprobar que los archivos estén. **Propuesta, por aprobar:** al revisar la carpeta, señalar esos libros con «Falta el archivo», como los que vienen de una copia.
+- **Archivos movidos fuera de `libros` con el gestor:** el libro sigue en la biblioteca como si nada y al abrirlo sale «No encuentro este libro». El usuario pregunta cuál es la mejor forma de comprobar que los archivos estén. **Aprobado (usuario, 2026-12-24):** al revisar la carpeta, señalar esos libros con «Falta el archivo», como los que vienen de una copia.
+
+## Cambios del APK 0.3.29 (131 y 133 a 138 pasaron, usuario, 2026-12-24; la 132, con un cambio pedido)
+Hojas de opciones, libros parecidos y archivos que faltan (`11`, «Etapa 2»). Se instala encima de la 0.3.28, sin borrar nada.
+131. Pulsar «Importar»: sale una hoja desde abajo, «Importar libros», con dos opciones con icono. Las dos hacen lo mismo que antes.
+132. Mis notas › los tres puntos: hoja con «Recientes» y «Por libro» (la ✓ dice cuál está puesta), «Exportar estas notas» y «Papelera». Dentro de una nota › los tres puntos: «Cambiar libro o capítulo», «Quitar libro» y «Exportar», o «Asociar a un libro» si no tiene.
+133. Importar a la vez dos o más EPUB que sean otra edición de libros que ya tienes (mismo título y autor): al final sale una sola lista, «Ya tienes libros parecidos», sin marcar. Marcar uno y «Añadir (1)»: solo se añade ese. Con un solo libro parecido sale el aviso de siempre.
+134. Con el gestor de archivos, sacar de `libros` un EPUB que tengas empezado y volver a Atril: el libro sigue ahí, con «Falta el archivo» y su porcentaje.
+135. Tocarlo: «No encuentro este libro». «Buscar el archivo» y elegir otro EPUB cualquiera: «No es el mismo archivo», y no cambia nada. «Elegir otro» y elegir el suyo: se abre donde ibas y ya no sale la marca.
+136. Sacar otra vez un EPUB de `libros`, volver a Atril, y devolverlo con otro nombre: al volver a Atril sale «Se vinculó 1 libro con su progreso y sus notas» y la marca desaparece.
+137. Cambiar el nombre de `metanoia-atril` y volver a Atril: ningún libro se marca. Tocar uno de `libros`: «No encuentro tu carpeta». Devolverle el nombre y volver a tocarlo: se abre.
+138. Usar la biblioteca con normalidad unos minutos: abrir la app, volver de un libro, desplazarse. No debe notarse más lenta que la 0.3.28.
+
+**Pedido por el usuario al probar la 132 (2026-12-24), sin hacer:** una nota con texto de un libro es solo de ese libro: que no se pueda cambiar ni quitar su libro. Hoy «Cambiar libro o capítulo» y «Quitar libro» dejan la nota unida a un libro del que no salió, y al ir al capítulo no se llega a su sitio. **Cambia RF-NOT-006**, que permite cambiar y quitar la asociación. **Propuesta, por aprobar:** lo mismo para las notas creadas dentro de un libro sin seleccionar texto, y devolver a su libro original las que ya se cambiaron. Las notas creadas en Mis notas siguen igual.

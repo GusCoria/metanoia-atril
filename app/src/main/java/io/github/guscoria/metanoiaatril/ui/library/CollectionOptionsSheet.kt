@@ -49,7 +49,7 @@ internal fun CollectionOptionsSheet(
             if (collection.pinned) {
                 Option(R.drawable.ic_pin, stringResource(R.string.collections_unpin), onClick = then(onTogglePin))
             } else {
-                Option(R.drawable.ic_pin, stringResource(R.string.collections_pin), stringResource(R.string.collections_pin_detail), then(onTogglePin))
+                Option(R.drawable.ic_pin, stringResource(R.string.collections_pin), stringResource(R.string.collections_pin_detail), onClick = then(onTogglePin))
             }
             Option(R.drawable.ic_note, stringResource(R.string.collections_rename), onClick = then(onRename))
             Option(R.drawable.ic_image, stringResource(R.string.collections_cover_pick), onClick = then(onPickCover))
@@ -61,7 +61,7 @@ internal fun CollectionOptionsSheet(
                 R.drawable.ic_delete,
                 stringResource(R.string.collections_delete),
                 stringResource(R.string.collections_delete_keeps_books),
-                then(onDelete),
+                onClick = then(onDelete),
             )
         }
     }

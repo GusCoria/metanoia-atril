@@ -235,8 +235,8 @@ private fun CopyOptionsSheet(copy: BackupFile, onShare: () -> Unit, onDelete: ()
                 Text(copy.sizeText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
-            Option(R.drawable.ic_share, stringResource(R.string.backup_share), stringResource(R.string.backup_share_detail), then(onShare))
-            Option(R.drawable.ic_delete, stringResource(R.string.backup_delete), stringResource(R.string.backup_delete_detail), then(onDelete))
+            Option(R.drawable.ic_share, stringResource(R.string.backup_share), stringResource(R.string.backup_share_detail), onClick = then(onShare))
+            Option(R.drawable.ic_delete, stringResource(R.string.backup_delete), stringResource(R.string.backup_delete_detail), onClick = then(onDelete))
         }
     }
 }

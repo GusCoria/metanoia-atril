@@ -89,6 +89,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.compose.AndroidFragment
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,6 +100,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
+import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -161,6 +163,8 @@ fun ReaderScreen(
             problem?.let { TtsProblemDialog(it, current.language, viewModel::dismissTtsProblem) }
         }
         is ReaderUiState.Error -> Surface(Modifier.fillMaxSize()) { ReaderErrorMessage(current.reason, onBack) }
+        is ReaderUiState.NoFile -> MissingFileScreen(current, viewModel::useFile, viewModel::onFileFailureClosed, onBack)
+        is ReaderUiState.NoFolder -> FolderPrompt(current.folder, hiltViewModel(), onReady = viewModel::reopen, onDismiss = onBack)
     }
 }
 
@@ -693,7 +697,6 @@ private fun ReaderTopBar(
 private fun ReaderErrorMessage(reason: ReaderError, onBack: () -> Unit) {
     val (title, body) = when (reason) {
         ReaderError.BOOK_NOT_FOUND -> R.string.reader_error_not_found to null
-        ReaderError.FILE_UNAVAILABLE -> R.string.reader_error_unavailable_title to R.string.reader_error_unavailable
         ReaderError.DAMAGED -> R.string.reader_error_damaged_title to R.string.reader_error_damaged
     }
     BirdMessage(R.drawable.ave_carpintero, 200.dp, stringResource(title), body?.let { stringResource(it) }) {

@@ -44,7 +44,8 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
 
     val inside = collection.books.mapTo(HashSet()) { it.id }
     val books = all.filter { it.id in inside }
-    val missing = all.filter { it.id !in inside }
+    val others = all.filter { it.id !in inside }
+    val missing by viewModel.missing.collectAsStateWithLifecycle()
     var optionsId by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -58,7 +59,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
             }
         },
         floatingActionButton = {
-            if (missing.isNotEmpty()) {
+            if (others.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     text = { Text(stringResource(R.string.library_select_books)) },
                     // Material oculta el texto a los lectores de pantalla: el nombre va en el icono.
@@ -76,13 +77,14 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
                     200.dp,
                     stringResource(R.string.collections_no_books_title),
                     // Con la biblioteca vacía no hay nada que seleccionar.
-                    stringResource(R.string.collections_no_books).takeIf { missing.isNotEmpty() },
+                    stringResource(R.string.collections_no_books).takeIf { others.isNotEmpty() },
                 )
             } else {
                 // Sin la vista guardada no se dibuja nada, como en la biblioteca.
                 grid?.let {
                     BookCollection(
                         books,
+                        missing,
                         it,
                         arrangement = sort ?: Unit,
                         onOpenBook,
@@ -99,6 +101,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
     if (adding) {
         AddBooksDialog(
             collection.name,
+            others,
             missing,
             grid = grid != false,
             onAdd = { viewModel.addToCollection(collection.id, it) },

@@ -39,8 +39,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +48,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -99,6 +96,9 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.library.Cover
+import io.github.guscoria.metanoiaatril.ui.library.Option
+import io.github.guscoria.metanoiaatril.ui.library.OptionsDivider
+import io.github.guscoria.metanoiaatril.ui.library.OptionsSheet
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -251,39 +251,20 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
 @Composable
 private fun ViewMenu(byBook: Boolean, onChange: (Boolean) -> Unit, onOpenTrash: () -> Unit, onExport: (() -> Unit)?) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_view_options))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(false to R.string.notes_view_recent, true to R.string.notes_view_by_book).forEach { (value, label) ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { RadioButton(selected = byBook == value, onClick = null) },
-                    onClick = {
-                        onChange(value)
-                        open = false
-                    },
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.notes_export_visible)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_export), contentDescription = null) },
-                enabled = onExport != null,
-                onClick = {
-                    open = false
-                    onExport?.invoke()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.trash_title)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-                onClick = {
-                    open = false
-                    onOpenTrash()
-                },
-            )
+    fun then(action: () -> Unit) = {
+        open = false
+        action()
+    }
+    IconButton(onClick = { open = true }) {
+        Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_view_options))
+    }
+    if (open) {
+        OptionsSheet(stringResource(R.string.notes_title), onDismiss = { open = false }) {
+            Option(R.drawable.ic_timer, stringResource(R.string.notes_view_recent), selected = !byBook, onClick = then { onChange(false) })
+            Option(R.drawable.ic_book, stringResource(R.string.notes_view_by_book), selected = byBook, onClick = then { onChange(true) })
+            OptionsDivider()
+            Option(R.drawable.ic_export, stringResource(R.string.notes_export_visible), enabled = onExport != null, onClick = then { onExport?.invoke() })
+            Option(R.drawable.ic_delete, stringResource(R.string.trash_title), onClick = then(onOpenTrash))
         }
     }
 }
@@ -763,24 +744,18 @@ internal fun Modifier.highlightBar(color: Int?): Modifier =
 @Composable
 private fun NoteMenu(linked: Boolean, onLink: () -> Unit, onUnlink: () -> Unit, onExport: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-
-    @Composable
-    fun Item(label: Int, icon: Int, onClick: () -> Unit) = DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
-        onClick = {
-            open = false
-            onClick()
-        },
-    )
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_more))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Item(if (linked) R.string.notes_change_link else R.string.notes_link, R.drawable.ic_book, onLink)
-            if (linked) Item(R.string.notes_unlink, R.drawable.ic_close, onUnlink)
-            Item(R.string.notes_export, R.drawable.ic_export, onExport)
+    fun then(action: () -> Unit) = {
+        open = false
+        action()
+    }
+    IconButton(onClick = { open = true }) {
+        Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.notes_more))
+    }
+    if (open) {
+        OptionsSheet(stringResource(R.string.notes_options), onDismiss = { open = false }) {
+            Option(R.drawable.ic_book, stringResource(if (linked) R.string.notes_change_link else R.string.notes_link), onClick = then(onLink))
+            if (linked) Option(R.drawable.ic_close, stringResource(R.string.notes_unlink), onClick = then(onUnlink))
+            Option(R.drawable.ic_export, stringResource(R.string.notes_export), onClick = then(onExport))
         }
     }
 }

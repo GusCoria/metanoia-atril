@@ -57,8 +57,8 @@ sealed interface ImportState {
 
     data class InProgress(val current: Int, val total: Int, val cancelling: Boolean = false) : ImportState
 
-    /** Espera a que el usuario decida si añade la otra edición (docs/11, D-3). */
-    data class AskingSimilar(val similar: ImportResult.Similar) : ImportState
+    /** Espera a que el usuario decida qué otras ediciones añade (docs/11, D-3). */
+    data class AskingSimilar(val similar: List<ImportResult.Similar>) : ImportState
 
     data class Finished(val results: List<ImportResult>) : ImportState
 }
@@ -253,6 +253,9 @@ class LibraryViewModel @Inject constructor(
     val booksFolder: StateFlow<Uri?> = storageSettings.folders.map { it?.books }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Archivos que faltan: sus libros siguen en la biblioteca, marcados. */
+    val missing: StateFlow<Set<String>> = folder.missing
+
     private val _folderProgress = MutableStateFlow<ImportState.InProgress?>(null)
 
     /** Mientras se leen archivos nuevos de la carpeta. */
@@ -326,7 +329,7 @@ class LibraryViewModel @Inject constructor(
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
                     results += importer.import(uri, allowSimilar)
                 }
-                val finished = results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it }
+                val finished = resolveSimilar(results)
                 // Si todo entró bien basta un aviso breve: los títulos ya se vieron al elegirlos (docs/11, «Aviso al importar»).
                 if (finished.all { it.added }) {
                     val text = when {
@@ -349,23 +352,32 @@ class LibraryViewModel @Inject constructor(
         _importState.update { if (it is ImportState.InProgress) it.copy(cancelling = true) else it }
     }
 
-    private var similarAnswer: CompletableDeferred<Boolean>? = null
+    private var similarAnswer: CompletableDeferred<Set<Uri>>? = null
 
-    /** Las otras ediciones se preguntan al final de la importación, una por una. */
-    private suspend fun resolveSimilar(similar: ImportResult.Similar): ImportResult {
-        val answer = CompletableDeferred<Boolean>()
+    /** Las otras ediciones se preguntan todas juntas al final de la importación; las que no se elijan no se añaden. */
+    private suspend fun resolveSimilar(results: List<ImportResult>): List<ImportResult> {
+        val similar = results.filterIsInstance<ImportResult.Similar>()
+        if (similar.isEmpty()) return results
+        val answer = CompletableDeferred<Set<Uri>>()
         similarAnswer = answer
         _importState.value = ImportState.AskingSimilar(similar)
-        return if (answer.await()) {
-            _importState.value = ImportState.InProgress(1, 1)
-            importer.import(similar.uri, allowSimilar = true)
-        } else {
-            ImportResult.Skipped(similar.fileName, similar.existing.title)
+        val chosen = answer.await()
+        cancelRequested = false
+        var current = 0
+        return results.map {
+            when {
+                it !is ImportResult.Similar -> it
+                it.uri !in chosen || cancelRequested -> ImportResult.Skipped(it.fileName, it.existing.title)
+                else -> {
+                    _importState.value = ImportState.InProgress(++current, chosen.size)
+                    importer.import(it.uri, allowSimilar = true)
+                }
+            }
         }
     }
 
-    fun answerSimilar(add: Boolean) {
-        similarAnswer?.complete(add)
+    fun answerSimilar(chosen: Set<Uri>) {
+        similarAnswer?.complete(chosen)
     }
 
     /** Saca el libro de la biblioteca (RF-IMP-006). Espera a una importación en curso, que podría ser del mismo libro. */
