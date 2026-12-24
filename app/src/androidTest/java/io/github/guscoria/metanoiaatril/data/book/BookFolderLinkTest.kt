@@ -6,28 +6,39 @@ import android.content.ContextWrapper
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
+import android.database.sqlite.SQLiteFullException
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.DocumentsProvider
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.font.FontStore
+import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
+import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
+import io.github.guscoria.metanoiaatril.ui.library.ImportedNotice
+import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
 import java.io.File
+import java.io.FileNotFoundException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,7 +57,9 @@ class BookFolderLinkTest {
     private val settingsScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private lateinit var database: AtrilDatabase
     private lateinit var dao: BookDao
+    private lateinit var files: BookFiles
     private lateinit var folder: BookFolder
+    private lateinit var viewModel: LibraryViewModel
 
     @Before
     fun setUp() = runBlocking {
@@ -71,10 +84,22 @@ class BookFolderLinkTest {
         }
         database = Room.inMemoryDatabaseBuilder(target, AtrilDatabase::class.java).build()
         dao = database.bookDao()
-        val files = BookFiles(context)
-        val settings = StorageSettings(PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") })
+        files = BookFiles(context)
+        val store = PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") }
+        val settings = StorageSettings(store)
         settings.setDestination(BookDestination.ExternalFolder(DocumentsContract.buildTreeDocumentUri(FolderProvider.AUTHORITY, FolderProvider.ROOT)))
-        folder = BookFolder(context, settings, dao, database.folderFileDao(), files, EpubOpener(context, FontStore(context, files)))
+        val opener = EpubOpener(context, FontStore(context, files))
+        folder = BookFolder(context, settings, dao, database.folderFileDao(), files, opener)
+        viewModel = LibraryViewModel(
+            BookRepository(dao, files, settingsScope),
+            BookImporter(dao, files, opener, settings),
+            LibrarySettings(store),
+            CollectionRepository(database.collectionDao(), dao, CollectionCovers(context)),
+            NoteRepository(database.noteDao()),
+            BookMover(dao, files),
+            folder,
+            settings,
+        )
     }
 
     @After
@@ -88,17 +113,15 @@ class BookFolderLinkTest {
     fun cadaLibroSeVinculaEnCuantoSeLee() = runBlocking {
         val titles = listOf("Niebla", "La Regenta", "Marianela", "Fortunata y Jacinta")
         titles.forEach { restored(it) }
-        val steps = mutableListOf<Pair<BookStep, Int>>()
+        val steps = mutableListOf<Pair<Int, Int>>()
 
-        assertEquals(4, folder.refresh { current, total, step ->
+        assertEquals(4, folder.refresh { current, total ->
             assertEquals(4, total)
-            assertEquals(steps.count { it.first is BookStep.Reading } + if (step is BookStep.Reading) 1 else 0, current)
-            steps += step to runBlocking { dao.getAll().count { it.hasFile } }
+            steps += current to runBlocking { dao.getAll().count { it.hasFile } }
         })
 
         // Al empezar con cada archivo, los anteriores ya están en la biblioteca.
-        val inOrder = titles.sorted()
-        assertEquals(inOrder.flatMapIndexed { i, title -> listOf(BookStep.Reading("$title.epub") to i, BookStep.Linking(title) to i) }, steps)
+        assertEquals(listOf(1 to 0, 2 to 1, 3 to 2, 4 to 3), steps)
         // Una lectura por libro: la portada sale de la misma copia.
         assertEquals(titles.associate { "$it.epub" to 1 }, provider.opened)
         val books = dao.getAll()
@@ -109,21 +132,73 @@ class BookFolderLinkTest {
     fun losDemasSeOfrecenYNadaSeLeeDosVeces() = runBlocking {
         restored("Niebla")
         File(shared, "nuevo.epub").writeEpub("Nuevo", "Autora", "Uno.")
-        assertEquals(1, folder.refresh { _, _, _ -> })
+        assertEquals(1, folder.refresh { _, _ -> })
         assertEquals(listOf("Nuevo"), folder.findings(manual = false, linked = 1).books.map { it.file.title })
 
         // Una segunda búsqueda no tiene nada que contar.
-        assertEquals(0, folder.refresh { _, _, step -> fail("$step") })
+        assertEquals(0, folder.refresh { _, _ -> fail() })
 
         // El archivo ya se leyó y después llega su libro en una copia: se vincula sin leerlo entero otra vez.
         val nuevo = folder.findings(manual = false, linked = 0).books.single().file
         insert(nuevo.hash, "Nuevo")
-        val steps = mutableListOf<BookStep>()
-        assertEquals(1, folder.refresh { current, total, step -> assertEquals(1 to 1, current to total); steps += step })
-        assertEquals(listOf<BookStep>(BookStep.Linking("Nuevo")), steps)
+        val steps = mutableListOf<Pair<Int, Int>>()
+        assertEquals(1, folder.refresh { current, total -> steps += current to total })
+        assertEquals(listOf(1 to 1), steps)
         assertTrue(dao.getAll().all { it.hasFile })
         assertEquals(emptyList<FolderBook>(), folder.findings(manual = true, linked = 1).books)
-        assertEquals(0, folder.refresh { _, _, step -> fail("$step") })
+        assertEquals(0, folder.refresh { _, _ -> fail() })
+    }
+
+    @Test
+    fun sinEspacioAvisaYDespuesContinuaDondeIba() = runBlocking {
+        listOf("Marianela", "Niebla", "Zalacaín").forEach { restored(it) }
+        provider.fullAt = "Niebla.epub"
+
+        viewModel.searchFolder(manual = false)
+        assertEquals(R.string.folder_no_space, withTimeout(10_000) { viewModel.notice.first { it != null } })
+        withTimeout(10_000) { viewModel.folderProgress.first { it == null } }
+        assertEquals(listOf("Marianela"), dao.getAll().filter { it.hasFile }.map { it.title })
+        assertEquals(emptyList<String>(), File(dir, "cache").list().orEmpty().toList())
+
+        provider.fullAt = null
+        viewModel.searchFolder(manual = false)
+        assertEquals(ImportedNotice(R.plurals.books_linked, 2), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        assertEquals(mapOf("Marianela.epub" to 1, "Niebla.epub" to 1, "Zalacaín.epub" to 1), provider.opened)
+    }
+
+    @Test
+    fun moverSinEspacioAvisaYNoCambiaNada() = runBlocking {
+        val book = linked("Niebla")
+        provider.fullAt = "Niebla.epub"
+
+        viewModel.moveBook(book, BookDestination.Private)
+
+        assertEquals(R.string.move_no_space, withTimeout(10_000) { viewModel.notice.first { it != null } })
+        assertNotMoved(book)
+    }
+
+    @Test
+    fun moverSinSitioParaLaFichaNoDejaLaCopia() = runBlocking {
+        val book = linked("Niebla")
+        val full = object : BookDao by dao {
+            override suspend fun updateFile(id: Long, fileUri: String, location: StorageLocation): Unit = throw SQLiteFullException()
+        }
+
+        assertEquals(MoveResult.NO_SPACE, BookMover(full, files).move(book, BookDestination.Private))
+        assertNotMoved(book)
+    }
+
+    private suspend fun linked(title: String): BookEntity {
+        restored(title)
+        folder.refresh { _, _ -> }
+        return dao.getAll().single()
+    }
+
+    /** El libro sigue en la carpeta y no queda ninguna copia, ni a medias, en la app. */
+    private suspend fun assertNotMoved(book: BookEntity) {
+        assertEquals(book, dao.getAll().single())
+        assertTrue(File(shared, "${book.title}.epub").exists())
+        assertEquals(emptyList<String>(), listOf("cache", "files/books").flatMap { File(dir, it).list().orEmpty().toList() })
     }
 
     /** El EPUB en la carpeta y su libro en la biblioteca, como queda tras restaurar una copia: con progreso y sin archivo. */
@@ -145,6 +220,9 @@ class BookFolderLinkTest {
     private class FolderProvider(private val dir: File) : DocumentsProvider() {
         val opened = sortedMapOf<String, Int>()
 
+        /** Al copiar este archivo no queda espacio. */
+        var fullAt: String? = null
+
         override fun onCreate() = true
 
         override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(emptyArray())
@@ -155,6 +233,7 @@ class BookFolderLinkTest {
             cursor(projection, dir.list().orEmpty().sorted())
 
         override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
+            if (documentId == fullAt) throw FileNotFoundException("write failed").apply { initCause(ErrnoException("write", OsConstants.ENOSPC)) }
             opened.merge(documentId, 1, Int::plus)
             return ParcelFileDescriptor.open(File(dir, documentId), ParcelFileDescriptor.MODE_READ_ONLY)
         }

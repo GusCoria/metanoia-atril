@@ -250,4 +250,13 @@ Arreglos de restaurar (`12`, «Arreglos de la 0.3.25»). Las pruebas 113 a 115 n
 117. Importar a mano dos o tres libros nuevos: debajo de «Importando 1 de 3…» sale «Leyendo» y el nombre del archivo. Al acabar, «Se importaron los 3 libros», como antes.
 118. Con una carpeta de libros elegida, cambiar el nombre de un EPUB con el gestor de archivos y volver a Atril: sale «Se vinculó 1 libro con su progreso y sus notas» y el libro se abre donde ibas.
 
-**Cambio pedido (usuario, 2026-12-24), sin hacer:** al importar y al vincular la carpeta, los textos «Leyendo…» y «Vinculando…» pasan tan rápido que no se pueden leer. Volver a como estaba antes: solo la barra y el número de libros. La velocidad y vincular uno a uno se quedan.
+**Cambio pedido (usuario, 2026-12-24), hecho en la 0.3.26:** al importar y al vincular la carpeta, los textos «Leyendo…» y «Vinculando…» pasan tan rápido que no se pueden leer. Volver a como estaba antes: solo la barra y el número de libros. La velocidad y vincular uno a uno se quedan.
+
+## Cambios del APK 0.3.26 (pasaron, usuario, 2026-12-24)
+Textos de importar y falta de espacio (`12`, «Cambios de la 0.3.26»). No hace falta un Atril vacío ni llenar el teléfono: la falta de espacio ya se comprobó en el emulador.
+119. Importar a mano dos o tres libros nuevos: la franja de arriba dice solo «Importando 1 de 3…», con la barra, sin «Leyendo…» debajo. Al acabar, «Se importaron los 3 libros».
+120. Con una carpeta de libros elegida, cambiar el nombre de tres EPUB con el gestor de archivos y volver a Atril: si la franja llega a verse, dice solo «Revisando tu carpeta: 1 de 3…». Al acabar, «Se vincularon 3 libros con su progreso y sus notas», y se abren donde ibas y con su portada.
+
+## Cambios del APK 0.3.27 (pasaron, usuario, 2026-12-24)
+Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.3.26: las pruebas 119 y 120 valen con este APK. Sin espacio ya se comprobó en el emulador; aquí basta ver que mover sigue igual.
+121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.

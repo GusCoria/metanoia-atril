@@ -68,7 +68,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
-import io.github.guscoria.metanoiaatril.data.book.BookStep
 import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
@@ -249,7 +248,7 @@ fun LibraryScreen(
             when (val current = books) {
                 null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 emptyList<BookEntity>() -> if (progress != null) {
-                    val text = listOfNotNull(stringResource(progressText, progress.current, progress.total), progress.step?.text()).joinToString("\n")
+                    val text = stringResource(progressText, progress.current, progress.total)
                     BirdMessage(R.drawable.ave_pelicano, 190.dp, stringResource(R.string.import_bringing), text) {
                         ProgressBar(progress)
                         onCancel?.let { CancelImport(progress, it) }
@@ -367,25 +366,11 @@ private fun ImportProgress(state: ImportState.InProgress, @StringRes text: Int, 
         Bird(R.drawable.ave_pelicano, 56.dp)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(stringResource(text, state.current, state.total), style = MaterialTheme.typography.bodyMedium)
-            // Siempre ocupa su línea: si no, la biblioteca saltaría con cada libro.
-            Text(
-                state.step?.text().orEmpty(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
             Spacer(Modifier.height(8.dp))
             ProgressBar(state)
         }
         onCancel?.let { CancelImport(state, it) }
     }
-}
-
-@Composable
-private fun BookStep.text() = when (this) {
-    is BookStep.Reading -> stringResource(R.string.import_step_reading, fileName)
-    is BookStep.Linking -> stringResource(R.string.import_step_linking, title)
 }
 
 /** Se cancela entre libros: con uno solo, o ya en el último, no queda nada que cancelar. */

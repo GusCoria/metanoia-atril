@@ -57,7 +57,7 @@ class BookImporterTest {
         dao = database.bookDao()
         files = BookFiles(context)
         val settings = StorageSettings(PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") })
-        importer = BookImporter(context, dao, files, EpubOpener(context, FontStore(context, files)), settings)
+        importer = BookImporter(dao, files, EpubOpener(context, FontStore(context, files)), settings)
     }
 
     @After
@@ -107,9 +107,7 @@ class BookImporterTest {
         val stored = File(requireNotNull(Uri.parse(book.fileUri).path))
         assertTrue(stored.delete())
 
-        val steps = mutableListOf<BookStep>()
-        assertEquals(ImportResult.FileReplaced("uno.epub", "Niebla", book.id), importer.import(uri, onStep = steps::add))
-        assertEquals(listOf(BookStep.Reading("uno.epub"), BookStep.Linking("Niebla")), steps)
+        assertEquals(ImportResult.FileReplaced("uno.epub", "Niebla", book.id), importer.import(uri))
         assertTrue(stored.exists())
         assertEquals(1, dao.observeAll().first().size)
     }

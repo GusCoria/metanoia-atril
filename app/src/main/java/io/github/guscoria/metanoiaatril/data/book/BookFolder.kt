@@ -52,9 +52,9 @@ class BookFolder @Inject constructor(
     /**
      * Pone al día lo que se sabe de la carpeta y devuelve cuántos libros han recuperado su archivo; null si hay una carpeta
      * elegida y no se puede leer. [onProgress] solo se llama si hay trabajo: archivos nuevos o cambiados, que se leen
-     * enteros, o archivos ya leídos de un libro que perdió el suyo.
+     * enteros, o archivos ya leídos de un libro que perdió el suyo. Sin espacio, lanza la excepción (isOutOfSpace).
      */
-    suspend fun refresh(onProgress: (current: Int, total: Int, step: BookStep) -> Unit): Int? = withContext(Dispatchers.IO) {
+    suspend fun refresh(onProgress: (current: Int, total: Int) -> Unit): Int? = withContext(Dispatchers.IO) {
         val folder = storageSettings.destination.first() as? BookDestination.ExternalFolder ?: return@withContext 0
         val books = bookDao.getAll().filter { it.deletedAt == null }.associateBy { it.contentHash }
         val inUse = books.values.map { it.fileUri }.toSet()
@@ -69,7 +69,6 @@ class BookFolder @Inject constructor(
         /** Si [hash] es de un libro que perdió su archivo, le pone [file]. [readable]: dónde leer la portada. */
         suspend fun link(hash: String, file: Listed, readable: Uri): Boolean {
             val book = bookDao.findByHash(hash)?.takeIf { it.deletedAt == null && it.isLost() } ?: return false
-            onProgress(current, pending.size, BookStep.Linking(book.title))
             // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
             val cover = if (book.coverPath == null) epubOpener.cover(readable)?.let { bookFiles.saveCover(hash, it) } else null
             bookDao.updateFile(book.id, file.uri.toString(), StorageLocation.EXTERNAL)
@@ -82,9 +81,8 @@ class BookFolder @Inject constructor(
             ensureActive()
             val read = cached(file)
             if (file !in pending) return@mapNotNull read
-            current++
+            onProgress(++current, pending.size)
             if (read != null) return@mapNotNull read.takeUnless { link(it.hash, file, file.uri) }
-            onProgress(current, pending.size, BookStep.Reading(file.name))
             read(file, dismissed) { hash, copy -> link(hash, file, copy) }?.also { fileDao.save(it) }
         }
         // Solo se escribe si cambió algo: esta búsqueda se repite cada vez que se ve la biblioteca.
@@ -112,7 +110,7 @@ class BookFolder @Inject constructor(
      * en la próxima búsqueda.
      */
     private suspend fun read(file: Listed, dismissed: Set<String>, link: suspend (hash: String, copy: Uri) -> Boolean): FolderFileEntity? {
-        val temp = File.createTempFile("folder", ".epub", context.cacheDir)
+        val temp = bookFiles.tempFile()
         try {
             val hash = bookFiles.copyAndHash(file.uri, temp) ?: return null
             if (link(hash, Uri.fromFile(temp))) return null

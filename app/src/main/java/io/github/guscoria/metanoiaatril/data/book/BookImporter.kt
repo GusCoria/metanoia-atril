@@ -1,16 +1,16 @@
 package io.github.guscoria.metanoiaatril.data.book
 
-import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.core.net.toUri
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -43,14 +43,6 @@ sealed interface ImportResult {
     data class Failed(override val fileName: String, val reason: ImportFailure) : ImportResult
 }
 
-/** Lo que se está haciendo con un libro, para contarlo mientras dura. */
-sealed interface BookStep {
-    data class Reading(val fileName: String) : BookStep
-
-    /** Se une a la ficha que ya tenía, con su progreso, sus notas y sus colecciones. */
-    data class Linking(val title: String) : BookStep
-}
-
 enum class ImportFailure {
     /** No se pudo leer el archivo de origen. */
     UNREADABLE,
@@ -78,19 +70,17 @@ enum class ImportFailure {
  */
 @Singleton
 class BookImporter @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val bookDao: BookDao,
     private val bookFiles: BookFiles,
     private val epubOpener: EpubOpener,
     private val storageSettings: StorageSettings,
 ) {
     /** [allowSimilar]: el usuario ya aceptó añadirlo aunque se parezca a otro. */
-    suspend fun import(uri: Uri, allowSimilar: Boolean = false, onStep: (BookStep) -> Unit = {}): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, allowSimilar: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val fileName = bookFiles.displayName(uri) ?: uri.lastPathSegment ?: uri.toString()
-        onStep(BookStep.Reading(fileName))
-        val temp = File.createTempFile("import", ".epub", context.cacheDir)
+        val temp = bookFiles.tempFile()
         try {
-            importVia(temp, uri, fileName, allowSimilar, onStep)
+            importVia(temp, uri, fileName, allowSimilar)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -107,7 +97,15 @@ class BookImporter @Inject constructor(
         }
     }
 
-    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean, onStep: (BookStep) -> Unit): ImportResult {
+    /** Si no cabe, el libro se queda sin portada: su archivo ya está guardado. */
+    private fun saveCover(contentHash: String, cover: Bitmap): String? = try {
+        bookFiles.saveCover(contentHash, cover)
+    } catch (e: IOException) {
+        Log.w(TAG, "Sin espacio para la portada", e)
+        null
+    }
+
+    private suspend fun importVia(temp: File, uri: Uri, fileName: String, allowSimilar: Boolean): ImportResult {
         suspend fun store(contentHash: String): StoredBook? {
             val destination = storageSettings.destination.first()
             return bookFiles.inside(uri, destination) ?: bookFiles.store(temp, fileName, contentHash, destination)
@@ -116,11 +114,10 @@ class BookImporter @Inject constructor(
         val known = bookDao.findByHash(contentHash)
         if (known != null && known.deletedAt == null) {
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
-            onStep(BookStep.Linking(known.title))
             val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
             // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
-            if (known.coverPath == null) epubOpener.cover(Uri.fromFile(temp))?.let { bookFiles.saveCover(contentHash, it) }?.let { bookDao.setCover(known.id, it) }
+            if (known.coverPath == null) epubOpener.cover(Uri.fromFile(temp))?.let { saveCover(contentHash, it) }?.let { bookDao.setCover(known.id, it) }
             return ImportResult.FileReplaced(fileName, known.title, known.id)
         }
 
@@ -148,10 +145,9 @@ class BookImporter @Inject constructor(
                 bookDao.observeAll().first().find { it.isSameWork(title, authors) }
                     ?.let { return ImportResult.Similar(fileName, uri, it) }
             }
-            if (known != null) onStep(BookStep.Linking(known.title))
             val stored = store(contentHash) ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             // Sin portada no se genera una artificial (RF-IMP-003).
-            val coverPath = publication.cover()?.let { bookFiles.saveCover(contentHash, it) }
+            val coverPath = publication.cover()?.let { saveCover(contentHash, it) }
             val now = System.currentTimeMillis()
             if (known != null) {
                 // Los metadatos son los mismos: el archivo es idéntico.

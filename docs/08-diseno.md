@@ -103,7 +103,7 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 - Las fechas de las notas salen siempre en español, como el resto de los textos.
 
 **Bloque 4, importar y libro que no está, hecho** (solo el aspecto de lo que ya funcionaba):
-- Importando: el pelícano a pantalla completa con la biblioteca vacía; con libros, en una franja arriba, para seguir usando la biblioteca. La barra muestra el avance real si hay más de un archivo. Debajo, qué se hace con el libro en curso: «Leyendo» el archivo o «Vinculando» el libro (0.3.25, petición del usuario).
+- Importando: el pelícano a pantalla completa con la biblioteca vacía; con libros, en una franja arriba, para seguir usando la biblioteca. La barra muestra el avance real si hay más de un archivo.
 - Un solo archivo que falla: la urraca, con «Elegir otro archivo» si el problema es del archivo. Varios: la lista, con un icono por resultado. Si todos entraron bien, no hay lista: solo el aviso «Se importaron los N libros.» (`11`, «Aviso al importar»).
 - Libro que no está: el carpintero. El mismo aviso sirve para un EPUB dañado.
 - **Sin hacer, porque es una función nueva:** «Buscar el archivo» (hoy se repone importando el mismo archivo otra vez). «Sustituir» sigue aplazado (docs/11, D-4). «Cancelar» la importación, hecho el 2026-12-21 (`11`, «Arreglos pequeños»).

@@ -1,8 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.book
 
-import android.content.Context
+import android.util.Log
 import androidx.core.net.toUri
-import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
@@ -25,25 +24,31 @@ enum class MoveResult {
 
     /** No se pudo escribir en el destino, o la copia salió mal. No cambia nada. */
     DESTINATION_FAILED,
+
+    /** El teléfono está lleno. No cambia nada. */
+    NO_SPACE,
 }
 
 /** Cambia de sitio el EPUB de un libro sin tocar su registro ni sus anotaciones (RF-IMP-002; docs/11, etapa 5b). */
 @Singleton
 class BookMover @Inject constructor(
-    @param:ApplicationContext private val context: Context,
     private val bookDao: BookDao,
     private val bookFiles: BookFiles,
 ) {
     suspend fun move(book: BookEntity, destination: BookDestination): MoveResult = withContext(Dispatchers.IO) {
         val source = book.fileUri.toUri()
         if (bookFiles.isIn(book, destination)) return@withContext MoveResult.ALREADY_THERE
-        val temp = File.createTempFile("move", ".epub", context.cacheDir)
+        val temp = bookFiles.tempFile()
         try {
             if (bookFiles.copyAndHash(source, temp) != book.contentHash) return@withContext MoveResult.SOURCE_UNAVAILABLE
             val fileName = bookFiles.displayName(source)?.takeIf { book.storageLocation == StorageLocation.EXTERNAL }
                 ?: epubFileName(book.title)
             // A partir de aquí se termina aunque se cierre la pantalla: a medias quedaría un archivo suelto.
             withContext(NonCancellable) { store(book, temp, fileName, destination) }
+        } catch (e: Exception) {
+            if (!e.isOutOfSpace()) throw e
+            Log.w(TAG, "Sin espacio al mover un libro", e)
+            MoveResult.NO_SPACE
         } finally {
             temp.delete()
         }
@@ -52,16 +57,23 @@ class BookMover @Inject constructor(
     /** El archivo anterior solo se borra con la copia comprobada y la ficha actualizada (U-3). */
     private suspend fun store(book: BookEntity, temp: File, fileName: String, destination: BookDestination): MoveResult {
         val stored = bookFiles.store(temp, fileName, book.contentHash, destination) ?: return MoveResult.DESTINATION_FAILED
-        if (bookFiles.copyAndHash(stored.uri, temp) != book.contentHash) {
+        try {
+            if (bookFiles.copyAndHash(stored.uri, temp) != book.contentHash) {
+                bookFiles.deleteEpub(stored)
+                return MoveResult.DESTINATION_FAILED
+            }
+            bookDao.updateFile(book.id, stored.uri.toString(), stored.location)
+        } catch (e: Exception) {
+            // La ficha sigue con el archivo de antes: la copia nueva solo ocuparía sitio.
             bookFiles.deleteEpub(stored)
-            return MoveResult.DESTINATION_FAILED
+            throw e
         }
-        bookDao.updateFile(book.id, stored.uri.toString(), stored.location)
         val old = StoredBook(book.fileUri.toUri(), book.storageLocation)
         return if (bookFiles.deleteEpub(old)) MoveResult.MOVED else MoveResult.OLD_FILE_LEFT
     }
 }
 
+private const val TAG = "BookMover"
 private val FORBIDDEN_IN_FILE_NAMES = Regex("""[\\/:*?"<>|\p{Cntrl}]+""")
 private const val FILE_NAME_MAX_CHARS = 80
 

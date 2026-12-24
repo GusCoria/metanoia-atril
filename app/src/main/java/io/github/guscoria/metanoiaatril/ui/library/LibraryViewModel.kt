@@ -11,7 +11,6 @@ import io.github.guscoria.metanoiaatril.data.book.BookFolder
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookMover
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
-import io.github.guscoria.metanoiaatril.data.book.BookStep
 import io.github.guscoria.metanoiaatril.data.book.CollectionRepository
 import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
 import io.github.guscoria.metanoiaatril.data.book.FolderBook
@@ -24,6 +23,7 @@ import io.github.guscoria.metanoiaatril.data.book.MoveResult
 import io.github.guscoria.metanoiaatril.data.book.StateFilter
 import io.github.guscoria.metanoiaatril.data.book.arranged
 import io.github.guscoria.metanoiaatril.data.book.facets
+import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.book.spanishCollator
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
@@ -55,8 +55,7 @@ data class ImportedNotice(@param:PluralsRes val text: Int, val count: Int)
 sealed interface ImportState {
     data object Idle : ImportState
 
-    /** [step]: qué se está haciendo con el libro en curso. */
-    data class InProgress(val current: Int, val total: Int, val cancelling: Boolean = false, val step: BookStep? = null) : ImportState
+    data class InProgress(val current: Int, val total: Int, val cancelling: Boolean = false) : ImportState
 
     /** Espera a que el usuario decida si añade la otra edición (docs/11, D-3). */
     data class AskingSimilar(val similar: ImportResult.Similar) : ImportState
@@ -272,9 +271,11 @@ class LibraryViewModel @Inject constructor(
         if (manual) manualSearch = true
         if (searchJob?.isActive == true) return
         if (!manual && (importMutex.isLocked || _folderFindings.value != null)) return
+        // Si sigue sin haber espacio, se vuelve a decir.
+        _notice.compareAndSet(R.string.folder_no_space, null)
         searchJob = viewModelScope.launch {
             try {
-                val linked = folder.refresh { current, total, step -> _folderProgress.value = ImportState.InProgress(current, total, step = step) }
+                val linked = folder.refresh { current, total -> _folderProgress.value = ImportState.InProgress(current, total) }
                 // Puede haberse pedido a mano mientras tanto.
                 val asked = manualSearch
                 if (linked == null) {
@@ -287,6 +288,10 @@ class LibraryViewModel @Inject constructor(
                 } else if (linked > 0) {
                     _imported.value = ImportedNotice(R.plurals.books_linked, linked)
                 }
+            } catch (e: Exception) {
+                // Lo ya vinculado se queda; la próxima búsqueda continúa donde iba.
+                if (!e.isOutOfSpace()) throw e
+                _notice.value = R.string.folder_no_space
             } finally {
                 manualSearch = false
                 _folderProgress.value = null
@@ -319,7 +324,7 @@ class LibraryViewModel @Inject constructor(
                     // Se cancela entre libros: cortar uno a medias podría dejar su copia sin registrar.
                     if (cancelRequested) break
                     _importState.value = ImportState.InProgress(index + 1, uris.size)
-                    results += importer.import(uri, allowSimilar, ::showStep)
+                    results += importer.import(uri, allowSimilar)
                 }
                 val finished = results.map { if (it is ImportResult.Similar) resolveSimilar(it) else it }
                 // Si todo entró bien basta un aviso breve: los títulos ya se vieron al elegirlos (docs/11, «Aviso al importar»).
@@ -338,8 +343,6 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private fun showStep(step: BookStep) = _importState.update { if (it is ImportState.InProgress) it.copy(step = step) else it }
-
     /** Termina el libro en curso y no empieza los demás. */
     fun cancelImport() {
         cancelRequested = true
@@ -355,7 +358,7 @@ class LibraryViewModel @Inject constructor(
         _importState.value = ImportState.AskingSimilar(similar)
         return if (answer.await()) {
             _importState.value = ImportState.InProgress(1, 1)
-            importer.import(similar.uri, allowSimilar = true, ::showStep)
+            importer.import(similar.uri, allowSimilar = true)
         } else {
             ImportResult.Skipped(similar.fileName, similar.existing.title)
         }
@@ -391,6 +394,7 @@ class LibraryViewModel @Inject constructor(
                         MoveResult.ALREADY_THERE -> R.string.move_already_there
                         MoveResult.SOURCE_UNAVAILABLE -> R.string.move_source_unavailable
                         MoveResult.DESTINATION_FAILED -> R.string.move_destination_failed
+                        MoveResult.NO_SPACE -> R.string.move_no_space
                     }
                 } finally {
                     _moving.value = false

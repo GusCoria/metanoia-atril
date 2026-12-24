@@ -15,9 +15,10 @@ import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.BookDestination
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +44,12 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
             BookDestination.Private -> storePrivately(source, contentHash)
             is BookDestination.ExternalFolder -> storeInFolder(source, displayName, destination.treeUri)
         }
+
+    /**
+     * Dónde dejar una copia de paso. No existe hasta que se escribe en él: sin espacio, File.createTempFile falla sin decir
+     * que es por eso, y no se podría avisar.
+     */
+    fun tempFile() = File(context.cacheDir, "${UUID.randomUUID()}.epub")
 
     /** Copia [uri] a [target] y devuelve su SHA-256, o null si no se pudo leer. Sin espacio, lanza la IOException. */
     fun copyAndHash(uri: Uri, target: File): String? = try {
@@ -106,16 +113,19 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
         }
     }
 
-    /** Guarda una miniatura JPEG de la portada. Devuelve su ruta, o null si no se pudo escribir. */
+    /** Guarda una miniatura JPEG de la portada. Devuelve su ruta, o null si no se pudo escribir. Sin espacio, lanza la IOException. */
     fun saveCover(contentHash: String, cover: Bitmap): String? {
         val (width, height) = fitWithin(cover.width, cover.height, COVER_MAX_WIDTH, COVER_MAX_HEIGHT)
         val scaled = if (width == cover.width && height == cover.height) cover else cover.scale(width, height)
         val file = File(coversDir, "$contentHash.jpg")
         return try {
             coversDir.mkdirs()
-            FileOutputStream(file).use { scaled.compress(Bitmap.CompressFormat.JPEG, COVER_JPEG_QUALITY, it) }
+            // Primero en memoria: compress se calla los fallos de escritura y, sin espacio, la portada quedaría cortada.
+            file.writeBytes(ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, COVER_JPEG_QUALITY, it) }.toByteArray())
             file.absolutePath
         } catch (e: IOException) {
+            file.delete()
+            if (e.isOutOfSpace()) throw e
             Log.w(TAG, "No se pudo guardar la portada", e)
             null
         }

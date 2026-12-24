@@ -1,7 +1,7 @@
 # Fase 7: copias de seguridad
 
 Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`, §5. Este documento manda donde difieran.
-**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25.
+**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26.
 
 ## Decisiones confirmadas (usuario, 2026-12-23)
 
@@ -129,7 +129,7 @@ Los dos primeros los encontró el usuario en el teléfono. Se reprodujeron con u
 - **Deshacer dejaba los favoritos y el progreso** de los libros importados después. `booksAfterUndo` rehace ahora esa ficha solo con los datos del libro.
 - **Vincular la carpeta parecía trabado.** `BookFolder.refresh` vincula cada libro en cuanto lo lee, con la portada sacada de la misma copia temporal. Un archivo ya leído en otra búsqueda se vincula sin volver a leerlo entero.
 - **Tras importar a mano un libro que se vinculaba, la carpeta dejaba de ofrecer libros nuevos** hasta cerrar la app: Atril esperaba una pregunta sobre notas pendientes que no existía. Encontrado al comprobar lo anterior.
-- **Dice lo que hace** (petición del usuario, 2026-12-23): debajo de «Importando 3 de 5…» o «Revisando tu carpeta: 3 de 40…» sale «Leyendo» el archivo o «Vinculando» el libro. Al final, «Se vincularon N libros con su progreso y sus notas».
+- **Avisa al terminar:** «Se vincularon N libros con su progreso y sus notas». También decía «Leyendo…» o «Vinculando…» con cada libro; se quitó en la 0.3.26.
 
 40 EPUB de 2,2 MB en el emulador, con el proveedor de archivos de Android; tres vueltas, el mejor y el peor valor:
 
@@ -142,6 +142,14 @@ Los dos primeros los encontró el usuario en el teléfono. Se reprodujeron con u
 **Importar a mano no tenía el problema:** ya vinculaba uno a uno y sacaba la portada de la copia temporal. En un teléfono todo será más lento; lo que no se ha medido ahí es cuánto.
 
 **Verificación:** 3 pruebas instrumentadas nuevas y una unitaria ampliada. En el emulador: restaurar en un Atril vacío, 3 libros a mano, 37 por la carpeta, deshacer (40 libros con archivo y portada; ninguno con favorito, progreso ni fecha de lectura) y letra grande.
+
+### Cambios de la 0.3.26
+
+- **Sin «Leyendo…» ni «Vinculando…»** (petición del usuario, 2026-12-24): pasaban tan rápido que no se podían leer. Quedan la barra e «Importando 1 de 3…» o «Revisando tu carpeta: 3 de 40…». La velocidad, vincular uno a uno y el aviso final no cambian.
+- **Sin espacio al leer la carpeta, Atril se cerraba,** y otra vez cada vez que se abría la biblioteca. Ahora dice «No hay espacio suficiente para revisar tu carpeta de libros…»; lo ya vinculado se queda y la siguiente búsqueda continúa donde iba.
+- **Sin espacio, una portada podía quedar cortada** y darse por buena, porque `Bitmap.compress` no avisa de los fallos de escritura. Ahora se borra: por la carpeta, el libro se vincula en otra búsqueda; a mano, se queda sin portada. Encontrado al comprobar lo anterior.
+
+**Verificación:** el cierre se reprodujo antes de corregirlo con una prueba instrumentada, con el disco del emulador lleno y sin poder crear más archivos.
 
 ## Cuánto ocupan
 

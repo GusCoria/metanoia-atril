@@ -212,6 +212,8 @@ Aprobadas E-1..E-7 e implementadas como están descritas, con estos detalles:
 ### Resultado (2026-12-18)
 Aprobadas U-1..U-6 e implementadas como están descritas. Elegir la misma carpeta no hace nada y lo avisa. Si el archivo ya no es el que se importó (otra app lo cambió), tampoco se mueve.
 
+**Falta de espacio (0.3.27):** Atril se cerraba en lugar de avisar, como pide U-3. Ahora dice «No hay espacio suficiente para mover el archivo. El libro sigue donde estaba.» y borra la copia nueva, también si lo que no cabe es guardar la ficha.
+
 **Código:** `BookMover` (mueve y comprueba), `BookFiles` (lectura con huella y borrado, compartidos con la importación), `BookDao.updateFile`, `MoveBookDialog`.
 
 **Verificación:** prueba unitaria nueva del nombre del archivo (`BookMoverTest`); todas las unitarias pasan; lint sin errores. Las instrumentadas no se repitieron en esta etapa. En el emulador, con un EPUB de prueba: privado → carpeta, misma carpeta, carpeta → carpeta, carpeta → privado, nombre ya ocupado (no se sobrescribe) y archivo borrado por fuera. Tras cada movimiento, el libro abre en la misma página.
@@ -520,3 +522,29 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 ### Sugerencias (no pedidas; no aprobadas, no se hicieron)
 - Una marca de chincheta en las colecciones fijadas, en la pestaña Colecciones. **Pedida por el usuario el 2026-12-22**; hecha en la 0.3.7 (`08`, M-23).
 - Las opciones de la colección (nombre, portada, fijar) también dentro de su pantalla.
+
+## Carpeta de Atril y varios libros a la vez (anotado el 2026-12-24 para el 2026-12-25; sin empezar)
+
+**Pedido por el usuario:**
+1. Una carpeta de Atril con esta estructura:
+   ```
+   metanoia-atril/
+   ├── libros/
+   └── respaldos/
+   ```
+2. Que mover un libro al almacenamiento de la app lo lleve a `libros`.
+3. Elegir varios libros y moverlos a la carpeta.
+4. Elegir varios libros y eliminarlos.
+
+**Lo que ya existe:** «Seleccionar varios» en la biblioteca, con favoritos y colecciones (V-1 a V-6); mover y eliminar de uno en uno (`BookMover`, `BookFiles.delete`); una carpeta para los libros y otra para las copias, que se eligen por separado en Ajustes.
+
+**Por decidir antes de programar:**
+
+| Tema | Pregunta | Propuesta (sin aprobar) |
+|---|---|---|
+| **Dónde está la carpeta** | ¿A la vista, por ejemplo en Documentos, o dentro del almacenamiento interno, que nadie ve? | A la vista: los EPUB y las copias siguen ahí al desinstalar Atril. Dentro no cambiaría nada para el usuario: hoy ya van a `files/books`. |
+| **Almacenamiento privado** | Si es a la vista, ¿`libros` lo sustituye o queda como tercera opción? | Decidirlo con el usuario: sustituirlo cambia RF-IMP-002. |
+| **Libros y copias de ahora** | ¿Se pasan a la carpeta nueva los libros privados, los de otra carpeta y las copias ya hechas? | Ofrecerlo, nunca moverlos sin preguntar. |
+| **Eliminar varios** | ¿Qué pasa con los EPUB que están en una carpeta del usuario? | Como con un solo libro (E-2): una casilla para borrarlos también, y confirmar con el número de libros. |
+
+**A tener en cuenta:** sin permisos globales, Android no deja crear la carpeta sin que el usuario elija antes dónde, una sola vez, y no permite elegir la raíz del teléfono ni Descargas. La búsqueda de libros nuevos (V-2 y V-3 de la carpeta vinculada) y la carpeta de las copias (`12`, C-7) tendrían que apuntar a las nuevas. Mover varios necesita avance, poder cancelar y pararse si no hay espacio.

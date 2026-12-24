@@ -33,11 +33,13 @@
     <string name="move_old_left">Archivo movido, pero no se pudo borrar el anterior.</string>
     <string name="move_already_there">El archivo ya está en ese sitio.</string>
     <string name="move_source_unavailable">No se movió: el archivo del libro no se puede leer o ha cambiado.</string>
+    <string name="move_no_space">No hay espacio suficiente para mover el archivo. El libro sigue donde estaba.</string>
     <string name="move_destination_failed">No se pudo guardar en ese sitio. El libro sigue donde estaba.</string>
     <string name="import_pick_files">Elegir archivos…</string>
     <string name="folder_search">Buscar libros nuevos</string>
     <string name="folder_in_progress">Revisando tu carpeta: %1$d de %2$d…</string>
     <string name="folder_unavailable">No se puede leer tu carpeta de libros. Vuelve a elegirla en Ajustes.</string>
+    <string name="folder_no_space">No hay espacio suficiente para revisar tu carpeta de libros. Libera espacio y vuelve a intentarlo.</string>
     <string name="folder_nothing_new">No hay libros nuevos en tu carpeta.</string>
     <plurals name="folder_found">
         <item quantity="one">Hay %1$d libro en tu carpeta que no está en la biblioteca.</item>
@@ -170,8 +172,6 @@
 
     <!-- Importación -->
     <string name="import_in_progress">Importando %1$d de %2$d…</string>
-    <string name="import_step_reading">Leyendo %1$s…</string>
-    <string name="import_step_linking">Vinculando «%1$s»…</string>
     <string name="import_bringing">Trayendo tus libros</string>
     <string name="import_failed_title">No se pudo importar</string>
     <string name="import_pick_another">Elegir otro archivo</string>
