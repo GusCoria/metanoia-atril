@@ -262,7 +262,7 @@ Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.
 121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.
 
 ## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130 sigue pendiente: no tiene tarjeta SD)
-La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.32.
+La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.34.
 122. Abrir Atril: sale «Una carpeta para tus libros». «Crear carpeta» abre el selector de Android con el nombre `metanoia-atril` puesto. Pulsar «Guardar», «Usar esta carpeta» y «Permitir»: entra en la biblioteca, con todos tus libros. En el gestor de archivos están `metanoia-atril/libros` y `metanoia-atril/respaldos`.
 123. Importar un libro nuevo: el EPUB aparece en `libros` y se abre bien. Abrir también uno de los que ya tenías.
 124. Copiar un EPUB nuevo en `libros` con el gestor de archivos y volver a Atril: ofrece añadirlo.
@@ -310,4 +310,21 @@ Guardar una nota, notas pendientes y Ajustes ordenados (`10`, última sección; 
 150. Eliminar un libro con dos o más notas, importarlo otra vez y, en «Recuperar notas», desmarcar una: vuelve el resto. Mantener pulsado el libro › «Recuperar notas (1)»: sale solo la que faltaba, y al recuperarla desaparece esa opción.
 151. Ajustes: ya no hay interruptores sueltos; hay un apartado «App». Dentro, «Sonidos al tocar» y «Poner la marca al seleccionar texto» están como los tenías y siguen funcionando.
 
-**Pedido por el usuario al probar (2026-12-24), sin hacer:** al salir de una nota con texto sin guardar, no hay forma de descartarlo: solo «Guardar y salir», o borrar el texto a mano. Que el aviso ofrezca solo «Salir», sin guardar; para conservar lo escrito se pulsa antes «Guardar». Cambia RF-NOT-010 y `10`, última sección.
+**Pedido por el usuario al probar (2026-12-24), hecho en la 0.3.33:** al salir de una nota con texto sin guardar, no hay forma de descartarlo: solo «Guardar y salir», o borrar el texto a mano. Que el aviso ofrezca solo «Salir», sin guardar; para conservar lo escrito se pulsa antes «Guardar». Cambia RF-NOT-010 (`10`, «Salir sin guardar»).
+
+## Cambios del APK 0.3.32 (pasaron, usuario, 2026-12-24)
+Tamaño de la letra de la app (`08`, M-41) y «Sin recuperar» (`10`, última sección). Se instala encima de la 0.3.29 o posterior, sin borrar nada. Las pruebas 152 a 155 valen igual con la 0.3.33: si aún no instalaste esta, pasa directamente a la 0.3.33.
+152. Ajustes › Letra › Letra de la app › «Tamaño»: tocar las cinco «A». La pantalla cambia al momento y debajo dice el nombre del tamaño. Normal es el de siempre.
+153. Con «Muy grande», recorrer Biblioteca, Colecciones, Mis notas, una nota, Ajustes y el lector con sus barras y el panel «Aa»: todo se lee y se puede tocar. El texto del libro no cambia de tamaño.
+154. Lo mismo con «Muy pequeña». Cerrar Atril y abrirlo: el tamaño sigue.
+155. Eliminar un libro con notas, importarlo otra vez y pulsar «Ahora no»: en Mis notas dicen «Sin recuperar»; en «Por libro», están en un grupo con ese nombre. Al recuperarlas desde el menú del libro, vuelven con él.
+
+## Cambios del APK 0.3.33 (pasaron, usuario, 2026-12-24)
+Salir de una nota sin guardarla (`10`, última sección). Se instala encima de la 0.3.29 o posterior, sin borrar nada. Cambia lo que hacían la 146 y la 147.
+156. Mis notas › «Nota», escribir título y texto, esperar unos segundos y salir con el Atrás del teléfono sin pulsar «Guardar»: el primero cierra el teclado y el segundo pregunta «¿Salir sin guardar?». «Cancelar» te deja en la nota con todo. «Salir»: la nota no está en la lista ni en la papelera.
+157. Lo mismo con la flecha de arriba, en una nota creada con «Nueva nota» desde un libro.
+158. Abrir una nota que ya tenías, cambiarle el título y el texto y salir sin guardar: vuelve a estar como antes, con la misma fecha y en el mismo sitio de la lista. Repetir borrando todo su texto: también pregunta, y vuelve.
+159. En una nota ya existente: escribir algo, «Guardar», escribir algo más y salir sin guardar: queda lo primero y no lo segundo.
+160. En una cita de un libro sin texto tuyo: añadir un texto y un título y salir sin guardar. Queda la cita, sin lo añadido.
+161. Escribir algo en una nota nueva y, sin guardar, quitar Atril de las apps recientes. Al abrirlo, la nota está con lo escrito. Entrar: sale «Guardar». Salir con «Salir»: desaparece. Repetir con una nota que ya tenías: vuelve a su versión guardada.
+162. Entrar en una nota y salir sin tocar nada, o escribir una letra y borrarla: no pregunta.

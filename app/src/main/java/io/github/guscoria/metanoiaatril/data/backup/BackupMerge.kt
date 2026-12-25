@@ -192,7 +192,7 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
     }
 
     /** Lo que el usuario ve de una nota, sin lo que depende de cada teléfono. */
-    private fun NoteEntity.content() = copy(modifiedAt = 0, deletedAt = null, linkSuspended = false)
+    private fun NoteEntity.content() = copy(modifiedAt = 0, deletedAt = null, linkSuspended = false, saved = null)
 
     /** Recuperar la asociación con un libro eliminado lo decide el usuario (RF-NOT-018): se respeta la de [ours]. */
     private fun NoteEntity.withLinkOf(ours: NoteEntity?): NoteEntity {

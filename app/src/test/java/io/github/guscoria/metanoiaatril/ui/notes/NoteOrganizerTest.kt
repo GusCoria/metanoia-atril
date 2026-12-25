@@ -39,6 +39,7 @@ class NoteOrganizerTest {
             listOf(
                 card("libre"),
                 card("perdida", hash = "x"),
+                card("pendiente", hash = "a").copy(notRecovered = true),
                 card("b2", b, chapter = "II", page = 20),
                 card("b1", b, chapter = "I", page = 5),
                 card("b1bis", b, chapter = "I", page = 3),
@@ -49,8 +50,9 @@ class NoteOrganizerTest {
         val bovedas = sections[1].chapters
         assertEquals(listOf("I", "II"), bovedas.map { it.chapter })
         assertEquals(listOf("b1bis", "b1"), bovedas[0].cards.map { it.note.id })
-        assertTrue(sections[2] is NoteSection.Unavailable)
-        assertTrue(sections[3] is NoteSection.NoBook)
-        assertEquals(6, sections.sumOf { s -> s.chapters.sumOf { it.cards.size } })
+        assertEquals(listOf("pendiente"), (sections[2] as NoteSection.NotRecovered).chapters.single().cards.map { it.note.id })
+        assertTrue(sections[3] is NoteSection.Unavailable)
+        assertTrue(sections[4] is NoteSection.NoBook)
+        assertEquals(7, sections.sumOf { s -> s.chapters.sumOf { it.cards.size } })
     }
 }

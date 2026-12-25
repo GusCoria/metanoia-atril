@@ -46,7 +46,7 @@ class MigrationTest {
             assertEquals("Solo en el diario", database.noteDao().get("n2")?.title)
         }
 
-        assertEquals(19, version(file))
+        assertEquals(20, version(file))
         assertEquals(16, version(copy))
         assertEquals(2, notes(copy))
     }
@@ -118,7 +118,7 @@ class MigrationTest {
             listOf(book("a"), book("b"), book("eliminado", deletedAt = 5)).forEach { database.bookDao().insert(it) }
             notes.forEach { (before, _) -> database.noteDao().insert(before) }
         }
-        raw(file) { it.version = 17 }
+        raw(file) { it.toVersion(17) }
 
         open { database -> notes.forEach { (_, after) -> assertEquals(after, database.noteDao().get(after.id)) } }
         assertEquals(17 to notes.size, version(copy) to notes(copy))
@@ -133,7 +133,7 @@ class MigrationTest {
         val free = note("libre", "Libre")
         val unchecked = recovered.copy(id = "desmarcada", linkedBookHash = null, linkedBookTitle = null, linkedBookAuthors = null, linkedChapter = null)
         open { database -> listOf(recovered, unchecked, free).forEach { database.noteDao().insert(it) } }
-        raw(file) { it.version = 18 }
+        raw(file) { it.toVersion(18) }
 
         open { database ->
             assertEquals(recovered.copy(id = "desmarcada", linkSuspended = true), database.noteDao().get("desmarcada"))
@@ -152,7 +152,7 @@ class MigrationTest {
             assertEquals(5L, triggers)
             listOf("notes", "highlights", "tags", "collections", "collection_books").forEach { db.execSQL("DROP TRIGGER mark_deleted_$it") }
             db.execSQL("DROP TABLE deletions")
-            db.version = 16
+            db.toVersion(16)
         }
         raw(origin) { db ->
             db.enableWriteAheadLogging()
@@ -180,4 +180,13 @@ class MigrationTest {
 
     private fun note(id: String, title: String) =
         NoteEntity(id, null, null, null, null, null, null, null, title = title, createdAt = 1, modifiedAt = 1)
+}
+
+/**
+ * La deja como una anterior a la 20, sin las columnas que se añadieron a las notas.
+ * shortcut: DROP COLUMN pide SQLite 3.35 (Android 14); rehacer la tabla el día que se prueben versiones anteriores.
+ */
+internal fun SQLiteDatabase.toVersion(version: Int) {
+    listOf("saved_title", "saved_content", "saved_modified_at").forEach { execSQL("ALTER TABLE notes DROP COLUMN $it") }
+    this.version = version
 }

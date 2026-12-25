@@ -70,6 +70,37 @@ class NoteDaoTest {
     }
 
     @Test
+    fun salirSinGuardarVuelveALaUltimaVersionGuardada() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()
+        try {
+            val dao = database.noteDao()
+            val new = NoteEntity("n", null, null, null, null, null, null, null, title = "", createdAt = 1, modifiedAt = 1)
+            dao.insert(new)
+            // Nunca guardada: vuelve a estar vacía, y por eso desaparece sin pasar por la papelera.
+            dao.updateContent("n", "Ho", modifiedAt = 2)
+            dao.updateContent("n", "Hola", modifiedAt = 3)
+            dao.updateTitle("n", "Saludo", modifiedAt = 4)
+            assertEquals(SavedVersion("", "", 1), dao.get("n")?.saved)
+            dao.discard("n")
+            assertEquals(new, dao.get("n"))
+
+            // Guardada: el título y el texto vuelven juntos, con su fecha.
+            dao.updateContent("n", "Hola", modifiedAt = 5)
+            dao.confirm("n")
+            dao.updateContent("n", "Hola y adiós", modifiedAt = 6)
+            dao.updateTitle("n", "Despedida", modifiedAt = 7)
+            dao.discard("n")
+            assertEquals(new.copy(content = "Hola", modifiedAt = 5), dao.get("n"))
+            // Sin nada que descartar, no toca nada.
+            dao.discard("n")
+            assertEquals(new.copy(content = "Hola", modifiedAt = 5), dao.get("n"))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun elTituloAutomaticoSoloLlenaUnTituloVacio() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val database = Room.inMemoryDatabaseBuilder(context, AtrilDatabase::class.java).build()

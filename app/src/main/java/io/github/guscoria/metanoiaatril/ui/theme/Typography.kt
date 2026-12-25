@@ -1,8 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.theme
 
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -37,10 +39,11 @@ internal fun appFontFamily(font: ReaderFont): FontFamily? = when (font) {
     else -> rememberFontFamily(font.name)
 }
 
-/** Con [family] null, «De Atril»: Newsreader en los títulos y la del sistema en lo demás. */
-internal fun atrilTypography(family: FontFamily?): Typography = Typography().run {
-    fun TextStyle.text() = if (family == null) this else copy(fontFamily = family)
-    fun TextStyle.title() = copy(fontFamily = family ?: Newsreader, fontWeight = FontWeight.Medium)
+/** Con [family] null, «De Atril»: Newsreader en los títulos y la del sistema en lo demás. [scale]: el tamaño elegido. */
+internal fun atrilTypography(family: FontFamily?, scale: Float = 1f): Typography = Typography().run {
+    fun TextStyle.scaled() = copy(fontSize = fontSize * scale, lineHeight = lineHeight * scale, letterSpacing = letterSpacing * scale)
+    fun TextStyle.text() = (if (family == null) this else copy(fontFamily = family)).scaled()
+    fun TextStyle.title() = copy(fontFamily = family ?: Newsreader, fontWeight = FontWeight.Medium).scaled()
     copy(
         displayLarge = displayLarge.text(),
         displayMedium = displayMedium.text(),
@@ -61,5 +64,9 @@ internal fun atrilTypography(family: FontFamily?): Typography = Typography().run
     )
 }
 
+/** Cuánto ha crecido la letra: el tamaño de Android por el de la app. */
+@Composable
+internal fun textScale(): Float = LocalDensity.current.fontScale * (MaterialTheme.typography.bodyLarge.fontSize.value / Typography().bodyLarge.fontSize.value)
+
 /** Para etiquetas de una línea con poco sitio: se encogen, sin cortarse, con una letra ancha o la del sistema grande. */
-internal fun TextStyle.shrinkToFit() = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = fontSize)
+internal fun TextStyle.shrinkToFit() = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = fontSize)

@@ -80,7 +80,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -370,6 +370,7 @@ private fun SectionHeader(section: NoteSection) {
             Text(
                 when (section) {
                     is NoteSection.Book -> section.book.title
+                    is NoteSection.NotRecovered -> stringResource(R.string.notes_not_recovered)
                     is NoteSection.Unavailable -> stringResource(R.string.notes_group_unavailable)
                     is NoteSection.NoBook -> stringResource(R.string.notes_group_no_book)
                 },
@@ -416,8 +417,8 @@ private fun NoteCardContent(card: NoteCard, showBook: Boolean, side: Dp) {
             "«${it.trim()}»",
             padded.padding(top = 10.dp).highlightBar(note.highlightColor),
             fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
-            fontSize = 17.sp,
-            lineHeight = 27.sp,
+            fontSize = MaterialTheme.typography.titleLarge.fontSize * 17 / 22,
+            lineHeight = QUOTE_LINE_HEIGHT,
             maxLines = 8,
             overflow = TextOverflow.Ellipsis,
         )
@@ -488,12 +489,13 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         if (showText) editor.edit() else focusEditor = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
-    // Con algo escrito y sin pulsar «Guardar», salir se confirma, también con el atrás del teléfono (RF-NOT-010). Con el
-    // teclado abierto, Android usa el primer atrás para cerrarlo.
+    // Salir sin pulsar «Guardar» descarta lo escrito, y se confirma, también con el atrás del teléfono (RF-NOT-010).
+    // Con el teclado abierto, Android usa el primer atrás para cerrarlo.
     val unconfirmed = viewModel.unconfirmed.collectAsStateWithLifecycle().value && !inTrash
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     fun leave() {
-        if (unconfirmed && viewModel.hasWriting()) confirmLeave = true else onBack()
+        if (!unconfirmed) return onBack()
+        scope.launch { if (viewModel.hasUnsaved()) confirmLeave = true else viewModel.discard(onBack) }
     }
     BackHandler(enabled = unconfirmed, onBack = ::leave)
     val activity = LocalActivity.current
@@ -503,7 +505,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         ConfirmDialog(
             text = stringResource(R.string.notes_leave_confirm),
             confirm = stringResource(R.string.notes_leave),
-            onConfirm = onBack,
+            onConfirm = { viewModel.discard(onBack) },
             onDismiss = { confirmLeave = false },
         )
     }
@@ -527,7 +529,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                             onClick = {
                                 activity?.hideKeyboard()
                                 scope.launch {
-                                    viewModel.confirm()
+                                    viewModel.confirm().join()
                                     snackbar.showSnackbar(stored)
                                 }
                             },
@@ -568,8 +570,8 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     "«${it.trim()}»",
                     Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp).highlightBar(current.note.highlightColor),
                     fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
-                    fontSize = 22.sp,
-                    lineHeight = 35.sp,
+                    fontSize = MaterialTheme.typography.titleLarge.fontSize,
+                    lineHeight = QUOTE_LINE_HEIGHT,
                 )
                 NoteFooter(current.note, Modifier.padding(16.dp))
                 HorizontalDivider()
@@ -668,6 +670,9 @@ private fun TitleField(note: NoteEntity, onChange: (String) -> Unit, enabled: Bo
     )
 }
 
+/** Las citas, con más aire que el resto del texto. */
+private val QUOTE_LINE_HEIGHT = 1.59.em
+
 /** Portada, título, autor y capítulo asociados. Sin el libro se conservan los datos guardados en la nota (RF-NOT-017). */
 @Composable
 private fun BookHeader(card: NoteCard, coverWidth: Dp, large: Boolean = false) {
@@ -681,7 +686,7 @@ private fun BookHeader(card: NoteCard, coverWidth: Dp, large: Boolean = false) {
         Column(Modifier.padding(start = if (card.book != null) 12.dp else 0.dp)) {
             Text(bookTitle, style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val details = if (card.book == null) {
-                listOfNotNull(note.linkedBookAuthors, stringResource(R.string.notes_book_unavailable))
+                listOfNotNull(note.linkedBookAuthors, stringResource(if (card.notRecovered) R.string.notes_not_recovered else R.string.notes_book_unavailable))
             } else {
                 listOfNotNull(note.linkedBookAuthors, note.linkedChapter)
             }

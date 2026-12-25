@@ -102,6 +102,7 @@ import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Link
@@ -494,7 +495,7 @@ private fun ReaderFooter(
 private fun SleepLimitLabel(limit: SleepLimit) {
     val description = sleepStatus(limit)
     // Con la letra del sistema muy grande no cabe: el icono y la cifra.
-    val large = LocalDensity.current.fontScale > 1.5f
+    val large = textScale() > 1.5f
     val text = when (limit) {
         SleepLimit.EndOfChapter -> if (large) null else stringResource(R.string.reader_sleep_chapter)
         is SleepLimit.Minutes -> if (large) limit.left.toString() else stringResource(R.string.reader_sleep_minutes, limit.left)
@@ -587,7 +588,7 @@ private fun ReadingClockButton(
             // Con la letra del sistema muy grande no cabe todo: la página del libro importa más que las de la sesión.
             when {
                 clock.waiting -> stringResource(R.string.reader_clock_start)
-                !showPages || LocalDensity.current.fontScale > 1.5f -> clock.time
+                !showPages || textScale() > 1.5f -> clock.time
                 else -> pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
             },
             color = color,
@@ -597,7 +598,7 @@ private fun ReadingClockButton(
     }
 }
 
-/** Alto del pie. Crece con el tamaño de letra del sistema: si no, se cortaba el texto. */
+/** Alto del pie. Crece con el tamaño de letra: si no, se cortaba el texto. */
 @Composable
 internal fun footerHeight(): Dp = with(LocalDensity.current) { maxOf(32.dp, MaterialTheme.typography.labelMedium.lineHeight.toDp() + 12.dp) }
 

@@ -52,9 +52,9 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | 1 | **Copia manual:** elegir carpeta, crear, verificar, lista, compartir y eliminar. **Hecha en la 0.3.22.** |
 | 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). **Hecha en la 0.3.23.** |
 | 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
-| 4 | **Copias con los libros,** solo las manuales (usuario, 2026-12-24). Plan al final de este documento; detalles por aprobar. |
+| 4 | **Copias con los libros.** Plan aprobado el 2026-12-24, al final de este documento. Primero en las manuales. |
 | 5 | **Contraseña opcional.** |
-| 6 | **Automáticas** e informe de actividad (RF-BCK-012). |
+| 6 | **Automáticas** e informe de actividad (RF-BCK-012). También con los libros, si el interruptor está encendido (L-3). |
 
 La maqueta ya recoge las seis (`diseno/atril-aves.html`, «Ajustes y copias»). «Marcadores» no sale hasta la Fase 6.
 
@@ -166,22 +166,24 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 
 **Se mantiene una copia completa por archivo.** Guardar solo los cambios ahorraría pocos MB y una copia dañada estropearía las siguientes. **Propuesta, solo si algún día pesan de más:** guardar las letras una sola vez en la carpeta; a cambio, un archivo suelto ya no bastaría para restaurarlo todo.
 
-## Plan: copias con los libros (0.3.34)
+## Plan: copias con los libros (0.3.36)
 
-**Confirmado (usuario, 2026-12-24):** una opción para que la copia lleve también los EPUB. Cambia «solo datos» (`03`, §1.1). Va después de mover y de eliminar varios, porque entonces los libros ya estarán juntos en `libros`, y antes de la contraseña, para que esta sirva también para las copias con libros. **Todo lo demás está por aprobar.**
+**Aprobado (usuario, 2026-12-24),** con un cambio: si el interruptor está encendido, las automáticas también llevan los libros (L-3), así que se recuerda (L-1). Cambia «solo datos» (`03`, §1.1). Va después de mover y de eliminar varios, porque entonces los libros ya estarán juntos en `libros`, y antes de la contraseña, para que esta sirva también para las copias con libros. De ese cambio nacen L-9, aprobada, y **L-10, por aprobar:** hace falta para la etapa 6, no para la 4.
 
-### Decisiones por aprobar
+### Decisiones
 
-| # | Tema | Propuesta |
+| # | Tema | Decisión |
 |---|---|---|
-| L-1 | **Dónde se elige** | Un interruptor, «Incluir los libros», encima de «Crear copia ahora», con el número y el tamaño: «42 libros, 312 MB». Empieza apagado cada vez: una copia así puede pesar cientos de megas y no debe hacerse sin querer. |
+| L-1 | **Dónde se elige** | Un interruptor, «Incluir los libros», encima de «Crear copia ahora», con el número y el tamaño: «42 libros, 312 MB más». Al principio está apagado; después se queda como lo dejes. Cuando existan las automáticas sube al principio de la pantalla, porque vale para las dos. |
 | L-2 | **Qué libros entran** | Todos los de la biblioteca que tengan su archivo, también los de fuera de `libros`. De los que no lo tienen van sus datos, como hoy, y al terminar se dice cuántos fueron sin archivo. |
-| L-3 | **Automáticas** | Nunca llevan libros: se guardan cuatro. |
+| L-3 | **Automáticas** | **Cambiado por el usuario:** también llevan los libros si el interruptor está encendido. |
 | L-4 | **Al restaurar** | Los EPUB que falten se guardan en `libros`, uno a uno y con avance. Los que ya tienen su archivo no se tocan. Los eliminados aquí solo vuelven con el interruptor de C-1. |
 | L-5 | **Sin espacio, o «Cancelar» a la mitad** | Al crear, no queda ninguna copia a medias. Al restaurar, tus datos ya están y los libros guardados se quedan; el resto sale como «Falta el archivo», y restaurar otra vez sigue con los que faltan. |
 | L-6 | **Deshacer** | Los libros que trajo la copia se quedan, sin progreso, igual que hoy los importados después. Borrar archivos al deshacer es más peligroso que dejar alguno de más. |
 | L-7 | **Restaurar una de otro sitio** | No se guarda además en `respaldos` (excepción a K-4): ocuparía otra vez lo mismo que los libros que acaba de traer. |
 | L-8 | **En la lista** | «Con 42 libros · 312 MB», para distinguirlas y saber cuál borrar. |
+| L-9 | **Cuánto guardan las automáticas** (aprobado por el usuario, 2026-12-24) | Los libros van solo en la más reciente. Se conservan cuatro, dentro de Atril y en `respaldos` (C-7): con 312 MB de libros en todas serían unos 2,5 GB. Las de dentro de Atril llevan solo los datos; en `respaldos`, los libros van solo en la más reciente. Cuando la nueva está comprobada, la anterior se queda con sus datos. Total: 312 MB. A cambio, un libro que eliminaste hace más de un mes ya no está en ninguna automática. |
+| L-10 | **Si una automática no puede llevarlos** (propuesta, sin aprobar) | Sin espacio, o con «Guardarlas también en la carpeta» apagado, se hace solo con los datos y el informe lo dice. Nunca se queda el mes sin copia por culpa de los libros. |
 
 ### Cómo se hará
 
@@ -190,7 +192,8 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 - **La vista previa lee solo el principio,** hasta el primer libro. Hoy se trae la copia entera: con cientos de megas tardaría y ocuparía otro tanto.
 - **Los datos primero y los libros después.** Los datos se combinan en una sola transacción, como hoy; cada libro se vincula en cuanto está escrito y comprobado.
 - **El límite de 512 MB** sigue para los datos. Cada libro se corta si pasa del tamaño que dice el manifiesto, y nunca se confía en un nombre que venga de la copia.
-- **Versiones anteriores:** las copias con libros llevan otro número de formato, así que una versión anterior a la 0.3.34 pide actualizar en vez de fallar. Las copias sin libros no cambian y siguen valiendo.
+- **Versiones anteriores:** las copias con libros llevan otro número de formato, así que una versión anterior a la 0.3.36 pide actualizar en vez de fallar. Las copias sin libros no cambian y siguen valiendo.
+- **Automáticas:** se hacen mientras usas Atril, sin parar la lectura. Si se cierra a la mitad, no queda nada a medias y se repite al abrirlo otra vez.
 - Sin bibliotecas, permisos ni cambios en la base de datos.
 
 ### Por comprobar antes de programar

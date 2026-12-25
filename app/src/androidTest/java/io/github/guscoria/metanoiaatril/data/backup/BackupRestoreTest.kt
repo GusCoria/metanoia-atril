@@ -21,6 +21,7 @@ import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
+import io.github.guscoria.metanoiaatril.data.db.toVersion
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
@@ -374,7 +375,7 @@ class BackupRestoreTest {
         ZipFile(zip).use { source -> source.getInputStream(source.getEntry("atril.db")).use { input -> previous.outputStream().use { input.copyTo(it) } } }
         SQLiteDatabase.openDatabase(previous.path, null, 0).use { db ->
             change(db)
-            db.version = version
+            db.toVersion(version)
         }
         tamper(manifest = { put("schema", version) }, extra = mapOf("atril.db" to previous.readBytes()))
     }

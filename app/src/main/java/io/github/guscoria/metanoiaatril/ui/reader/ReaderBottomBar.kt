@@ -33,12 +33,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.library.Option
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
+import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 
 /** Controles de la lectura en voz alta que ve la pantalla. */
 data class ListenControls(
@@ -123,7 +125,14 @@ fun ReaderBottomBar(
                 // "Aa" es un icono tipográfico: el lector de pantalla anuncia su función, no las letras.
                 val settingsLabel = stringResource(R.string.reader_settings)
                 IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settingsLabel }) {
-                    Text(stringResource(R.string.reader_settings_short), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.reader_settings_short),
+                        fontWeight = FontWeight.Bold,
+                        // Sin su altura de línea, que no se encoge con la letra y no cabría en el botón.
+                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
+                        maxLines = 1,
+                        autoSize = MaterialTheme.typography.bodyLarge.shrinkToFit(),
+                    )
                 }
             }
         }

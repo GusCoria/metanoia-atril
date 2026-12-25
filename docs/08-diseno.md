@@ -54,7 +54,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 |---|---|
 | Archivos de los libros | Se siguen copiando (RF-IMP-002), no se guarda solo la referencia. "Libro que no está" es para la carpeta externa |
 | Fichas de notas | Siguen el tema elegido, no son siempre oscuras. Sin DM Sans |
-| Guardar notas | Automático, sin botón (RF-NOT-010). La ficha muestra el capítulo. Sin texto propio, el título sale de la cita |
+| Guardar notas | Automático, sin botón (RF-NOT-010); desde la 0.3.31, con «Guardar» (`10`). La ficha muestra el capítulo. Sin texto propio, el título sale de la cita |
 | Estadísticas, metas y cronómetro | Requisito nuevo, aprobado. Las sesiones ya se registran (`09-sesiones-de-lectura.md`); faltan las pantallas. El cronómetro llega con lo pequeño (M-19); el resumen y las metas, en la Fase 9, desde un icono en la Biblioteca (M-15, M-18) |
 | Portadas | Las reales, con un lomo sutil como mucho. Sin portada: el título sobre un color liso (RF-IMP-003) |
 | Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
@@ -186,6 +186,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-38 | **Acento de «Sepia»** (usuario, 2026-12-23) | Pasa de `#8B5E34` a `#875B32`, un poco más oscuro: los botones de texto de los diálogos tenían un contraste de 4,37 y ahora 4,59. `ThemeContrastTest` exige 4,5 en los 14 temas. **Hecho en la 0.3.19.** |
 | M-39 | **Aviso de tiempo no válido** (usuario, 2026-12-23) | En «Otro tiempo…», con 0 o con 181 debe avisar de que el tiempo no es válido. Antes el campo se ponía en rojo y «Aceptar» se apagaba, pero el texto seguía diciendo «De 1 a 180». Detalle propuesto por mí: ese texto pasa a «Tiempo no válido: escribe de 1 a 180 minutos», también para TalkBack; con el campo vacío no avisa, solo no deja aceptar. **Hecho en la 0.3.20.** |
 | M-40 | **Ajustes › App** (usuario, 2026-12-24) | «Sonidos al tocar» y «Poner la marca al seleccionar texto» estaban sueltos al final de Ajustes, sin apartado, y rompían la lista. Pasan a una sección nueva, «App», con su icono, como las demás. Los interruptores no cambian. **Hecho en la 0.3.31.** |
+| M-41 | **Tamaño de la letra de la app** (usuario, 2026-12-24) | Cinco tamaños en Ajustes › Letra › Letra de la app: Muy pequeña (85 %), Pequeña (92 %), Normal, Grande (115 %) y Muy grande (130 %). Normal es el de hoy. Multiplica al que se haya elegido en Android y, como M-25, no cambia el texto de los libros. Va en las copias de seguridad con los demás ajustes. **Hecho en la 0.3.32.** |
 
 **Voces repetidas (M-26), comprobado el 2026-12-22 en el emulador con el motor de Google:** el motor ofrece una voz genérica por región (`es-US-language`) además de las que tienen nombre propio (`es-us-x-esc-local`). Al guardar la misma frase con las 46 voces instaladas, cada una de las 13 genéricas dio un audio idéntico, byte por byte, al de otra voz de su región. No se comprobó en el teléfono del usuario ni en coreano y portugués, que no están instalados en el emulador.
 - La genérica se reconoce por la característica `legacySetLanguageVoice` (`Voice.getFeatures()`), que solo llevaban ellas. Propuesta: `ofLanguage` no la ofrece si hay otra voz de su misma región; `InstalledVoice` tiene que guardar ese dato.
@@ -239,3 +240,10 @@ Detalles que faltaban:
 - **Negrita y cursiva:** OpenDyslexic, AccessibleDfA e iA Writer Duo solo traen el grosor normal, y Newsreader no trae cursiva: Android las imita.
 - **Letras anchas:** los nombres de las pestañas y «Terminado» se encogen si no caben en una línea (`shrinkToFit`). Con OpenDyslexic y la letra del sistema al 130 % se partían o se cortaban.
 - **Cabecera del lector:** con OpenDyslexic ocupa unos 4 dp más y, con las barras a la vista, roza la primera línea del libro.
+
+**M-41, hecha en la 0.3.32 (2026-12-24).** Detalles que faltaban:
+- **Dónde está:** el mismo `atrilTypography` multiplica todos los estilos (`AppTextSize`), así que llega también a hojas y diálogos. Las citas de las notas tenían un tamaño fijo y ahora siguen al tema.
+- **Cuando no cabe:** el pie del lector y las pestañas del panel «Aa» se acortaban solo con la letra grande de Android; ahora cuentan las dos juntas (`textScale`).
+- **Caso extremo,** Android al 200 % con «Muy grande»: los nombres de las pestañas y «Aa» se encogen para no cortarse, y en las portadas sin imagen los títulos largos se parten.
+- **Cabecera del lector:** con «Muy grande» y las barras a la vista tapa media línea del principio de la página, como ya hacen los botones de abajo con la última. Al esconder las barras se ve entera. El margen del libro no se cambia, para no mover las páginas.
+- **Verificación:** 126 pruebas unitarias y 76 instrumentadas; lint sin errores. En el emulador (API 37), con el APK firmado: los tamaños menor y mayor en biblioteca, notas, colecciones, ajustes, hojas, diálogos y lector; el mayor, además, con Android al 200 %; el tamaño sigue al reiniciar. **Sin probar:** Android 10 a 16, tableta y restaurar una copia con otro tamaño.

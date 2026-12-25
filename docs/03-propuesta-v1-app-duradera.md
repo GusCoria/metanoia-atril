@@ -10,7 +10,7 @@ Fecha: 2026-11-05 · Complementa `02-informe-revision-especificacion.md`. Donde 
 - Preferencia por herramientas **gratuitas**, sin costo para los usuarios.
 
 ### 1.1 Decisiones confirmadas por el usuario
-- **Copias de seguridad: solo datos** (no incluyen los EPUB; el usuario pidió el 2026-12-24 poder incluirlos en las manuales, plan en `12`) y **diseño simplificado de la sección 5**, que sustituye a las cadenas incrementales (RF-BCK-002, 005 y 010 quedan modificados).
+- **Copias de seguridad: solo datos** (no incluyen los EPUB; desde el 2026-12-24 se podrán incluir con un interruptor, plan aprobado en `12`) y **diseño simplificado de la sección 5**, que sustituye a las cadenas incrementales (RF-BCK-002, 005 y 010 quedan modificados).
 - **Marcas de eliminado en las copias: se conservan 30 días** (igual que la papelera de notas).
 - **applicationId:** basado en el usuario de GitHub (github.com/GusCoria; minúsculas, sin guiones). Debe mantenerse sin cambios después del primer lanzamiento. Valor vigente: ver `04-estado-fase-0.md`.
 - **WordReference:** la prueba en el teléfono del usuario **funcionó** (aparece en el menú de selección de texto). Se usará `ACTION_PROCESS_TEXT`. Falta anotar modelo y versión de Android donde se probó.

@@ -5,6 +5,11 @@ import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+/** En el primer cambio aparta la versión guardada; en los siguientes, la conserva. */
+private const val KEEP_SAVED = "saved_title = COALESCE(saved_title, title), saved_content = COALESCE(saved_content, content), " +
+    "saved_modified_at = COALESCE(saved_modified_at, modified_at)"
+private const val FORGET_SAVED = "saved_title = NULL, saved_content = NULL, saved_modified_at = NULL"
+
 @Dao
 interface NoteDao {
     @Insert
@@ -25,15 +30,26 @@ interface NoteDao {
     fun observeForHighlight(highlightId: String): Flow<String?>
 
     /** Solo si cambia: la fecha de modificación indica ediciones reales (RF-NOT-010). */
-    @Query("UPDATE notes SET content = :content, modified_at = :modifiedAt WHERE id = :id AND content != :content")
+    @Query("UPDATE notes SET $KEEP_SAVED, content = :content, modified_at = :modifiedAt WHERE id = :id AND content != :content")
     suspend fun updateContent(id: String, content: String, modifiedAt: Long)
 
     /** Título automático (RF-NOT-007): solo si no tiene uno, y sin contar como edición. */
     @Query("UPDATE notes SET title = :title WHERE id = :id AND title = ''")
     suspend fun fillTitle(id: String, title: String)
 
-    @Query("UPDATE notes SET title = :title, modified_at = :modifiedAt WHERE id = :id AND title != :title")
+    @Query("UPDATE notes SET $KEEP_SAVED, title = :title, modified_at = :modifiedAt WHERE id = :id AND title != :title")
     suspend fun updateTitle(id: String, title: String, modifiedAt: Long)
+
+    /** «Guardar»: lo escrito pasa a ser la última versión guardada. */
+    @Query("UPDATE notes SET $FORGET_SAVED WHERE id = :id")
+    suspend fun confirm(id: String)
+
+    /** Salir sin guardar: vuelve a la última versión guardada, con su fecha. */
+    @Query(
+        "UPDATE notes SET title = saved_title, content = saved_content, modified_at = saved_modified_at, $FORGET_SAVED " +
+            "WHERE id = :id AND saved_modified_at IS NOT NULL",
+    )
+    suspend fun discard(id: String)
 
     /** Borra una nota que se dejó sin escribir nada: no hay nada que conservar ni que llevar a la papelera. */
     @Query("DELETE FROM notes WHERE id = :id AND quote IS NULL AND content = '' AND title = ''")

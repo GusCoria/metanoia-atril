@@ -58,6 +58,7 @@ class ReaderSettingsRepository @Inject constructor(
             volumeKeys = this[VOLUME_KEYS] ?: d.volumeKeys,
             progressScrubbing = this[PROGRESS_SCRUBBING] ?: d.progressScrubbing,
             appFont = enumOrDefault(this[APP_FONT], d.appFont),
+            appTextSize = enumOrDefault(this[APP_TEXT_SIZE], d.appTextSize),
             touchSounds = this[TOUCH_SOUNDS] ?: d.touchSounds,
             readingClockManual = this[READING_CLOCK_MANUAL] ?: d.readingClockManual,
             listeningClockManual = this[LISTENING_CLOCK_MANUAL] ?: d.listeningClockManual,
@@ -101,6 +102,7 @@ class ReaderSettingsRepository @Inject constructor(
         this[VOLUME_KEYS] = s.volumeKeys
         this[PROGRESS_SCRUBBING] = s.progressScrubbing
         this[APP_FONT] = s.appFont.name
+        this[APP_TEXT_SIZE] = s.appTextSize.name
         this[TOUCH_SOUNDS] = s.touchSounds
         this[READING_CLOCK_MANUAL] = s.readingClockManual
         this[LISTENING_CLOCK_MANUAL] = s.listeningClockManual
@@ -150,6 +152,7 @@ class ReaderSettingsRepository @Inject constructor(
         val VOLUME_KEYS = booleanPreferencesKey("reader_volume_keys")
         val PROGRESS_SCRUBBING = booleanPreferencesKey("reader_progress_scrubbing")
         val APP_FONT = stringPreferencesKey("app_font")
+        val APP_TEXT_SIZE = stringPreferencesKey("app_text_size")
         val TOUCH_SOUNDS = booleanPreferencesKey("touch_sounds")
         val READING_CLOCK_MANUAL = booleanPreferencesKey("reading_clock_manual")
         val LISTENING_CLOCK_MANUAL = booleanPreferencesKey("listening_clock_manual")

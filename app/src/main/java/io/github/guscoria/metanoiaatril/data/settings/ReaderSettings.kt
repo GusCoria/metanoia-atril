@@ -12,6 +12,9 @@ enum class ReaderTheme {
 /** Letras que trae la app (RF-LECT-006; docs/08, M-24). ORIGINAL = la que define el libro. */
 enum class ReaderFont { ORIGINAL, SERIF, SANS_SERIF, OPEN_DYSLEXIC, ACCESSIBLE_DFA, IA_WRITER_DUOSPACE, NEWSREADER }
 
+/** Tamaño de la letra de la app (docs/08, M-41): multiplica al que se haya elegido en Android. */
+enum class AppTextSize(val scale: Float) { SMALLEST(0.85f), SMALL(0.92f), NORMAL(1f), LARGE(1.15f), LARGEST(1.3f) }
+
 /** Columnas en modo paginado: AUTO deja que Readium decida según el ancho (dos en horizontal o tablet). */
 enum class ColumnMode { AUTO, ONE, TWO }
 
@@ -59,6 +62,7 @@ data class ReaderSettings(
     val progressScrubbing: Boolean = false,
     /** Letra de toda la app menos los libros; ORIGINAL es «De Atril», la combinación de siempre (docs/08, M-25). */
     val appFont: ReaderFont = ReaderFont.ORIGINAL,
+    val appTextSize: AppTextSize = AppTextSize.NORMAL,
     /** Clic de Android al tocar botones; vale para toda la app, como el tema. */
     val touchSounds: Boolean = true,
     /** Inicio manual del cronómetro, al abrir un libro y al escucharlo (docs/08, M-20). */

@@ -124,6 +124,14 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         dao.updateTitle(id, title, System.currentTimeMillis())
     }
 
+    suspend fun confirm(id: String) = dao.confirm(id)
+
+    /** Descarta lo escrito desde el último «Guardar». La que nunca se guardó queda vacía, y desaparece. */
+    suspend fun discard(id: String) {
+        dao.discard(id)
+        finishEditing(id)
+    }
+
     /**
      * Al cerrar la nota: si no tiene título, el automático (RF-NOT-007), con el texto ya escrito y no con lo que había
      * en la primera pausa; si se dejó vacía, se descarta.

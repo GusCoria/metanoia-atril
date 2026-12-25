@@ -11,6 +11,7 @@ import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteTagEntity
 import io.github.guscoria.metanoiaatril.data.db.ReadingSessionEntity
+import io.github.guscoria.metanoiaatril.data.db.SavedVersion
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
 import io.github.guscoria.metanoiaatril.data.db.TagEntity
@@ -159,7 +160,7 @@ class BackupMergeTest {
     fun `lo distinto se pregunta y solo cambia si se elige la copia`() {
         val here = Snapshot(
             tags = listOf(TagEntity(1, "Lugar", "lugar"), TagEntity(2, "Clarín", "clarín")),
-            notes = listOf(note("texto", content = "nueva", modifiedAt = 20), note("etiquetas"), note("igual", modifiedAt = 9)),
+            notes = listOf(note("texto", content = "nueva", modifiedAt = 20), note("etiquetas"), note("igual", modifiedAt = 9).copy(saved = SavedVersion("Nota igual", "", 1))),
             noteTags = listOf(NoteTagEntity("etiquetas", 1)),
             highlights = listOf(highlight("r1", color = 1, modifiedAt = 1), highlight("r2")),
         )

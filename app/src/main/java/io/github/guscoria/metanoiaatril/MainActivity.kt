@@ -78,7 +78,7 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
                 themeReady = true
                 setTouchSounds(current.touchSounds)
             }
-            MetanoiaAtrilTheme(theme, current.appFont) {
+            MetanoiaAtrilTheme(theme, current.appFont, current.appTextSize) {
                 AtrilNavigation(
                     pendingImport = pendingImport,
                     onPendingImportConsumed = { pendingImport = emptyList() },

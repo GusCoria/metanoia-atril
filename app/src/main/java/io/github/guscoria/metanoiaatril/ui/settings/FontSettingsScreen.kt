@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +35,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,10 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.settings.AppTextSize
 import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.ui.library.Option
@@ -94,7 +104,12 @@ fun FontSettingsScreen(viewModel: FontsViewModel, onOpenAppFont: () -> Unit, onB
         // Abajo, sitio para que el botón flotante no tape la última.
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                SettingsEntry(icon = null, R.string.settings_app_font, appFontName(settings.appFont, settings), onOpenAppFont)
+                SettingsEntry(
+                    icon = null,
+                    R.string.settings_app_font,
+                    "${appFontName(settings.appFont, settings)} · ${stringResource(settings.appTextSize.label)}",
+                    onOpenAppFont,
+                )
                 HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             }
             item { Section(R.string.settings_fonts_suggested, before = R.string.settings_fonts_hint) }
@@ -163,14 +178,20 @@ fun FontSettingsScreen(viewModel: FontsViewModel, onOpenAppFont: () -> Unit, onB
     }
 }
 
-/** Ajustes > Letra > Letra de la app: toda la app menos el texto de los libros (docs/08, M-25). */
+/** Ajustes > Letra > Letra de la app: toda la app menos el texto de los libros (docs/08, M-25 y M-41). */
 @Composable
 fun AppFontScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
     val saved by viewModel.settings.collectAsStateWithLifecycle()
     Scaffold(topBar = { SubscreenTopBar(R.string.settings_app_font, onBack) }) { padding ->
         val settings = saved ?: return@Scaffold
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Detail(R.string.settings_app_font_hint) }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Detail(R.string.settings_app_font_hint)
+                Label(R.string.settings_app_text_size)
+                AppTextSizeRow(settings.appTextSize) { size -> viewModel.update { it.copy(appTextSize = size) } }
+                Detail(settings.appTextSize.label)
+                Label(R.string.settings_font)
+            }
             Column(Modifier.selectableGroup()) {
                 APP_FONTS.forEach { font ->
                     AppFontRow(font, settings, onSelect = { viewModel.update { it.copy(appFont = font) } })
@@ -179,6 +200,34 @@ fun AppFontScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
         }
     }
 }
+
+/** La pantalla cambia al elegir: ella misma es la muestra. Las «A» no cambian y exageran la diferencia, para poder compararlas. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppTextSizeRow(selected: AppTextSize, onSelect: (AppTextSize) -> Unit) {
+    // Todas tan altas como la mayor.
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
+        AppTextSize.entries.forEachIndexed { index, size ->
+            val name = stringResource(size.label)
+            SegmentedButton(
+                selected = size == selected,
+                onClick = { onSelect(size) },
+                modifier = Modifier.fillMaxHeight(),
+                shape = SegmentedButtonDefaults.itemShape(index, AppTextSize.entries.size),
+                icon = {},
+            ) { Text("A", Modifier.clearAndSetSemantics { contentDescription = name }, fontSize = 14.sp * size.scale * size.scale) }
+        }
+    }
+}
+
+private val AppTextSize.label: Int
+    get() = when (this) {
+        AppTextSize.SMALLEST -> R.string.settings_app_text_smallest
+        AppTextSize.SMALL -> R.string.settings_app_text_small
+        AppTextSize.NORMAL -> R.string.settings_app_text_normal
+        AppTextSize.LARGE -> R.string.settings_app_text_large
+        AppTextSize.LARGEST -> R.string.settings_app_text_largest
+    }
 
 /** Cada letra se ve escrita con ella misma. */
 @Composable

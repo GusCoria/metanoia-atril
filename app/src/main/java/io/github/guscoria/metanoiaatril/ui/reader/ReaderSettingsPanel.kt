@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +67,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
+import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -110,7 +110,7 @@ fun ReaderSettingsPanel(
         }
         val accent = MaterialTheme.colorScheme.primary
         // Con letra grande no caben las cuatro a lo ancho: se deslizan en lugar de cortarse.
-        if (LocalDensity.current.fontScale > 1.3f) {
+        if (textScale() > 1.3f) {
             SecondaryScrollableTabRow(tab, containerColor = Color.Transparent, contentColor = accent, edgePadding = 0.dp, tabs = tabs)
         } else {
             SecondaryTabRow(tab, containerColor = Color.Transparent, contentColor = accent, tabs = tabs)

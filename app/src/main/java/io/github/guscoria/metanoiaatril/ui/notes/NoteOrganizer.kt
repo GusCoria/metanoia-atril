@@ -30,6 +30,9 @@ sealed interface NoteSection {
 
     data class Book(val book: BookEntity, override val chapters: List<ChapterNotes>) : NoteSection
 
+    /** Su libro volvió, pero siguen pendientes de «Recuperar notas». */
+    data class NotRecovered(override val chapters: List<ChapterNotes>) : NoteSection
+
     /** Su libro ya no está en la biblioteca: cada ficha conserva sus datos (RF-NOT-015). */
     data class Unavailable(override val chapters: List<ChapterNotes>) : NoteSection
 
@@ -38,7 +41,7 @@ sealed interface NoteSection {
 
 /**
  * Vista por libro (RF-NOT-015, N-9): libros por título y, dentro, capítulos en el orden de sus páginas, las notas sin
- * página al final. Después, "Libros no disponibles" y "Sin libro". Cada nota aparece una sola vez.
+ * página al final. Después, "Sin recuperar", "Libros no disponibles" y "Sin libro". Cada nota aparece una sola vez.
  */
 internal fun groupByBook(cards: List<NoteCard>, collator: Collator = Collator.getInstance()): List<NoteSection> {
     // La página solo vale en el libro donde se creó la nota.
@@ -50,14 +53,15 @@ internal fun groupByBook(cards: List<NoteCard>, collator: Collator = Collator.ge
     val byTitle = compareBy(collator) { card: NoteCard -> card.note.linkedBookTitle.orEmpty() }
 
     val (linked, free) = cards.partition { it.note.linkedBookHash != null }
-    val (available, unavailable) = linked.partition { it.book != null }
+    val (available, others) = linked.partition { it.book != null }
+    val (notRecovered, unavailable) = others.partition { it.notRecovered }
+    fun oneChapter(list: List<NoteCard>) = listOf(ChapterNotes(null, list.sortedWith(byTitle.then(inOrder))))
     return buildList {
         available.groupBy { it.book!! }.entries
             .sortedWith(compareBy(collator) { it.key.title })
             .forEach { (book, notes) -> add(NoteSection.Book(book, chapters(notes))) }
-        if (unavailable.isNotEmpty()) {
-            add(NoteSection.Unavailable(listOf(ChapterNotes(null, unavailable.sortedWith(byTitle.then(inOrder))))))
-        }
+        if (notRecovered.isNotEmpty()) add(NoteSection.NotRecovered(oneChapter(notRecovered)))
+        if (unavailable.isNotEmpty()) add(NoteSection.Unavailable(oneChapter(unavailable)))
         if (free.isNotEmpty()) add(NoteSection.NoBook(listOf(ChapterNotes(null, free.sortedByDescending { it.note.createdAt }))))
     }
 }

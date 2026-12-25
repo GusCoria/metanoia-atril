@@ -583,8 +583,9 @@ RF-NOT-010. Edición y guardado
 
 - Guardado automático.
 - Botón «Guardar» mientras haya algo escrito sin confirmar.
-- Salir con algo escrito sin confirmar, con la flecha o con el botón Atrás del teléfono, preguntará si se guarda y se sale.
-- La edición no se perderá al salir ni si se cierra la aplicación.
+- Salir con algo escrito sin confirmar, con la flecha o con el botón Atrás del teléfono, preguntará «¿Salir sin guardar?».
+- Salir descartará el título y el texto escritos desde el último «Guardar». Una nota nunca guardada desaparecerá sin pasar por la papelera; una que ya existía volverá a su última versión guardada, con su fecha. La cita de un libro se conservará siempre.
+- La edición no se perderá si se cambia de aplicación o se cierra Atril. Al volver a abrir la nota, seguirá sin confirmar.
 - La fecha de modificación cambiará al editar título o contenido.
 - Se permitirá deshacer y rehacer mientras el editor permanezca abierto.
 - No se conservará un historial permanente de versiones.
@@ -592,7 +593,7 @@ RF-NOT-010. Edición y guardado
 - El cursor aparecerá al inicio del área de escritura.
 - La barra de formato permanecerá accesible con el teclado abierto o cerrado.
 
-> **Modificado (2026-12-24, usuario):** antes no había botón de guardar. El guardado automático se conserva por debajo. Ver `10-plan-notas.md`, última sección.
+> **Modificado (2026-12-24, usuario):** antes no había botón de guardar. El guardado automático se conserva por debajo. **Cambiado el mismo día:** salir ya no guarda, descarta. Ver `10-plan-notas.md`, «Guardar, salir y recuperar» y «Salir sin guardar».
 
 RF-NOT-011. Eliminación desde el editor
 

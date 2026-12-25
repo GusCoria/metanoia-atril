@@ -286,12 +286,32 @@ Decisión del usuario al probar la 0.3.29. Cambia RF-NOT-006.
 Pedido por el usuario. Cambia RF-NOT-010 y precisa RF-NOT-018.
 
 - **«Guardar»:** en cuanto se escribe algo, sustituye a los iconos de arriba. Al pulsarlo se cierra el teclado, sale «Nota guardada» y vuelven los iconos. Va arriba y no bajo el texto, como en la primera maqueta, porque en una nota larga lo taparía el teclado.
-- **Salir sin haberlo pulsado** pregunta «¿Guardar la nota y salir?», con «Cancelar» y «Guardar y salir», tanto con la flecha como con el botón o el gesto Atrás del teléfono. Con el teclado abierto, Android usa el primer Atrás para cerrarlo; el segundo pregunta. Sin nada escrito, o ya guardada, sale sin preguntar.
-- **El guardado automático sigue debajo** (0,6 s después de escribir y al salir de la app): si entra una llamada o Android cierra Atril, no se pierde nada. Por eso no hay «Salir sin guardar».
+- **Salir sin haberlo pulsado** (cambia en la 0.3.33, sección siguiente) pregunta «¿Guardar la nota y salir?», con «Cancelar» y «Guardar y salir», tanto con la flecha como con el botón o el gesto Atrás del teléfono. Con el teclado abierto, Android usa el primer Atrás para cerrarlo; el segundo pregunta. Sin nada escrito, o ya guardada, sale sin preguntar.
+- **El guardado automático sigue debajo** (0,6 s después de escribir y al salir de la app): si entra una llamada o Android cierra Atril, no se pierde nada.
 - **«Recuperar notas»:** las que se desmarcan siguen pendientes (`11`, E-5). Con ninguna marcada, «Recuperar» se apaga; para dejarlas todas está «Ahora no».
 - Base de datos **versión 19**, sin cambios en las tablas (`UncheckedNotesPending`): las que se desmarcaron en la 0.3.30, que se quedaban sin libro, vuelven a estar pendientes.
 - Una nota creada desde un libro ya no puede quedarse sin él, así que desaparece «Original: libro · capítulo» del detalle y de la exportación.
 
 **Verificación:** 125 pruebas unitarias y 76 instrumentadas (1 nueva: la migración 18 → 19); lint sin errores. En el emulador (API 37), con los APK firmados: una nota desmarcada en la 0.3.30 vuelve a estar pendiente al instalar la 0.3.31 y se recupera desde el menú del libro; en la 0.3.31, recuperar una de dos, cerrar la app y recuperar la otra después. «Guardar», la flecha y el Atrás (botón y gesto), en notas nuevas, ya guardadas y creadas desde el lector; una nota vacía no pregunta ni se queda; cerrar la app a la fuerza sin pulsar «Guardar» conserva lo escrito. Con la pantalla girada y con letra al 200 %. **Sin probar:** Android 10 a 16.
 
-**Propuesta, sin aprobar:** mientras una nota está pendiente, Mis notas dice «Libro no disponible», aunque el libro ya haya vuelto a la biblioteca. Sería más claro «Sin recuperar».
+**«Sin recuperar» (0.3.32, aprobado por el usuario el 2026-12-24):** mientras una nota está pendiente y su libro ya ha vuelto a la biblioteca, Mis notas dice «Sin recuperar» en lugar de «Libro no disponible». En la vista por libro forman su propio grupo, delante de «Libros no disponibles».
+
+## Salir sin guardar (0.3.33, 2026-12-24)
+Decisión del usuario al probar la 0.3.31: salir guardaba siempre, y para descartar algo había que borrarlo a mano. Cambia RF-NOT-010.
+
+- **El aviso** pregunta «¿Salir sin guardar?», con «Cancelar» y «Salir». Para guardar solo está el botón «Guardar».
+- **«Salir» descarta** el título y el texto escritos desde el último «Guardar», también lo que ya puso el guardado automático:
+
+| Nota | Qué queda |
+|---|---|
+| Creada en Mis notas o con «Nueva nota», nunca guardada | Nada: desaparece, sin pasar por la papelera |
+| Que ya existía | Su última versión guardada, con su fecha anterior |
+| Con texto seleccionado de un libro | La cita, siempre, y el título que se le puso al crearla |
+
+- **Cambiar de app, o que Android cierre Atril,** conserva lo escrito, como antes. Al volver a abrir la nota sigue sin guardar: sale «Guardar», y salir pregunta. Mientras tanto, en Mis notas se ve con lo escrito.
+- **No pregunta** si lo escrito es igual que lo guardado (se escribió y se borró). Si se borra el texto de una nota que ya existía, sí.
+- **Lo que no se descarta:** las etiquetas y el libro de una nota que ya existía, que se aplican al elegirlos.
+- **Cómo se hace:** base de datos **versión 20**, con tres columnas en `notes` (`saved_title`, `saved_content`, `saved_modified_at`). El primer cambio aparta ahí la versión guardada en la misma instrucción que escribe; «Guardar» las vacía, y «Salir» vuelve a ellas. Las notas que ya había cuentan como guardadas.
+- **Copias de seguridad:** una nota sin guardar va en la copia con lo escrito y con su versión guardada. Que solo una de las dos esté sin guardar no cuenta como diferencia al restaurar.
+
+**Verificación:** 126 pruebas unitarias y 77 instrumentadas (1 nueva: descartar y volver a la versión guardada, con su fecha); lint sin errores. En el emulador (API 37), con los APK firmados: actualizar desde la 0.3.32 con tres notas; descartar una nota nueva (desde Mis notas y desde el lector), una que ya existía, una con todo el texto borrado y una cita; seguir escribiendo después de «Guardar» y descartar solo eso; cerrar Atril a la fuerza y quitándola de recientes, y después descartar o guardar; salir justo al terminar de escribir, con toques dobles y con el teléfono girado. **Sin probar:** Android 10 a 16, y restaurar en el teléfono una copia con notas sin guardar.

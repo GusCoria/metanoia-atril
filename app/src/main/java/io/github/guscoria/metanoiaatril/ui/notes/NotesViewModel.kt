@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.notes
 
 import io.github.guscoria.metanoiaatril.data.searchWords
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import io.github.guscoria.metanoiaatril.data.note.ExportedNote
 import androidx.lifecycle.ViewModel
@@ -25,6 +26,8 @@ import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.epub.EpubOpenResult
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import javax.inject.Inject
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.readium.r2.shared.publication.Link
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -43,12 +46,16 @@ import kotlinx.coroutines.launch
  * Una nota, el libro al que está asociada y sus etiquetas, en orden alfabético. [book] es null si no tiene o ya no
  * está en la biblioteca (RF-NOT-017), o si volvió y la nota aún no se ha recuperado (RF-NOT-018).
  */
-data class NoteCard(val note: NoteEntity, val book: BookEntity?, val tags: List<NoteTag> = emptyList())
+/** [notRecovered]: su libro volvió a la biblioteca, pero la nota sigue pendiente de «Recuperar notas» (RF-NOT-018). */
+data class NoteCard(val note: NoteEntity, val book: BookEntity?, val tags: List<NoteTag> = emptyList(), val notRecovered: Boolean = false)
 
 private fun cards(notes: Flow<List<NoteEntity>>, books: BookRepository, tags: TagRepository): Flow<List<NoteCard>> =
     combine(notes, books.observeBooks(), tags.observeNoteTags()) { list, library, noteTags ->
         val byHash = library.associateBy { it.contentHash }
-        list.map { NoteCard(it, it.linkedBookHash?.takeUnless { _ -> it.linkSuspended }?.let(byHash::get), noteTags[it.id].orEmpty()) }
+        list.map {
+            val book = it.linkedBookHash?.let(byHash::get)
+            NoteCard(it, book.takeUnless { _ -> it.linkSuspended }, noteTags[it.id].orEmpty(), notRecovered = it.linkSuspended && book != null)
+        }
     }
 
 @HiltViewModel
@@ -270,20 +277,21 @@ class NoteViewModel @AssistedInject constructor(
 
     private val edits = MutableStateFlow(Pending())
 
+    /** Escribir, guardar y descartar, de uno en uno: un guardado automático a medias no puede llegar después. */
+    private val writes = Mutex()
+
+    private val _unconfirmed = MutableStateFlow(false)
+
+    /** Se escribió algo después del último «Guardar» (RF-NOT-010), ahora o antes de que se cerrara la app. */
+    val unconfirmed: StateFlow<Boolean> = _unconfirmed.asStateFlow()
+
     init {
+        viewModelScope.launch { if (notes.getNote(noteId)?.saved != null) _unconfirmed.value = true }
         // Guardado automático (RF-NOT-010), sin escribir en cada tecla.
         viewModelScope.launch {
             edits.filter { it != Pending() }.debounce(SAVE_DELAY_MS).collect { save() }
         }
     }
-
-    private val _unconfirmed = MutableStateFlow(false)
-
-    /**
-     * Se escribió algo después de abrir la nota o del último «Guardar» (RF-NOT-010). No quiere decir que se pueda perder:
-     * el guardado automático ya lo escribe.
-     */
-    val unconfirmed: StateFlow<Boolean> = _unconfirmed.asStateFlow()
 
     fun onContentChange(markdown: String) {
         edits.update { it.copy(content = markdown) }
@@ -295,18 +303,36 @@ class NoteViewModel @AssistedInject constructor(
         _unconfirmed.value = true
     }
 
-    /** «Guardar»: termina cuando ya está escrito. */
-    suspend fun confirm() {
+    /** «Guardar». Termina aunque se salga de la nota enseguida. */
+    fun confirm(): Job {
         _unconfirmed.value = false
-        save()
+        return applicationScope.launch {
+            writes.withLock {
+                write()
+                notes.confirm(noteId)
+            }
+        }
     }
 
-    /** El usuario escribió texto o un título propio, aunque aún no se haya guardado: salir se confirma. */
-    fun hasWriting(): Boolean {
-        val note = card.value?.note ?: return false
-        val pending = edits.value
-        val title = pending.title ?: note.title
-        return (pending.content ?: note.content).isNotBlank() || (title.isNotBlank() && title != note.automaticTitle)
+    /** Salir perdería algo: lo escrito no es igual que lo último que se guardó. */
+    suspend fun hasUnsaved(): Boolean {
+        save()
+        val note = notes.getNote(noteId) ?: return false
+        return note.saved?.let { it.title != note.title || it.content != note.content } ?: false
+    }
+
+    /** Salir sin guardar: descarta lo escrito, también lo que ya puso el guardado automático (RF-NOT-010). */
+    fun discard(onDone: () -> Unit) {
+        val discarding = applicationScope.launch {
+            writes.withLock {
+                edits.value = Pending()
+                notes.discard(noteId)
+            }
+        }
+        viewModelScope.launch {
+            discarding.join()
+            onDone()
+        }
     }
 
     /** La nota con lo último que se escribió, para exportarla (RF-NOT-021). */
@@ -316,12 +342,14 @@ class NoteViewModel @AssistedInject constructor(
         return ExportedNote(note, card.value?.tags.orEmpty().map { it.name })
     }
 
-    /** Al salir de la pantalla o de la app: lo escrito no se pierde (RF-NOT-010). */
+    /** Al cambiar de app o cerrarse Atril: lo escrito no se pierde (RF-NOT-010). */
     fun flush() {
         applicationScope.launch { save() }
     }
 
-    private suspend fun save() {
+    private suspend fun save() = writes.withLock { write() }
+
+    private suspend fun write() {
         val pending = edits.getAndUpdate { Pending() }
         pending.title?.let { notes.updateTitle(noteId, it) }
         pending.content?.let { notes.updateContent(noteId, it) }

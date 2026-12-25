@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class, DeletionEntity::class],
-    version = 19,
+    version = 20,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -49,6 +49,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 17, to = 18, spec = NotesBackToTheirBook::class),
         // 18 → 19: las notas que no se recuperaron con su libro siguen pendientes (docs/11, E-5). El esquema no cambia.
         AutoMigration(from = 18, to = 19, spec = UncheckedNotesPending::class),
+        // 19 → 20: añade a las notas su última versión guardada (saved_*; RF-NOT-010). Las existentes cuentan como guardadas.
+        AutoMigration(from = 19, to = 20),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {

@@ -1,9 +1,17 @@
 package io.github.guscoria.metanoiaatril.data.db
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+
+/** A lo que vuelve una nota al salir sin guardar. Vacía si nunca se guardó. */
+data class SavedVersion(
+    val title: String,
+    val content: String,
+    @ColumnInfo(name = "modified_at") val modifiedAt: Long,
+)
 
 /**
  * Una nota de Mis notas (RF-NOT, docs/10). Guarda una copia del libro, el autor y el capítulo para que la nota se
@@ -52,6 +60,8 @@ data class NoteEntity(
      * el libro se reimporte, hasta que el usuario lo autorice (RF-NOT-017, RF-NOT-018).
      */
     @ColumnInfo(name = "link_suspended", defaultValue = "0") val linkSuspended: Boolean = false,
+    /** La última versión guardada con «Guardar», mientras haya algo escrito después; null si no lo hay (RF-NOT-010). */
+    @Embedded(prefix = "saved_") val saved: SavedVersion? = null,
 ) {
     /** Sigue asociada al libro donde se creó: la página y la cita originales le corresponden. */
     val inOriginalBook: Boolean get() = bookHash != null && linkedBookHash == bookHash
