@@ -50,13 +50,24 @@ class StorageSettings @Inject constructor(
         dataStore.edit { it[FOLDER_POSTPONED] = true }
     }
 
+    /** La carpeta de las copias de antes de la 0.3.28; null si no se eligió ninguna. */
+    val oldBackupsFolder: Flow<Uri?> = dataStore.data.map { it[OLD_BACKUP_TREE_URI]?.toUri() }
+
+    /** Ya se preguntó si mover a la carpeta lo que había antes (K-5). */
+    val leftoversAsked: Flow<Boolean> = dataStore.data.map { it[LEFTOVERS_ASKED] ?: false }
+
+    suspend fun setLeftoversAsked() {
+        dataStore.edit { it[LEFTOVERS_ASKED] = true }
+    }
+
     internal companion object {
         private val BOOKS_FOLDER_URI = stringPreferencesKey("atril_books_folder_uri")
         private val BACKUPS_FOLDER_URI = stringPreferencesKey("atril_backups_folder_uri")
         private val CREATED_FOLDER_URI = stringPreferencesKey("atril_created_folder_uri")
         private val FOLDER_POSTPONED = booleanPreferencesKey("atril_folder_postponed")
+        private val LEFTOVERS_ASKED = booleanPreferencesKey("atril_leftovers_asked")
 
-        /** Las carpetas de antes de la 0.3.28. Ya no se usan; la de copias hará falta para ofrecer moverlas (K-5). */
+        /** Las carpetas de antes de la 0.3.28. La de copias solo sirve para ofrecer moverlas (K-5). */
         val OLD_BOOKS_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
         val OLD_BACKUP_TREE_URI = stringPreferencesKey("backup_tree_uri")
 
@@ -66,6 +77,7 @@ class StorageSettings @Inject constructor(
             BACKUPS_FOLDER_URI,
             CREATED_FOLDER_URI,
             FOLDER_POSTPONED,
+            LEFTOVERS_ASKED,
             OLD_BOOKS_TREE_URI,
             OLD_BACKUP_TREE_URI,
         )

@@ -3,12 +3,18 @@ package io.github.guscoria.metanoiaatril.data.book
 import android.content.Context
 import android.content.ContextWrapper
 import android.database.sqlite.SQLiteFullException
+import android.net.Uri
 import androidx.core.net.toUri
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.backup.BackupArchive
+import io.github.guscoria.metanoiaatril.data.backup.BackupStore
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
@@ -20,12 +26,14 @@ import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import io.github.guscoria.metanoiaatril.ui.library.ImportState
 import io.github.guscoria.metanoiaatril.ui.library.ImportedNotice
 import io.github.guscoria.metanoiaatril.ui.library.LibraryViewModel
+import io.github.guscoria.metanoiaatril.ui.library.MoveReport
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -52,6 +60,8 @@ class BookFolderLinkTest {
     private lateinit var folder: BookFolder
     private lateinit var importer: BookImporter
     private lateinit var viewModel: LibraryViewModel
+    private lateinit var settings: StorageSettings
+    private lateinit var store: DataStore<Preferences>
 
     @Before
     fun setUp() = runBlocking {
@@ -67,8 +77,8 @@ class BookFolderLinkTest {
         database = Room.inMemoryDatabaseBuilder(target, AtrilDatabase::class.java).build()
         dao = database.bookDao()
         files = BookFiles(context)
-        val store = PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") }
-        val settings = StorageSettings(store)
+        store = PreferenceDataStoreFactory.create(scope = settingsScope) { File(dir, "ajustes.preferences_pb") }
+        settings = StorageSettings(store)
         assertTrue(AtrilFolder(settings, files).use(provider.tree))
         assertTrue(File(root, "otra").mkdir())
         val opener = EpubOpener(context, FontStore(context, files))
@@ -83,6 +93,7 @@ class BookFolderLinkTest {
             BookMover(dao, files),
             folder,
             settings,
+            BackupStore(context, BackupArchive(context, database, store), files, settings, settingsScope),
         )
     }
 
@@ -178,7 +189,7 @@ class BookFolderLinkTest {
         insert(old.inputStream().use(ContentHasher::hash), "Niebla")
         dao.updateFile(dao.getAll().single().id, old.toUri().toString(), StorageLocation.PRIVATE)
         val book = dao.getAll().single()
-        assertFalse(viewModel.isInBooksFolder(book))
+        assertFalse(viewModel.areInBooksFolder(listOf(book)))
 
         viewModel.moveToBooksFolder(book)
 
@@ -186,8 +197,108 @@ class BookFolderLinkTest {
         val moved = dao.getAll().single()
         assertEquals(StorageLocation.EXTERNAL to File(shared, "Niebla.epub"), moved.storageLocation to provider.file(moved.fileUri.toUri()))
         assertFalse(old.exists())
-        assertTrue(viewModel.isInBooksFolder(moved))
+        assertTrue(viewModel.areInBooksFolder(listOf(moved)))
         assertEquals(0.4, moved.progression, 0.0)
+    }
+
+    @Test
+    fun moverVariosDejaIgualLosQueYaEstanAhi() = runBlocking {
+        val books = listOf("Marianela", "Niebla", "Zalacaín").map { linked(it) }
+        viewModel.moveBook(books[1], provider.uri("otra"))
+        withTimeout(10_000) { viewModel.notice.first { it == R.string.move_done } }
+        viewModel.onNoticeShown()
+
+        moveSelected(books, provider.uri("otra"))
+
+        assertEquals(ImportedNotice(R.plurals.move_books_done, 2), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        assertEquals(listOf("Marianela.epub", "Niebla.epub", "Zalacaín.epub"), File(root, "otra").list().orEmpty().sorted())
+        assertEquals(emptyList<String>(), shared.list().orEmpty().toList())
+        assertEquals(emptySet<Long>(), viewModel.selection.value)
+        assertTrue(dao.getAll().all { it.progression == 0.4 && files.isReadable(it.fileUri.toUri()) })
+    }
+
+    @Test
+    fun moverVariosSeParaEnElQueNoCabe() = runBlocking {
+        val books = listOf("Marianela", "Niebla", "Zalacaín").map { linked(it) }
+        provider.fullAt = "Niebla.epub"
+
+        moveSelected(books, provider.uri("otra"))
+
+        assertEquals(
+            MoveReport(R.plurals.move_report_books, moved = 1, total = 3, MoveResult.NO_SPACE, unreadable = 0, oldLeft = 0, backupsLeft = false),
+            withTimeout(10_000) { viewModel.moveReport.first { it != null } },
+        )
+        assertEquals(null, viewModel.moving.value)
+        assertEquals(listOf("Marianela.epub"), File(root, "otra").list().orEmpty().toList())
+        assertEquals(listOf("Niebla.epub", "Zalacaín.epub"), shared.list().orEmpty().sorted())
+        assertEquals(books.drop(1), dao.getAll().filter { it.title != "Marianela" })
+    }
+
+    @Test
+    fun moverVariosSigueSiUnoNoSePuedeLeer() = runBlocking {
+        val books = listOf("Marianela", "Niebla", "Zalacaín").map { linked(it) }
+        assertTrue(File(shared, "Niebla.epub").delete())
+
+        moveSelected(books, provider.uri("otra"))
+
+        assertEquals(
+            MoveReport(R.plurals.move_report_books, moved = 2, total = 3, stopped = null, unreadable = 1, oldLeft = 0, backupsLeft = false),
+            withTimeout(10_000) { viewModel.moveReport.first { it != null } },
+        )
+        assertEquals(listOf("Marianela.epub", "Zalacaín.epub"), File(root, "otra").list().orEmpty().sorted())
+    }
+
+    @Test
+    fun cancelarTerminaElLibroEnCursoYDejaLosDemas() = runBlocking {
+        val books = listOf("Marianela", "Niebla", "Zalacaín").map { linked(it) }
+        provider.onOpen = { name -> if (name == "Marianela.epub") viewModel.cancelMove() }
+
+        moveSelected(books, provider.uri("otra"))
+
+        assertEquals(ImportedNotice(R.plurals.move_cancelled, 1), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        assertEquals(listOf("Marianela.epub"), File(root, "otra").list().orEmpty().toList())
+        assertEquals(listOf("Niebla.epub", "Zalacaín.epub"), shared.list().orEmpty().sorted())
+    }
+
+    @Test
+    fun loDeAntesSePreguntaUnaVezYSeMueve() = runBlocking {
+        linked("Marianela")
+        val own = File(dir, "privado.epub").apply { writeEpub("Niebla", "Autora", "Texto.") }
+        insert(own.inputStream().use(ContentHasher::hash), "Niebla")
+        dao.updateFile(dao.getAll().single { it.title == "Niebla" }.id, own.toUri().toString(), StorageLocation.PRIVATE)
+        val outside = File(root, "otra/Zalacaín.epub").apply { writeEpub("Zalacaín", "Autora", "Texto.") }
+        insert(outside.inputStream().use(ContentHasher::hash), "Zalacaín")
+        dao.updateFile(dao.getAll().single { it.title == "Zalacaín" }.id, provider.uri("otra/Zalacaín.epub").toString(), StorageLocation.EXTERNAL)
+        // Un libro de una copia restaurada, sin archivo: no hay nada que mover.
+        insert("sin archivo", "Fortunata y Jacinta")
+        val backup = "Atril 2026-12-01 09.10.zip"
+        File(root, "otra/$backup").writeText("una copia")
+        File(root, "otra/apuntes.txt").writeText("no es de Atril")
+        store.edit { it[StorageSettings.OLD_BACKUP_TREE_URI] = provider.uri("otra").toString() }
+
+        viewModel.findLeftovers()
+        val found = requireNotNull(withTimeout(10_000) { viewModel.leftovers.first { it != null } })
+        assertEquals(
+            listOf(listOf("Niebla"), listOf("Zalacaín"), listOf(backup)),
+            listOf(found.inApp.map { it.title }, found.elsewhere.map { it.title }, found.backups.map { it.name }),
+        )
+
+        viewModel.answerLeftovers(found)
+        assertEquals(ImportedNotice(R.plurals.move_files_done, 3), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        assertEquals(listOf("Marianela.epub", "Niebla.epub", "Zalacaín.epub"), shared.list().orEmpty().sorted())
+        assertEquals(listOf(backup), File(root, "respaldos").list().orEmpty().toList())
+        assertEquals("una copia", File(root, "respaldos/$backup").readText())
+        assertEquals(listOf("apuntes.txt"), File(root, "otra").list().orEmpty().toList())
+        assertFalse(own.exists())
+        assertTrue(settings.leftoversAsked.first())
+    }
+
+    @Test
+    fun sinNadaDeAntesNoSePregunta() = runBlocking {
+        linked("Niebla")
+        viewModel.findLeftovers()
+        withTimeout(10_000) { settings.leftoversAsked.first { it } }
+        assertEquals(null, viewModel.leftovers.value)
     }
 
     @Test
@@ -313,6 +424,15 @@ class BookFolderLinkTest {
         assertEquals(listOf(true, false, true, true), finished.results.map { it is ImportResult.Imported })
         assertEquals(ImportResult.Skipped("Niebla.epub", "Niebla"), finished.results[1])
         assertEquals(mapOf("Marianela" to 2, "Niebla" to 1, "La Regenta" to 2, "Nuevo" to 1), dao.getAll().groupingBy { it.title }.eachCount())
+    }
+
+    /** Como en la pantalla: se eligen y se mueven. */
+    private suspend fun moveSelected(books: List<BookEntity>, folder: Uri) {
+        val watching = settingsScope.launch { viewModel.selection.collect {} }
+        books.forEach { viewModel.toggleSelection(it.id) }
+        withTimeout(10_000) { viewModel.selection.first { it.size == books.size } }
+        viewModel.moveSelection(folder)
+        watching.cancel()
     }
 
     private suspend fun linked(title: String): BookEntity {

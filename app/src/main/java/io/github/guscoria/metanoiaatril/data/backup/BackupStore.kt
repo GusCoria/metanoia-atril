@@ -7,6 +7,8 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.ContentHasher
+import io.github.guscoria.metanoiaatril.data.book.MoveResult
+import io.github.guscoria.metanoiaatril.data.book.folderId
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
@@ -141,15 +143,49 @@ class BackupStore @Inject constructor(
     suspend fun keep(copy: File, createdAt: LocalDateTime): Boolean = withContext(Dispatchers.IO) {
         val folder = settings.folders.first()?.backups ?: return@withContext true
         try {
-            val hash = copy.inputStream().use(ContentHasher::hash)
-            list(folder).orEmpty().any { it.size == copy.length() && hash(it.uri) == hash } ||
-                save(copy, folder, backupName(createdAt)) == BackupNotice.CREATED
+            keepIn(folder, copy, createdAt)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "No se pudo guardar la copia restaurada", e)
             false
         } finally {
+            changes.update { it + 1 }
+        }
+    }
+
+    private fun keepIn(folder: Uri, copy: File, createdAt: LocalDateTime): Boolean {
+        val hash = copy.inputStream().use(ContentHasher::hash)
+        return list(folder).orEmpty().any { it.size == copy.length() && hash(it.uri) == hash } ||
+            save(copy, folder, backupName(createdAt)) == BackupNotice.CREATED
+    }
+
+    /** Las copias que se quedaron en la carpeta de antes de la 0.3.28 (docs/11, K-5). */
+    suspend fun oldCopies(): List<BackupFile> = withContext(Dispatchers.IO) {
+        val old = settings.oldBackupsFolder.first() ?: return@withContext emptyList()
+        val current = settings.folders.first()?.backups
+        // Pudo elegirse la misma carpeta: ya están en su sitio.
+        if (old.authority == current?.authority && old.folderId() == current?.folderId()) emptyList() else list(old).orEmpty()
+    }
+
+    /** Pasa [copy] a `respaldos`. La anterior solo se borra con la nueva comprobada. */
+    suspend fun moveHere(copy: BackupFile): MoveResult = withContext(Dispatchers.IO) {
+        val folder = settings.folders.first()?.backups ?: return@withContext MoveResult.DESTINATION_FAILED
+        val temp = File(context.cacheDir, "backup-move.zip")
+        try {
+            if (files.copyAndHash(copy.uri, temp) == null) return@withContext MoveResult.SOURCE_UNAVAILABLE
+            when {
+                !keepIn(folder, temp, copy.createdAt) -> MoveResult.DESTINATION_FAILED
+                files.deleteDocument(copy.uri) -> MoveResult.MOVED
+                else -> MoveResult.OLD_FILE_LEFT
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo mover la copia", e)
+            if (e.isOutOfSpace()) MoveResult.NO_SPACE else MoveResult.DESTINATION_FAILED
+        } finally {
+            temp.delete()
             changes.update { it + 1 }
         }
     }

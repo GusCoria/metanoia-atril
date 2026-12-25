@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -129,6 +130,11 @@ fun LibraryScreen(
     val selecting = selection.isNotEmpty()
     BackHandler(enabled = selecting, onBack = viewModel::clearSelection)
     var choosingSelectionCollections by rememberSaveable { mutableStateOf(false) }
+    var movingSelection by rememberSaveable { mutableStateOf(false) }
+    val moveSelectionToBooks = rememberWithFolder {
+        movingSelection = false
+        viewModel.moveSelection(folder = null)
+    }
 
     val snackbar = remember { SnackbarHostState() }
     LibraryNotices(viewModel, snackbar)
@@ -161,7 +167,12 @@ fun LibraryScreen(
     // Al abrir la app y al volver a la biblioteca (docs/11, V-2).
     LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.searchFolder(manual = false) }
     // Recién creada o elegida: puede traer libros de otra instalación.
-    LaunchedEffect(booksFolder) { if (booksFolder != null) viewModel.searchFolder(manual = false) }
+    LaunchedEffect(booksFolder) {
+        if (booksFolder != null) {
+            viewModel.searchFolder(manual = false)
+            viewModel.findLeftovers()
+        }
+    }
     // Buscar en `libros` o elegir archivos. Sin la carpeta, antes la pide (docs/11, K-1).
     var importMenu by remember { mutableStateOf(false) }
     val onImport = rememberWithFolder { importMenu = true }
@@ -177,6 +188,7 @@ fun LibraryScreen(
             }
         }
     }
+    val leftovers by viewModel.leftovers.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
 
     Scaffold(
@@ -193,6 +205,9 @@ fun LibraryScreen(
                     }
                     IconButton(onClick = { choosingSelectionCollections = true }) {
                         Icon(painterResource(R.drawable.ic_collections), contentDescription = stringResource(R.string.collections_title))
+                    }
+                    IconButton(onClick = { movingSelection = true }) {
+                        Icon(painterResource(R.drawable.ic_move), contentDescription = stringResource(R.string.move_title_several))
                     }
                 }
             } else if (searching) {
@@ -315,13 +330,32 @@ fun LibraryScreen(
     // Una pregunta a la vez: espera a que terminen las de la importación. Un libro que vuelve sin notas pendientes no pregunta.
     val askingNotes = books.orEmpty().any { it.id in recovering && it.contentHash in suspendedNotes }
     if (importState == ImportState.Idle && !askingNotes) {
-        folderFindings?.let { FolderBooksDialog(it, onConfirm = viewModel::addFromFolder, onPostpone = viewModel::postponeFolder) }
+        val findings = folderFindings
+        if (findings != null) {
+            FolderBooksDialog(findings, onConfirm = viewModel::addFromFolder, onPostpone = viewModel::postponeFolder)
+        } else {
+            leftovers?.let { LeftoversDialog(it, onAnswer = viewModel::answerLeftovers, onDismiss = viewModel::postponeLeftovers) }
+        }
     }
     (importState as? ImportState.AskingSimilar)?.let { SimilarBooksDialog(it.similar, onAnswer = viewModel::answerSimilar) }
     (importState as? ImportState.Finished)?.let { finished ->
         ImportResultsDialog(finished.results, onPickAnother = onPickFiles, onDismiss = viewModel::dismissImportResults)
     }
     BookActions(viewModel, optionsId, onDismissOptions = { optionsId = null }, onOpenBook)
+    if (movingSelection && selecting) {
+        val chosen = shelf.orEmpty().filter { it.id in selection }
+        // Hasta saberlo no se ofrece: así el botón no aparece y desaparece.
+        val alreadyInBooks by produceState(initialValue = true, chosen) { value = viewModel.areInBooksFolder(chosen) }
+        MoveBooksDialog(
+            chosen.size,
+            onMoveToBooks = moveSelectionToBooks.takeUnless { alreadyInBooks },
+            onMove = {
+                movingSelection = false
+                viewModel.moveSelection(it)
+            },
+            onDismiss = { movingSelection = false },
+        )
+    }
     if (choosingSelectionCollections) {
         CollectionsBatchDialog(
             shelf.orEmpty().filter { it.id in selection },

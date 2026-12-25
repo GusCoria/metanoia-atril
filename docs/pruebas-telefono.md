@@ -328,3 +328,13 @@ Salir de una nota sin guardarla (`10`, última sección). Se instala encima de l
 160. En una cita de un libro sin texto tuyo: añadir un texto y un título y salir sin guardar. Queda la cita, sin lo añadido.
 161. Escribir algo en una nota nueva y, sin guardar, quitar Atril de las apps recientes. Al abrirlo, la nota está con lo escrito. Entrar: sale «Guardar». Salir con «Salir»: desaparece. Repetir con una nota que ya tenías: vuelve a su versión guardada.
 162. Entrar en una nota y salir sin tocar nada, o escribir una letra y borrarla: no pregunta.
+
+## Cambios del APK 0.3.34 (pasaron, usuario, 2026-12-24)
+Mover varios libros y traer a la carpeta lo que había antes (`11`, última sección, etapa 3). Se instala encima de la 0.3.29 o posterior, sin borrar nada. Mover borra el archivo del sitio anterior: antes de empezar, crea una copia de seguridad en Ajustes.
+163. Al abrir Atril, si tienes libros o copias fuera de tu carpeta, pregunta «¿Mover lo que ya tienes?», con una casilla y un número por cada cosa que haya. Tocar fuera de la ventana: se cierra y vuelve a salir al abrir Atril otra vez. Si no tienes nada fuera, no sale, y las pruebas 164 y 165 no se pueden hacer.
+164. Dejar una sola casilla marcada y pulsar «Mover»: sale el avance y después un aviso con cuántos se movieron. Esos archivos están en `metanoia-atril` y ya no donde estaban; lo que desmarcaste sigue en su sitio. Los libros se abren donde ibas.
+165. Cerrar Atril y abrirlo: no vuelve a preguntar.
+166. Mantener pulsado un libro › «Seleccionar varios», elegir tres y tocar el icono de mover (junto al de colecciones) › «Elegir carpeta…»: elegir otra carpeta. Sale «Moviendo 1 de 3…» con el título del libro y al final «3 libros movidos.». Los tres se abren donde ibas, con sus notas.
+167. Elegir esos tres y uno que siga en `libros`, y «Mover a libros»: dice «3 libros movidos.», porque el otro ya estaba ahí. Con libros que ya están todos en `libros`, no sale «Mover a libros».
+168. Mover muchos libros, o alguno muy grande, y pulsar «Cancelar»: termina el que está en curso y deja los demás donde estaban. Todos se abren.
+169. Mover un solo libro desde sus opciones › «Cambiar la ubicación del archivo»: funciona como antes.

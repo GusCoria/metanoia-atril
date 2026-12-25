@@ -37,6 +37,12 @@ class BookMover @Inject constructor(
 ) {
     suspend fun isIn(book: BookEntity, folder: Uri): Boolean = withContext(Dispatchers.IO) { bookFiles.isIn(book, folder) }
 
+    /** Los libros con su archivo fuera de [folder]; null si [folder] no se puede leer. */
+    suspend fun outside(folder: Uri): List<BookEntity>? = withContext(Dispatchers.IO) {
+        if (bookFiles.children(folder) == null) return@withContext null
+        bookDao.getAll().filter { !bookFiles.isIn(it, folder) && bookFiles.isReadable(it.fileUri.toUri()) }
+    }
+
     suspend fun move(book: BookEntity, folder: Uri): MoveResult = withContext(Dispatchers.IO) {
         val source = book.fileUri.toUri()
         if (bookFiles.isIn(book, folder)) return@withContext MoveResult.ALREADY_THERE

@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.backup.BackupFile
+import io.github.guscoria.metanoiaatril.data.backup.BackupStore
 import io.github.guscoria.metanoiaatril.data.book.BookFolder
 import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookMover
@@ -21,6 +23,7 @@ import io.github.guscoria.metanoiaatril.data.book.LibraryFilters
 import io.github.guscoria.metanoiaatril.data.book.LibrarySort
 import io.github.guscoria.metanoiaatril.data.book.MoveResult
 import io.github.guscoria.metanoiaatril.data.book.StateFilter
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.book.arranged
 import io.github.guscoria.metanoiaatril.data.book.facets
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
@@ -49,6 +52,26 @@ import kotlinx.coroutines.sync.withLock
 /** Favoritos de varios libros, mientras se puede deshacer (docs/11, V-3). [changed]: los que cambiaron de verdad. */
 data class FavoritesChange(val count: Int, val favorite: Boolean, val changed: List<Long>)
 
+/** Archivos que se están moviendo; [name], el de ahora. */
+data class Moving(val current: Int, val total: Int, val name: String, val cancelling: Boolean = false)
+
+/**
+ * Al mover varios archivos algo no fue bien. [title] es un plural con [moved] y [total]. [stopped]: por qué no se siguió, si se paró. [backupsLeft]: alguna copia de
+ * seguridad no se movió.
+ */
+data class MoveReport(
+    @param:PluralsRes val title: Int,
+    val moved: Int,
+    val total: Int,
+    val stopped: MoveResult?,
+    val unreadable: Int,
+    val oldLeft: Int,
+    val backupsLeft: Boolean,
+)
+
+/** Lo que hay fuera de la carpeta de Atril (docs/11, K-5). */
+data class Leftovers(val inApp: List<BookEntity>, val elsewhere: List<BookEntity>, val backups: List<BackupFile>)
+
 /** Aviso con el número de libros importados; [text] es un plural. */
 data class ImportedNotice(@param:PluralsRes val text: Int, val count: Int)
 
@@ -73,6 +96,7 @@ class LibraryViewModel @Inject constructor(
     private val mover: BookMover,
     private val folder: BookFolder,
     private val storageSettings: StorageSettings,
+    private val backups: BackupStore,
 ) : ViewModel() {
 
     /** null mientras se carga la biblioteca por primera vez. */
@@ -389,13 +413,116 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    private val _moving = MutableStateFlow(false)
+    private val _moving = MutableStateFlow<Moving?>(null)
 
-    /** Se está moviendo un archivo: mientras tanto no se puede abrir el libro. */
-    val moving: StateFlow<Boolean> = _moving.asStateFlow()
+    /** Se están moviendo archivos: mientras tanto no se puede abrir ningún libro. */
+    val moving: StateFlow<Moving?> = _moving.asStateFlow()
 
-    /** El archivo de [book] ya está en `libros`. */
-    suspend fun isInBooksFolder(book: BookEntity): Boolean = storageSettings.folders.first()?.let { mover.isIn(book, it.books) } ?: false
+    private val _moveReport = MutableStateFlow<MoveReport?>(null)
+
+    /** Qué no se pudo mover, hasta que el usuario lo lea. */
+    val moveReport: StateFlow<MoveReport?> = _moveReport.asStateFlow()
+
+    fun dismissMoveReport() {
+        _moveReport.value = null
+    }
+
+    /** Termina el archivo en curso y no empieza los demás. */
+    fun cancelMove() = _moving.update { it?.copy(cancelling = true) }
+
+    /** Los archivos de [books] ya están en `libros`. */
+    suspend fun areInBooksFolder(books: List<BookEntity>): Boolean =
+        storageSettings.folders.first()?.let { folders -> books.all { mover.isIn(it, folders.books) } } ?: false
+
+    /** Mueve los libros elegidos a [folder], o a `libros` si es null. */
+    fun moveSelection(folder: Uri?) {
+        val chosen = takeSelection() ?: return
+        viewModelScope.launch {
+            val target = folder ?: storageSettings.folders.first()?.books ?: return@launch
+            moveAll(chosen.map { toMove(it, target) })
+        }
+    }
+
+    private val _leftovers = MutableStateFlow<Leftovers?>(null)
+
+    /** Libros y copias de antes de tener la carpeta: se pregunta una sola vez si se mueven (docs/11, K-5). */
+    val leftovers: StateFlow<Leftovers?> = _leftovers.asStateFlow()
+
+    fun findLeftovers() {
+        viewModelScope.launch {
+            if (storageSettings.leftoversAsked.first()) return@launch
+            val folder = storageSettings.folders.first()?.books ?: return@launch
+            // Lo que haya encontrado en la carpeta se pregunta antes.
+            searchJob?.join()
+            val (elsewhere, inApp) = mover.outside(folder)?.partition { it.storageLocation == StorageLocation.EXTERNAL } ?: return@launch
+            val found = Leftovers(inApp, elsewhere, backups.oldCopies())
+            if (found == Leftovers(emptyList(), emptyList(), emptyList())) storageSettings.setLeftoversAsked() else _leftovers.value = found
+        }
+    }
+
+    /** Se cierra sin responder: vuelve a salir al abrir Atril otra vez. */
+    fun postponeLeftovers() {
+        _leftovers.value = null
+    }
+
+    /** Mueve [chosen]; vacío, si se deja todo donde está. No se vuelve a preguntar. */
+    fun answerLeftovers(chosen: Leftovers) {
+        _leftovers.value = null
+        viewModelScope.launch {
+            storageSettings.setLeftoversAsked()
+            val folder = storageSettings.folders.first()?.books ?: return@launch
+            // Primero las copias: ocupan poco y, a diferencia de los libros, después no hay otra forma de moverlas.
+            val copies = chosen.backups.map { copy -> ToMove(copy.name, isBackup = true) { backups.moveHere(copy) } }
+            moveAll(copies + (chosen.inApp + chosen.elsewhere).map { toMove(it, folder) })
+        }
+    }
+
+    private class ToMove(val name: String, val isBackup: Boolean = false, val move: suspend () -> MoveResult)
+
+    private fun toMove(book: BookEntity, folder: Uri) = ToMove(book.title) { mover.move(book, folder) }
+
+    /** Uno a uno. Se para si no cabe o no se puede escribir en el destino: a los demás les pasaría lo mismo. */
+    private suspend fun moveAll(files: List<ToMove>) {
+        if (files.isEmpty()) return
+        importMutex.withLock {
+            val results = mutableListOf<MoveResult>()
+            try {
+                _moving.value = Moving(1, files.size, files.first().name)
+                searchJob?.join()
+                for ((index, file) in files.withIndex()) {
+                    if (_moving.value?.cancelling == true) break
+                    _moving.update { Moving(index + 1, files.size, file.name, cancelling = it?.cancelling == true) }
+                    results += file.move()
+                    if (results.last() in STOPS) break
+                }
+            } finally {
+                _moving.value = null
+            }
+            tellMoved(files, results)
+        }
+    }
+
+    private fun tellMoved(files: List<ToMove>, results: List<MoveResult>) {
+        val oldLeft = results.count { it == MoveResult.OLD_FILE_LEFT }
+        val moved = oldLeft + results.count { it == MoveResult.MOVED }
+        val unreadable = results.count { it == MoveResult.SOURCE_UNAVAILABLE }
+        val stopped = results.lastOrNull()?.takeIf { it in STOPS }
+        val withBackups = files.any { it.isBackup }
+        when {
+            stopped != null || unreadable > 0 || oldLeft > 0 -> _moveReport.value = MoveReport(
+                if (withBackups) R.plurals.move_report_files else R.plurals.move_report_books,
+                moved,
+                total = files.size - results.count { it == MoveResult.ALREADY_THERE },
+                stopped,
+                unreadable,
+                oldLeft,
+                backupsLeft = files.withIndex().any { (index, file) -> file.isBackup && results.getOrNull(index) !in DONE },
+            )
+            results.size < files.size -> _imported.value = ImportedNotice(R.plurals.move_cancelled, moved)
+            moved == 0 -> _notice.value = R.string.move_all_there
+            else -> _imported.value = ImportedNotice(if (withBackups) R.plurals.move_files_done else R.plurals.move_books_done, moved)
+        }
+    }
 
     fun moveToBooksFolder(book: BookEntity) {
         viewModelScope.launch { storageSettings.folders.first()?.let { moveBook(book, it.books) } }
@@ -405,7 +532,7 @@ class LibraryViewModel @Inject constructor(
     fun moveBook(book: BookEntity, folder: Uri) {
         viewModelScope.launch {
             importMutex.withLock {
-                _moving.value = true
+                _moving.value = Moving(1, 1, book.title)
                 try {
                     _notice.value = when (mover.move(book, folder)) {
                         MoveResult.MOVED -> R.string.move_done
@@ -416,7 +543,7 @@ class LibraryViewModel @Inject constructor(
                         MoveResult.NO_SPACE -> R.string.move_no_space
                     }
                 } finally {
-                    _moving.value = false
+                    _moving.value = null
                 }
             }
         }
@@ -480,5 +607,7 @@ class LibraryViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        val STOPS = setOf(MoveResult.NO_SPACE, MoveResult.DESTINATION_FAILED)
+        val DONE = setOf(MoveResult.MOVED, MoveResult.OLD_FILE_LEFT)
     }
 }

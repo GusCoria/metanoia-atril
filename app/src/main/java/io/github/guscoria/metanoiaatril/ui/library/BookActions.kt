@@ -34,6 +34,7 @@ internal fun BookActions(
     val suspendedNotes by viewModel.suspendedNotes.collectAsStateWithLifecycle()
     val recovering by viewModel.recovering.collectAsStateWithLifecycle()
     val moving by viewModel.moving.collectAsStateWithLifecycle()
+    val moveReport by viewModel.moveReport.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
 
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
@@ -79,10 +80,11 @@ internal fun BookActions(
             onDismiss = { choosingCollections = null },
         )
     }
-    if (moving) MovingDialog()
+    moving?.let { MovingDialog(it, onCancel = viewModel::cancelMove) }
+    moveReport?.let { MoveReportDialog(it, onDismiss = viewModel::dismissMoveReport) }
     books?.find { it.id == movingId }?.let { book ->
         // Hasta saberlo no se ofrece: así el botón no aparece y desaparece.
-        val alreadyInBooks by produceState(initialValue = true, book) { value = viewModel.isInBooksFolder(book) }
+        val alreadyInBooks by produceState(initialValue = true, book) { value = viewModel.areInBooksFolder(listOf(book)) }
         MoveBookDialog(
             book,
             onMoveToBooks = moveToBooks.takeUnless { alreadyInBooks },

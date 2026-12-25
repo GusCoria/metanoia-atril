@@ -26,20 +26,21 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 
-/** Nombre con casilla, para elegir etiquetas o colecciones. */
+/** Nombre con casilla, para elegir etiquetas o colecciones. [count]: cuántos hay, al final de la fila. */
 @Composable
-internal fun NameCheckRow(name: String, checked: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) {
+internal fun NameCheckRow(name: String, checked: Boolean, detail: String? = null, count: Int? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked, onCheckedChange = null, Modifier.padding(12.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (count != null) Text(count.toString(), Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

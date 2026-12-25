@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui.library
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.guscoria.metanoiaatril.R
@@ -41,6 +43,7 @@ import io.github.guscoria.metanoiaatril.data.book.FolderBook
 import io.github.guscoria.metanoiaatril.data.book.FolderFindings
 import io.github.guscoria.metanoiaatril.data.book.ImportFailure
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
+import io.github.guscoria.metanoiaatril.data.book.MoveResult
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
@@ -282,9 +285,26 @@ fun DeleteBookDialog(book: BookEntity, onConfirm: (alsoExternal: Boolean) -> Uni
     )
 }
 
-/** Dónde está el archivo y a dónde moverlo; elegir el destino lo mueve (docs/11, U-1 y U-4). [onMoveToBooks]: null si ya está en `libros`. */
+/** Dónde está el archivo y a dónde moverlo (docs/11, U-1 y U-4). [onMoveToBooks]: null si ya está ahí. */
 @Composable
 fun MoveBookDialog(book: BookEntity, onMoveToBooks: (() -> Unit)?, onMove: (folder: Uri) -> Unit, onDismiss: () -> Unit) {
+    val place = if (book.storageLocation == StorageLocation.EXTERNAL) {
+        stringResource(R.string.move_from_folder, folderLabel(book.fileUri.toUri()))
+    } else {
+        stringResource(R.string.move_from_app)
+    }
+    MoveDialog(stringResource(R.string.move_title), stringResource(R.string.move_detail, book.title, place), onMoveToBooks, onMove, onDismiss)
+}
+
+/** Los mismos destinos que con un solo libro. [onMoveToBooks]: null si ya están todos ahí. */
+@Composable
+fun MoveBooksDialog(count: Int, onMoveToBooks: (() -> Unit)?, onMove: (folder: Uri) -> Unit, onDismiss: () -> Unit) {
+    MoveDialog(pluralStringResource(R.plurals.move_books_title, count, count), stringResource(R.string.move_books_detail), onMoveToBooks, onMove, onDismiss)
+}
+
+/** Elegir el destino ya lo mueve. */
+@Composable
+private fun MoveDialog(title: String, text: String, onMoveToBooks: (() -> Unit)?, onMove: (folder: Uri) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
         if (treeUri != null) {
@@ -292,15 +312,10 @@ fun MoveBookDialog(book: BookEntity, onMoveToBooks: (() -> Unit)?, onMove: (fold
             onMove(treeUri)
         }
     }
-    val place = if (book.storageLocation == StorageLocation.EXTERNAL) {
-        stringResource(R.string.move_from_folder, folderLabel(book.fileUri.toUri()))
-    } else {
-        stringResource(R.string.move_from_app)
-    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.move_title)) },
-        text = { Text(stringResource(R.string.move_detail, book.title, place)) },
+        title = { Text(title) },
+        text = { Text(text) },
         confirmButton = {
             TextButton(onClick = { pickFolder.launch(null) }) { Text(stringResource(R.string.move_choose_folder)) }
             onMoveToBooks?.let { TextButton(onClick = it) { Text(stringResource(R.string.move_to_books)) } }
@@ -309,14 +324,99 @@ fun MoveBookDialog(book: BookEntity, onMoveToBooks: (() -> Unit)?, onMove: (fold
     )
 }
 
-/** Mientras se mueve el archivo no se puede abrir el libro: se cierra solo al terminar. */
+/** No se puede cerrar: a medio mover, el libro no se puede abrir. Con varios se cancela entre uno y otro. */
 @Composable
-fun MovingDialog() {
+fun MovingDialog(moving: Moving, onCancel: () -> Unit) {
+    val several = moving.total > 1
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(stringResource(R.string.move_in_progress)) },
-        text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-        confirmButton = {},
+        title = {
+            Text(if (several) stringResource(R.string.move_several, moving.current, moving.total) else stringResource(R.string.move_in_progress))
+        },
+        text = {
+            if (several) {
+                Column {
+                    Text(moving.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    LinearProgressIndicator(progress = { moving.current.toFloat() / moving.total }, Modifier.fillMaxWidth().padding(top = 16.dp))
+                }
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            // En el último ya no queda nada que cancelar.
+            if (moving.current < moving.total) {
+                TextButton(onClick = onCancel, enabled = !moving.cancelling) {
+                    Text(stringResource(if (moving.cancelling) R.string.import_cancelling else R.string.action_cancel))
+                }
+            }
+        },
+    )
+}
+
+/** Al mover varios, cuántos pasaron y qué fue de los demás. */
+@Composable
+fun MoveReportDialog(report: MoveReport, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(report.title, report.moved, report.moved, report.total)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (report.stopped) {
+                    MoveResult.NO_SPACE -> Text(stringResource(R.string.move_report_no_space))
+                    MoveResult.DESTINATION_FAILED -> Text(stringResource(R.string.move_report_destination_failed))
+                    else -> Unit
+                }
+                if (report.unreadable > 0) Text(pluralStringResource(R.plurals.move_report_unreadable, report.unreadable, report.unreadable))
+                if (report.oldLeft > 0) Text(pluralStringResource(R.plurals.move_report_old_left, report.oldLeft, report.oldLeft))
+                if (report.backupsLeft) Text(stringResource(R.string.move_report_backups_left))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+    )
+}
+
+/** Qué mover a la carpeta de lo que había antes de tenerla (docs/11, K-5). Cada fila sale solo si hay algo. */
+@Composable
+fun LeftoversDialog(leftovers: Leftovers, onAnswer: (Leftovers) -> Unit, onDismiss: () -> Unit) {
+    var inApp by rememberSaveable { mutableStateOf(leftovers.inApp.isNotEmpty()) }
+    var elsewhere by rememberSaveable { mutableStateOf(leftovers.elsewhere.isNotEmpty()) }
+    var backups by rememberSaveable { mutableStateOf(leftovers.backups.isNotEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.leftovers_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.leftovers_detail), Modifier.padding(bottom = 8.dp))
+                if (leftovers.inApp.isNotEmpty()) {
+                    NameCheckRow(stringResource(R.string.leftovers_in_app), inApp, count = leftovers.inApp.size) { inApp = it }
+                }
+                if (leftovers.elsewhere.isNotEmpty()) {
+                    NameCheckRow(stringResource(R.string.leftovers_elsewhere), elsewhere, count = leftovers.elsewhere.size) { elsewhere = it }
+                }
+                if (leftovers.backups.isNotEmpty()) {
+                    NameCheckRow(stringResource(R.string.leftovers_backups), backups, count = leftovers.backups.size) { backups = it }
+                }
+                Text(stringResource(R.string.leftovers_hint), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onAnswer(
+                        Leftovers(
+                            leftovers.inApp.takeIf { inApp }.orEmpty(),
+                            leftovers.elsewhere.takeIf { elsewhere }.orEmpty(),
+                            leftovers.backups.takeIf { backups }.orEmpty(),
+                        ),
+                    )
+                },
+                enabled = inApp || elsewhere || backups,
+            ) { Text(stringResource(R.string.leftovers_move)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAnswer(Leftovers(emptyList(), emptyList(), emptyList())) }) { Text(stringResource(R.string.leftovers_leave)) }
+        },
     )
 }
 

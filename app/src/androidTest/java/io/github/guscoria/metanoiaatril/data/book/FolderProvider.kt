@@ -24,6 +24,9 @@ internal class FolderProvider(private val dir: File) : DocumentsProvider() {
     /** Al copiar este archivo no queda espacio. */
     var fullAt: String? = null
 
+    /** Se avisa al abrir cada archivo. */
+    var onOpen: (String) -> Unit = {}
+
     val tree: Uri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT)
 
     fun resolver(context: Context): ContentResolver {
@@ -61,6 +64,7 @@ internal class FolderProvider(private val dir: File) : DocumentsProvider() {
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         val file = file(documentId)
         if (file.name == fullAt) throw FileNotFoundException("write failed").apply { initCause(ErrnoException("write", OsConstants.ENOSPC)) }
+        onOpen(file.name)
         if (mode == "r") opened.merge(file.name, 1, Int::plus)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
     }
