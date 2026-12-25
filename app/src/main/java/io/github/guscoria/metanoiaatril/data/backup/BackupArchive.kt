@@ -56,7 +56,8 @@ class BookUnreadable(val book: BookEpub, cause: Throwable? = null) : IOException
 /**
  * El archivo de una copia de seguridad (docs/12): un ZIP con la base de datos, las portadas de las colecciones, las letras
  * importadas, los ajustes y las notas en Markdown. El manifiesto lleva la huella de cada archivo, para comprobarla. Los
- * libros, si los lleva, van al final: lo demás se puede leer sin recorrerlos.
+ * libros, si los lleva, van al final: lo demás se puede leer sin recorrerlos. Con contraseña, ese ZIP va cifrado dentro de
+ * otro, que solo deja ver cuándo se hizo y cuántos libros lleva.
  */
 class BackupArchive @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -69,8 +70,9 @@ class BackupArchive @Inject constructor(
     /**
      * Escribe la copia en [output]. Se puede cancelar en cualquier momento; quien llama borra lo escrito. [onBook] recibe el
      * número de cada libro al empezarlo; si uno no se puede leer, lanza [BookUnreadable] y hay que empezar otra vez sin él.
+     * [key]: para cifrarla; null si no lleva contraseña.
      */
-    suspend fun write(output: OutputStream, books: List<BookEpub> = emptyList(), onBook: (Int) -> Unit = {}) = writing.withLock {
+    suspend fun write(output: OutputStream, books: List<BookEpub> = emptyList(), key: BackupKey? = null, onBook: (Int) -> Unit = {}) = writing.withLock {
         val work = File(context.cacheDir, "backup-work").apply { deleteRecursively(); mkdirs() }
         try {
             val copy = File(work, DATABASE)
@@ -89,7 +91,7 @@ class BackupArchive @Inject constructor(
             }
             val manifest = JSONObject()
                 .put("format", if (books.isEmpty()) FORMAT else FORMAT_WITH_BOOKS)
-                .put("app", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
+                .put("app", appVersion())
                 .put("schema", content.schema)
                 .put("createdAt", Instant.now().toString())
                 .put("counts", JSONObject(content.counts + ("fonts" to fonts.size)))
@@ -98,7 +100,7 @@ class BackupArchive @Inject constructor(
                 manifest.put(BOOKS, JSONArray(books.map { JSONObject().put("hash", it.hash).put("name", it.name).put("size", it.size) }))
             }
 
-            ZipOutputStream(output.buffered(BUFFER)).use { zip ->
+            ZipOutputStream((if (key == null) output else sealed(output, key, books.size)).buffered(BUFFER)).use { zip ->
                 // El primero, para poder leerlo sin recorrer el resto.
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 zip.write(manifest.toString(2).toByteArray())
@@ -120,6 +122,27 @@ class BackupArchive @Inject constructor(
         } finally {
             work.deleteRecursively()
         }
+    }
+
+    private fun appVersion() = context.packageManager.getPackageInfo(context.packageName, 0).versionName
+
+    /** El ZIP de fuera de una copia con contraseña; lo que se escriba va cifrado dentro. */
+    private fun sealed(output: OutputStream, key: BackupKey, books: Int): OutputStream {
+        val lock = BackupLock.of(key)
+        val manifest = JSONObject()
+            .put("format", FORMAT_ENCRYPTED)
+            .put("app", appVersion())
+            .put("createdAt", Instant.now().toString())
+            .put(BOOK_COUNT, books)
+            .put(LOCK, lock.json())
+        val zip = ZipOutputStream(output.buffered(BUFFER))
+        zip.putNextEntry(ZipEntry(MANIFEST))
+        zip.write(manifest.toString(2).toByteArray())
+        zip.closeEntry()
+        // Lo cifrado no se puede comprimir.
+        zip.setLevel(Deflater.NO_COMPRESSION)
+        zip.putNextEntry(ZipEntry(SEALED))
+        return lock.seal(zip, key)
     }
 
     /** Distingue no poder leer el libro de no poder escribir la copia. */
@@ -175,7 +198,9 @@ class BackupArchive @Inject constructor(
         private const val FORMAT = 1
 
         /** Las que llevan libros: una versión que no los conoce pide actualizar, en vez de dejarlos fuera sin decirlo. */
-        const val FORMAT_WITH_BOOKS = 2
+        private const val FORMAT_WITH_BOOKS = 2
+        private const val FORMAT_ENCRYPTED = 3
+        const val NEWEST_FORMAT = FORMAT_ENCRYPTED
         private const val MANIFEST = "manifest.json"
         const val DATABASE = "atril.db"
         const val SETTINGS = "settings.json"
@@ -183,6 +208,9 @@ class BackupArchive @Inject constructor(
         const val COVERS = "collection-covers"
         const val FONTS = "fonts"
         private const val BOOKS = "books"
+        private const val BOOK_COUNT = "bookCount"
+        private const val LOCK = "encryption"
+        private const val SEALED = "copia.cifrada"
         private const val BUFFER = 64 * 1024
 
         /** Los únicos nombres que puede llevar una copia: ninguno sale de su carpeta al extraerlo. */
@@ -207,6 +235,21 @@ class BackupArchive @Inject constructor(
             Log.w(TAG, "El manifiesto de la copia no es válido", e)
             null
         }
+
+        /** null si la copia no tiene contraseña. */
+        internal fun lock(manifest: JSONObject): BackupLock? = manifest.optJSONObject(LOCK)?.let(BackupLock::from)
+
+        /** La copia de [input] ya descifrada con [key], o tal cual si es null. Lo demás la lee como si no tuviera contraseña. */
+        fun content(input: InputStream, key: BackupKey?): InputStream {
+            if (key == null) return input
+            val zip = ZipInputStream(input.buffered(BUFFER))
+            val lock = manifest(zip)?.let(::lock)
+            if (lock == null || zip.nextEntry?.name != SEALED) throw IOException("La copia cifrada no está completa")
+            return lock.open(zip, key)
+        }
+
+        /** Cuántos libros lleva una copia, también si tiene contraseña. */
+        fun bookCount(manifest: JSONObject): Int = manifest.optInt(BOOK_COUNT, books(manifest).size)
 
         /** Los libros que lleva una copia, según su manifiesto. */
         fun books(manifest: JSONObject): List<BookEpub> = manifest.optJSONArray(BOOKS)?.let { list ->

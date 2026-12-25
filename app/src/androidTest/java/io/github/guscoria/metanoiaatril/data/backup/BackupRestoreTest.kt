@@ -122,7 +122,7 @@ class BackupRestoreTest {
 
         fun names(folder: String) = File(context.filesDir, folder).list().orEmpty().sorted()
 
-        suspend fun open(file: File = zip) = restore.open(Uri.fromFile(file))
+        suspend fun open(file: File = zip, password: String? = null) = restore.open(Uri.fromFile(file), password)
 
         suspend fun apply(backup: OpenedBackup, recover: Boolean = false, settings: Boolean = false, fromCopy: Set<String> = emptySet()): RestoreNotice? {
             restore.restore(backup, recover, settings, fromCopy)
@@ -489,6 +489,71 @@ class BackupRestoreTest {
         // Cortada: los datos valen y dice que faltan libros.
         zip.writeBytes(good.copyOf(good.size - 1500))
         assertNotNull(new.open())
+    }
+
+    @Test
+    fun unaCopiaConContrasenaSoloSeAbreConLaSuya() = runBlocking {
+        old.useFolder()
+        old.addBook("Marianela")
+        old.backups.setPassword("mi contraseña")
+        assertEquals(BackupNotice.Created(), old.backUpBooks())
+        val copy = requireNotNull(old.backups.folder.first().copies).single()
+        assertEquals(1 to true, copy.books to copy.encrypted)
+        // Por fuera, ni el título ni los nombres de lo que lleva.
+        val raw = zip.readBytes().toString(Charsets.ISO_8859_1)
+        listOf("Marianela", "atril.db", "books/").forEach { assertTrue(it, it !in raw) }
+
+        // Este Atril la recuerda, también si la app se cierra.
+        assertNotNull(old.open())
+        new.useFolder()
+        val uri = Uri.fromFile(zip)
+        listOf(null to false, "otra" to true).forEach { (password, wrong) ->
+            assertNull(new.open(password = password))
+            assertEquals(RestoreNotice.Locked(uri, wrong), new.restore.notice.value)
+            new.restore.dismissNotice()
+        }
+        val backup = requireNotNull(new.open(password = "mi contraseña"))
+        assertEquals(RestoreNotice.Restored(unavailable = 0, books = 1), new.apply(backup, settings = true))
+        assertEquals(listOf("Marianela"), new.titlesWithFile())
+        // Escribirla para restaurar no la pone en este teléfono.
+        assertEquals(false, new.backups.hasPassword.first())
+
+        // Al cambiarla, la copia conserva la suya.
+        old.backups.setPassword("nueva")
+        assertNull(old.open())
+        assertEquals(RestoreNotice.Locked(uri, wrong = false), old.restore.notice.value)
+        old.restore.dismissNotice()
+        assertNotNull(old.open(password = "mi contraseña"))
+        old.backups.setPassword(null)
+        assertNull(old.open(password = "nueva"))
+        old.restore.dismissNotice()
+
+        // Cortada: con la contraseña buena, dice que está dañada.
+        zip.writeBytes(zip.readBytes().copyOf(2000))
+        assertNull(old.open(password = "mi contraseña"))
+        assertEquals(RestoreNotice.Failure.NOT_VALID, old.restore.notice.value)
+    }
+
+    @Test
+    fun unaCopiaConContrasenaDeOtroSitioSeGuardaCifrada() = runBlocking {
+        old.useFolder()
+        old.fill()
+        old.backups.setPassword("clave")
+        // La clave no puede ir dentro de una copia.
+        val key = requireNotNull(old.storage.backupKey.first()).encoded()
+        assertTrue(key.substringAfterLast(':') !in BackupArchive.settingsJson(old.store.data.first()).toString())
+        old.backups.create()
+        old.backups.creating.first { !it }
+        File(old.shared, "respaldos").listFiles().orEmpty().single().copyTo(zip)
+
+        new.useFolder()
+        val restored = new.apply(requireNotNull(new.open(password = "clave"))) as RestoreNotice.Restored
+        assertTrue(restored.kept)
+        assertEquals(old.dao.read().notes.map { it.id }.toSet(), new.dao.read().notes.map { it.id }.toSet())
+        val kept = File(new.shared, "respaldos").listFiles().orEmpty().single()
+        assertTrue(kept.readBytes().contentEquals(zip.readBytes()))
+        // La copia protectora es interna: se puede deshacer sin contraseña.
+        assertEquals(RestoreNotice.Undone, new.undo())
     }
 
     private suspend fun Phone.fill() {

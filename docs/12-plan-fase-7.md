@@ -1,7 +1,7 @@
 # Fase 7: copias de seguridad
 
 Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`, §5. Este documento manda donde difieran.
-**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26. Etapa 4 hecha en la 0.3.36.
+**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26. Etapa 4 hecha en la 0.3.36. Etapa 5 hecha en la 0.3.37.
 
 ## Decisiones confirmadas (usuario, 2026-12-23)
 
@@ -25,6 +25,17 @@ Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`,
 - La fecha se ve sin contraseña, para la lista; la vista previa la pide.
 - Sin contraseña, un texto recuerda que quien tenga el archivo puede leer las notas.
 - Cifrado de Android (AES-GCM, con la clave derivada de la contraseña por PBKDF2), sin biblioteca nueva.
+
+### Resultado (0.3.37, 2026-12-24)
+
+- **El archivo:** sigue siendo un ZIP con el mismo nombre. Por fuera solo se ve cuándo se hizo, con qué versión y cuántos libros lleva; dentro, `copia.cifrada` es la copia de siempre, cifrada entera, también los libros. Lleva el formato 3: una versión anterior pide actualizar.
+- **El cifrado** (`BackupLock`): AES-GCM de 256 bits por bloques de 64 kB. El de Android no entrega nada hasta comprobar el final, y una copia con libros no cabe en memoria. Cada bloque lleva su número y si es el último: cambiar, quitar, reordenar o cortar se nota. Cada copia tiene su propia clave.
+- **Lo que recuerda Atril** no es la contraseña, sino la clave que sale de ella (PBKDF2 con SHA-256, 600 000 vueltas). Está en los ajustes privados de la app, sin cifrar, junto a las notas que protege; nunca sale en una copia.
+- **Al restaurar,** solo pregunta si la copia no se abre con la contraseña puesta en este Atril. Escribirla ahí no la pone para las copias nuevas.
+- **Cambiarla o quitarla** no pide la anterior: quien ya puede abrir Atril ya puede leer las notas. Atril deja de recordar la anterior, y lo avisa al quitarla.
+- **Límite conocido:** no se exige una longitud mínima. Una contraseña corta se puede adivinar probando.
+
+**Verificación:** 126 pruebas unitarias y 93 instrumentadas (5 nuevas); lint sin errores. APK firmado, en el emulador (API 37): actualizar desde la 0.3.36, poner la contraseña, crear con y sin libros, restaurar en un Atril vacío con una contraseña mala y con la buena, la 0.3.36 ante una copia cifrada (pide actualizar) y letra al 200 %. Con unos 300 libros y 1 GB: 56 s en crearla (35 s sin contraseña) y 36 s en restaurarla. **Sin probar:** tarjeta SD, Android 10 a 16 y el tiempo en un teléfono real.
 
 ## Contenido de la copia (hecho en la etapa 1)
 
@@ -53,7 +64,7 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). **Hecha en la 0.3.23.** |
 | 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
 | 4 | **Copias con los libros.** Plan aprobado el 2026-12-24, al final de este documento. **Hecha en la 0.3.36** para las manuales; pruebas del teléfono 176 a 184 pasadas (usuario, 2026-12-24). |
-| 5 | **Contraseña opcional.** |
+| 5 | **Contraseña opcional.** **Hecha en la 0.3.37;** pruebas del teléfono 185 a 192 pasadas (usuario, 2026-12-24). |
 | 6 | **Automáticas** e informe de actividad (RF-BCK-012). También con los libros, si el interruptor está encendido (L-3). |
 
 La maqueta ya recoge las seis (`diseno/atril-aves.html`, «Ajustes y copias»). «Marcadores» no sale hasta la Fase 6.

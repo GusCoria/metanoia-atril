@@ -386,7 +386,22 @@
         <item quantity="many">Con %1$d libros · %2$s</item>
         <item quantity="other">Con %1$d libros · %2$s</item>
     </plurals>
-    <string name="backup_not_encrypted">Sin contraseña: quien tenga el archivo puede leer tus notas.</string>
+    <string name="backup_not_encrypted">Sin contraseña: quien tenga el archivo puede leer tus notas</string>
+    <string name="backup_password">Contraseña</string>
+    <string name="backup_password_on">Puesta: hará falta para abrir las copias nuevas en otro teléfono</string>
+    <string name="backup_password_new_title">Poner contraseña</string>
+    <string name="backup_password_change_title">Cambiar contraseña</string>
+    <string name="backup_password_repeat">Repetir contraseña</string>
+    <string name="backup_password_different">No coinciden</string>
+    <string name="backup_password_warning">Si la olvidas, las copias hechas con ella no se podrán abrir. Las que ya tienes no cambian.</string>
+    <string name="backup_password_set">Poner</string>
+    <string name="backup_password_change">Cambiar</string>
+    <string name="backup_password_change_detail">Las copias que ya tienes conservan la suya</string>
+    <string name="backup_password_remove">Quitar</string>
+    <string name="backup_password_remove_detail">Las copias nuevas se harán sin contraseña</string>
+    <string name="backup_password_remove_title">¿Quitar la contraseña?</string>
+    <string name="backup_password_remove_text">Las copias nuevas se harán sin ella. Las que ya tienes la conservan, y Atril dejará de recordarla: tendrás que escribirla para restaurarlas.</string>
+    <string name="backup_with_password">Con contraseña · %1$s</string>
     <string name="backup_create">Crear copia ahora</string>
     <string name="backup_creating">Creando y comprobando la copia…</string>
     <string name="backup_creating_title">Creando la copia</string>
@@ -406,6 +421,7 @@
     <string name="backup_options">Opciones de la copia</string>
     <string name="backup_share">Compartir</string>
     <string name="backup_share_detail">Quien la reciba podrá leer tus notas</string>
+    <string name="backup_share_encrypted">Para abrirla hará falta su contraseña</string>
     <string name="backup_delete">Eliminar</string>
     <string name="backup_delete_detail">Se borra de la carpeta</string>
     <string name="backup_delete_title">¿Eliminar esta copia?</string>
@@ -421,6 +437,10 @@
 
     <!-- Restaurar una copia (docs/12, etapa 3) -->
     <string name="restore_title">Restaurar una copia</string>
+    <string name="restore_password_title">Esta copia tiene contraseña</string>
+    <string name="restore_password_text">Escribe la que tenía cuando se hizo.</string>
+    <string name="restore_password_wrong">No es la contraseña de esta copia</string>
+    <string name="restore_password_open">Abrir</string>
     <string name="restore_detail">Se combina con lo que tienes</string>
     <string name="restore_action">Restaurar</string>
     <string name="restore_in_folder">En la carpeta</string>

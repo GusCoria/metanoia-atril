@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.guscoria.metanoiaatril.data.backup.BackupKey
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
@@ -67,6 +68,14 @@ class StorageSettings @Inject constructor(
         dataStore.edit { it[BACKUP_BOOKS] = include }
     }
 
+    /** La de las copias de seguridad con contraseña; null si no tienen (docs/12, C-6). */
+    // shortcut: va sin cifrar, junto a las notas que protege; si la app guarda algo más secreto, usar el almacén de claves de Android.
+    val backupKey: Flow<BackupKey?> = dataStore.data.map { it[BACKUP_KEY] }.distinctUntilChanged().map { it?.let(BackupKey::decode) }
+
+    suspend fun setBackupKey(key: BackupKey?) {
+        dataStore.edit { if (key == null) it.remove(BACKUP_KEY) else it[BACKUP_KEY] = key.encoded() }
+    }
+
     internal companion object {
         private val BOOKS_FOLDER_URI = stringPreferencesKey("atril_books_folder_uri")
         private val BACKUPS_FOLDER_URI = stringPreferencesKey("atril_backups_folder_uri")
@@ -76,6 +85,9 @@ class StorageSettings @Inject constructor(
 
         /** Depende del espacio de cada teléfono. */
         private val BACKUP_BOOKS = booleanPreferencesKey("atril_backup_books")
+
+        /** Nunca puede salir en una copia: la abriría. */
+        private val BACKUP_KEY = stringPreferencesKey("atril_backup_key")
 
         /** Las carpetas de antes de la 0.3.28. La de copias solo sirve para ofrecer moverlas (K-5). */
         val OLD_BOOKS_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
@@ -89,6 +101,7 @@ class StorageSettings @Inject constructor(
             FOLDER_POSTPONED,
             LEFTOVERS_ASKED,
             BACKUP_BOOKS,
+            BACKUP_KEY,
             OLD_BOOKS_TREE_URI,
             OLD_BACKUP_TREE_URI,
         )

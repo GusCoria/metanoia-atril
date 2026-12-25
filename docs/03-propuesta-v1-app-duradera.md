@@ -75,7 +75,7 @@ Con copias de **solo datos**, pesan poco: las cadenas incrementales dejan de jus
 7. **Automáticas:** tarea periódica que comprueba si la última copia es anterior al mes actual; últimas 4; almacenamiento privado más **copia opcional en carpeta SAF** (lo privado se borra al desinstalar).
 8. **Manuales:** sin límite, en la carpeta externa elegida; compartir con el menú Compartir si el usuario lo desea.
 9. **Secciones del módulo:** Automáticas, Manuales, Restaurar, Informe de actividad (se elimina "Cadenas importadas"; "importar copia" pasa a ser una acción de Restaurar).
-10. Sin contraseña (RF-BCK-001).
+10. Contraseña opcional desde la 0.3.37 (cambia RF-BCK-001; `12`).
 
 ## 6. Pila tecnológica gratuita (Propuesta, sin confirmar)
 | Área | Elección | Nota de durabilidad |

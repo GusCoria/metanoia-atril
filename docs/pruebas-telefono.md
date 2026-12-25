@@ -359,3 +359,14 @@ Copias de seguridad con los libros (`12`, última sección). Se instala encima d
 182. Justo después, «Deshacer la última restauración»: el libro que volvió sigue en la biblioteca, sin progreso, y se abre. Los demás siguen igual.
 183. Con dos o tres libros borrados así, restaurar y cancelar a la mitad (con pocos libros puede no dar tiempo). Dice cuántos se guardaron; al restaurar otra vez, sigue con los que faltan, sin repetir ninguno.
 184. Tocar la copia con libros › «Compartir» y enviarla a Drive o a la computadora: llega completa. Muchas apps de mensajes no aceptan archivos tan grandes. Si tienes otro teléfono: abrirla ahí con «Restaurar una copia» › «Elegir un archivo»; llegan los libros con su progreso.
+
+## Cambios del APK 0.3.37 (pasaron, usuario, 2026-12-24)
+Contraseña opcional para las copias de seguridad (`12`, «Contraseña»). Se instala encima de la 0.3.29 o posterior, sin borrar nada. Para las pruebas, usar una contraseña fácil de recordar.
+185. Ajustes › Copias de seguridad: la fila «Contraseña» dice «Sin contraseña: quien tenga el archivo puede leer tus notas». Tocarla: pide la contraseña dos veces. Si no son iguales sale «No coinciden» y «Poner» no se puede pulsar.
+186. Ponerla y crear una copia: en la lista sale «Con contraseña». Las copias de antes siguen sin ella. Probar también con «Incluir los libros» encendido.
+187. Restaurar esa copia en el mismo teléfono: no pide la contraseña, porque Atril la recuerda. Cerrar Atril, abrirlo y repetir: tampoco la pide.
+188. Tocar «Contraseña» › «Cambiar» y poner otra. Al restaurar la copia de la prueba 186, pide la contraseña. Con una mala dice «No es la contraseña de esta copia»; con la suya, se abre la vista previa.
+189. Tocar «Contraseña» › «Quitar»: avisa de que las copias que ya tienes conservan la suya. Crear una copia: sale sin «Con contraseña».
+190. Restaurar una copia de antes, sin contraseña: funciona como siempre.
+191. Tocar una copia con contraseña › «Compartir»: debajo dice «Para abrirla hará falta su contraseña». Al abrir el archivo en la computadora no se ven tus notas ni tus libros.
+192. Si tienes otro teléfono con la 0.3.37: restaurar ahí la copia con «Elegir un archivo». Pide la contraseña y, al escribirla, llega todo.

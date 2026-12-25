@@ -65,6 +65,8 @@ class OpenedBackup internal constructor(
     /** Las huellas de los libros de la biblioteca que ya tienen aquí su archivo. Vacío si la copia no lleva libros. */
     val present: Set<String>,
     internal val uri: Uri,
+    /** Con la que se abre; null si no tiene contraseña. */
+    internal val key: BackupKey?,
     internal val fonts: List<File>,
     internal val settings: Preferences,
     internal val readerSettings: ReaderSettings,
@@ -81,6 +83,9 @@ sealed interface RestoreNotice {
     data class Restored(val unavailable: Int, val kept: Boolean = true, val books: Int = 0, val stopped: BooksStopped? = null) : RestoreNotice
 
     data object Undone : RestoreNotice
+
+    /** La copia de [uri] tiene contraseña y no es la de este Atril. [wrong]: la que se escribió no la abre. */
+    data class Locked(val uri: Uri, val wrong: Boolean) : RestoreNotice
 
     enum class Failure : RestoreNotice { NOT_READ, NOT_VALID, NEWER, NO_SPACE, NOT_RESTORED }
 }
@@ -139,9 +144,12 @@ class BackupRestore @Inject constructor(
         _notice.value = null
     }
 
-    /** Comprueba y lee una copia, sin cambiar nada. Null si no se puede usar: [notice] dice por qué. */
-    suspend fun open(uri: Uri): OpenedBackup? = withContext(Dispatchers.IO) {
-        fun fail(reason: RestoreNotice.Failure): OpenedBackup? {
+    /**
+     * Comprueba y lee una copia, sin cambiar nada. Null si no se puede usar: [notice] dice por qué. [password]: solo hace falta
+     * si la copia tiene una distinta de la que recuerda Atril.
+     */
+    suspend fun open(uri: Uri, password: String? = null): OpenedBackup? = withContext(Dispatchers.IO) {
+        fun fail(reason: RestoreNotice): OpenedBackup? {
             _notice.value = reason
             return null
         }
@@ -149,18 +157,23 @@ class BackupRestore @Inject constructor(
         try {
             if (!files.isReadable(uri)) return@withContext fail(RestoreNotice.Failure.NOT_READ)
             // Antes de traerla entera: se puede elegir cualquier archivo, también un vídeo enorme.
-            val manifest = context.contentResolver.openInputStream(uri)?.use(BackupArchive::manifest)
-                ?: return@withContext fail(RestoreNotice.Failure.NOT_VALID)
-            if (manifest.getInt("format") > BackupArchive.FORMAT_WITH_BOOKS || manifest.getInt("schema") > database.openHelper.readableDatabase.version) {
-                return@withContext fail(RestoreNotice.Failure.NEWER)
+            val outer = files.open(uri)?.use(BackupArchive::manifest) ?: return@withContext fail(RestoreNotice.Failure.NOT_VALID)
+            if (outer.getInt("format") > BackupArchive.NEWEST_FORMAT) return@withContext fail(RestoreNotice.Failure.NEWER)
+            val key = BackupArchive.lock(outer)?.let { lock ->
+                storage.backupKey.first()?.takeIf(lock::opens)
+                    ?: password?.let { BackupKey.from(it, lock.salt, lock.iterations) }?.takeIf(lock::opens)
+                    ?: return@withContext fail(RestoreNotice.Locked(uri, wrong = password != null))
             }
+            val manifest = if (key == null) outer else files.open(uri)?.use { BackupArchive.manifest(BackupArchive.content(it, key)) }
+            manifest ?: return@withContext fail(RestoreNotice.Failure.NOT_VALID)
+            if (manifest.getInt("schema") > database.openHelper.readableDatabase.version) return@withContext fail(RestoreNotice.Failure.NEWER)
             val books = BackupArchive.books(manifest)
             val content = emptyWork()
             // Con libros puede ocupar cientos de megas: se lee donde está, y solo hasta el primero.
             val source = if (books.isEmpty()) opened().also { files.copyAndHash(uri, it) ?: return@withContext fail(RestoreNotice.Failure.NOT_READ) }.inputStream() else files.open(uri)
             source ?: return@withContext fail(RestoreNotice.Failure.NOT_READ)
-            if (!source.use { BackupArchive.isIntact(it, content) }) return@withContext fail(RestoreNotice.Failure.NOT_VALID)
-            read(content, uri, books, localTime(Instant.parse(manifest.getString("createdAt")).toEpochMilli()))
+            if (!source.use { BackupArchive.isIntact(BackupArchive.content(it, key), content) }) return@withContext fail(RestoreNotice.Failure.NOT_VALID)
+            read(content, uri, key, books, localTime(Instant.parse(manifest.getString("createdAt")).toEpochMilli()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -225,7 +238,7 @@ class BackupRestore @Inject constructor(
             val input = files.open(backup.uri) ?: throw IOException("La copia ya no se puede leer")
             var current = 0
             val complete = UntilCancelled(input).use { source ->
-                BackupArchive.readBooks(source, wanted) { epub, content ->
+                BackupArchive.readBooks(BackupArchive.content(source, backup.key), wanted) { epub, content ->
                     // Los pequeños pueden estar ya leídos.
                     if (booksCancelled) throw BooksCancelled()
                     _progress.value = BookProgress(++current, wanted.size)
@@ -332,7 +345,7 @@ class BackupRestore @Inject constructor(
         return File(work, "content").apply { mkdirs() }
     }
 
-    private suspend fun read(content: File, uri: Uri, books: List<BookEpub>, createdAt: LocalDateTime): OpenedBackup {
+    private suspend fun read(content: File, uri: Uri, key: BackupKey?, books: List<BookEpub>, createdAt: LocalDateTime): OpenedBackup {
         val covers = File(content, BackupArchive.COVERS)
         val data = readDatabase(content)
         val settings = readSettings(content)
@@ -349,6 +362,7 @@ class BackupRestore @Inject constructor(
             books = books,
             present = if (books.isEmpty()) emptySet() else here.books.filter { it.deletedAt == null && files.isReadable(it.fileUri.toUri()) }.map { it.contentHash }.toSet(),
             uri = uri,
+            key = key,
             fonts = File(content, BackupArchive.FONTS).listFiles().orEmpty().filter { fontExtension(it.head()) != null && isFont(it) }.sortedBy { it.name },
             settings = settings,
             readerSettings = ReaderSettingsRepository(store).settings.first(),

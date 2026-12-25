@@ -11,10 +11,14 @@ import io.github.guscoria.metanoiaatril.data.backup.BookProgress
 import io.github.guscoria.metanoiaatril.data.backup.BooksToBackUp
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+enum class PasswordStep { NONE, ASKING, SAVING }
 
 /** Ajustes > Copias de seguridad (docs/12). */
 @HiltViewModel
@@ -35,6 +39,31 @@ class BackupViewModel @Inject constructor(private val backups: BackupStore) : Vi
 
     fun setIncludeBooks(include: Boolean) {
         viewModelScope.launch { backups.setIncludeBooks(include) }
+    }
+
+    /** null hasta leerlo. */
+    val hasPassword: StateFlow<Boolean?> = backups.hasPassword.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
+    private val _password = MutableStateFlow(PasswordStep.NONE)
+
+    /** La ventana de la contraseña. */
+    val password: StateFlow<PasswordStep> = _password.asStateFlow()
+
+    fun askPassword(ask: Boolean) {
+        _password.value = if (ask) PasswordStep.ASKING else PasswordStep.NONE
+    }
+
+    /** La ventana sigue abierta hasta que está puesta: así no se crea antes una copia sin ella. */
+    fun setPassword(password: String) {
+        if (!_password.compareAndSet(PasswordStep.ASKING, PasswordStep.SAVING)) return
+        viewModelScope.launch {
+            backups.setPassword(password)
+            _password.value = PasswordStep.NONE
+        }
+    }
+
+    fun removePassword() {
+        viewModelScope.launch { backups.setPassword(null) }
     }
 
     val notice: StateFlow<BackupNotice?> = backups.notice

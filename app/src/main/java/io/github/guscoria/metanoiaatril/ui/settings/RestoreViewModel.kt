@@ -81,11 +81,12 @@ class RestoreViewModel @Inject constructor(backups: BackupStore, private val res
     private val _plan = MutableStateFlow<RestorePlan?>(null)
     val plan: StateFlow<RestorePlan?> = _plan.asStateFlow()
 
-    fun open(uri: Uri) {
+    /** [password]: la que se ha escrito para una copia que la pide. */
+    fun open(uri: Uri, password: String? = null) {
         if (!_opening.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
-                val backup = restore.open(uri) ?: return@launch
+                val backup = restore.open(uri, password) ?: return@launch
                 _plan.value = withContext(Dispatchers.Default) {
                     val now = System.currentTimeMillis()
                     RestorePlan(

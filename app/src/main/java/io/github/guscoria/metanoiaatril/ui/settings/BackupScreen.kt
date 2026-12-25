@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
@@ -55,6 +60,7 @@ import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
 import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.library.Option
+import io.github.guscoria.metanoiaatril.ui.library.OptionsSheet
 import io.github.guscoria.metanoiaatril.ui.newSharedFile
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.Label
@@ -76,8 +82,12 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val includeBooks by viewModel.includeBooks.collectAsStateWithLifecycle()
     val books by viewModel.books.collectAsStateWithLifecycle()
+    val hasPassword by viewModel.hasPassword.collectAsStateWithLifecycle()
+    val passwordStep by viewModel.password.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     var optionsFor by remember { mutableStateOf<BackupFile?>(null) }
+    var passwordOptions by rememberSaveable { mutableStateOf(false) }
+    var removingPassword by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<BackupFile?>(null) }
     val create = rememberWithFolder(action = viewModel::create)
 
@@ -121,8 +131,12 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                     }
                     SwitchEntry(R.drawable.ic_book, R.string.backup_books, detail ?: stringResource(R.string.backup_books_counting), include, viewModel::setIncludeBooks)
                 }
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Detail(R.string.backup_not_encrypted)
+                hasPassword?.let { has ->
+                    SettingsEntry(R.drawable.ic_settings, R.string.backup_password, stringResource(if (has) R.string.backup_password_on else R.string.backup_not_encrypted)) {
+                        if (has) passwordOptions = true else viewModel.askPassword(true)
+                    }
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (creating && progress == null) {
                         Creating(onCancel = viewModel::cancel)
                     } else {
@@ -165,6 +179,28 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
         }
     }
 
+    if (passwordStep != PasswordStep.NONE) {
+        NewPasswordDialog(changing = hasPassword == true, saving = passwordStep == PasswordStep.SAVING, viewModel::setPassword, onDismiss = { viewModel.askPassword(false) })
+    }
+    if (passwordOptions) {
+        PasswordOptionsSheet(onChange = { viewModel.askPassword(true) }, onRemove = { removingPassword = true }, onDismiss = { passwordOptions = false })
+    }
+    if (removingPassword) {
+        AlertDialog(
+            onDismissRequest = { removingPassword = false },
+            title = { Text(stringResource(R.string.backup_password_remove_title)) },
+            text = { Text(stringResource(R.string.backup_password_remove_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removePassword()
+                        removingPassword = false
+                    },
+                ) { Text(stringResource(R.string.backup_password_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { removingPassword = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
     progress?.let { BooksDialog(it, onCancel = viewModel::cancel) }
     optionsFor?.let { copy ->
         CopyOptionsSheet(
@@ -217,6 +253,60 @@ private fun Creating(onCancel: () -> Unit) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
         }
+    }
+}
+
+/** [changing]: ya hay una, que conservan las copias hechas. */
+@Composable
+private fun NewPasswordDialog(changing: Boolean, saving: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    // Solo en memoria: lo que se guarda al girar el teléfono puede acabar en el disco.
+    var password by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
+    val different = repeated.isNotEmpty() && !password.startsWith(repeated)
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text(stringResource(if (changing) R.string.backup_password_change_title else R.string.backup_password_new_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PasswordField(password, { password = it }, R.string.backup_password, enabled = !saving)
+                PasswordField(repeated, { repeated = it }, R.string.backup_password_repeat, enabled = !saving, error = if (different) R.string.backup_password_different else null)
+                Text(stringResource(R.string.backup_password_warning))
+                if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(password) }, enabled = !saving && password.isNotEmpty() && password == repeated) {
+                Text(stringResource(if (changing) R.string.backup_password_change else R.string.backup_password_set))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+internal fun PasswordField(value: String, onChange: (String) -> Unit, @StringRes label: Int, enabled: Boolean = true, @StringRes error: Int? = null) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        enabled = enabled,
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(stringResource(it)) } },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+}
+
+@Composable
+private fun PasswordOptionsSheet(onChange: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    fun then(action: () -> Unit) = {
+        onDismiss()
+        action()
+    }
+    OptionsSheet(stringResource(R.string.backup_password), onDismiss) {
+        Option(R.drawable.ic_settings, stringResource(R.string.backup_password_change), stringResource(R.string.backup_password_change_detail), onClick = then(onChange))
+        Option(R.drawable.ic_delete, stringResource(R.string.backup_password_remove), stringResource(R.string.backup_password_remove_detail), onClick = then(onRemove))
     }
 }
 
@@ -280,7 +370,7 @@ private fun CopyOptionsSheet(copy: BackupFile, onShare: () -> Unit, onDelete: ()
                 Text(copy.sizeText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
-            Option(R.drawable.ic_share, stringResource(R.string.backup_share), stringResource(R.string.backup_share_detail), onClick = then(onShare))
+            Option(R.drawable.ic_share, stringResource(R.string.backup_share), stringResource(if (copy.encrypted) R.string.backup_share_encrypted else R.string.backup_share_detail), onClick = then(onShare))
             Option(R.drawable.ic_delete, stringResource(R.string.backup_delete), stringResource(R.string.backup_delete_detail), onClick = then(onDelete))
         }
     }
@@ -289,7 +379,8 @@ private fun CopyOptionsSheet(copy: BackupFile, onShare: () -> Unit, onDelete: ()
 @Composable
 private fun BackupFile.sizeText(): String {
     val size = Formatter.formatShortFileSize(LocalContext.current, size)
-    return if (books == 0) size else pluralStringResource(R.plurals.backup_with_books, books, books, size)
+    val content = if (books == 0) size else pluralStringResource(R.plurals.backup_with_books, books, books, size)
+    return if (encrypted) stringResource(R.string.backup_with_password, content) else content
 }
 
 /** Título y texto. */

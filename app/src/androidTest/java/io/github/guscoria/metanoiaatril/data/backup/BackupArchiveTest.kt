@@ -207,7 +207,8 @@ class BackupArchiveTest {
         store.create()
         store.cancel()
         store.creating.first { !it }
-        assertEquals(null, store.notice.value)
+        // Sin carpeta termina enseguida: puede acabar antes de que llegue la cancelación.
+        assertTrue(store.notice.value !is BackupNotice.Created)
         assertFalse(File(context.cacheDir, "backup.zip").exists() || File(context.cacheDir, "backup-work").exists())
     }
 

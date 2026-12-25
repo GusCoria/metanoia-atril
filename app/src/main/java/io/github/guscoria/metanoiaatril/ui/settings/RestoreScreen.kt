@@ -99,7 +99,7 @@ fun RestoreScreen(viewModel: RestoreViewModel, onBack: () -> Unit) {
         when {
             working -> progress?.let { SavingBooks(it, viewModel::cancelBooks, modifier) } ?: Progress(R.string.restore_working, modifier)
             opening -> Progress(R.string.restore_checking, modifier)
-            current == null -> Copies(folder?.copies.orEmpty(), keeps = folder?.uri != null, undoable, onUndo = { undoing = true }, onOpen = viewModel::open, modifier)
+            current == null -> Copies(folder?.copies.orEmpty(), keeps = folder?.uri != null, undoable, onUndo = { undoing = true }, onOpen = { viewModel.open(it) }, modifier)
             conflict == null -> Preview(current, undoable != null, viewModel, modifier)
             // Cada conflicto empieza arriba y con su versión más reciente marcada.
             else -> key(conflict.id) { ConflictChoice(conflict, current, viewModel, modifier) }
@@ -137,6 +137,14 @@ private fun Notice(viewModel: RestoreViewModel, snackbar: SnackbarHostState) {
     }
     val (title, text) = when (val current = notice) {
         null, RestoreNotice.Undone -> return
+        is RestoreNotice.Locked -> return CopyPasswordDialog(
+            current.wrong,
+            onOpen = {
+                viewModel.dismissNotice()
+                viewModel.open(current.uri, it)
+            },
+            onDismiss = viewModel::dismissNotice,
+        )
         is RestoreNotice.Restored -> R.string.restore_done_title to listOfNotNull(
             stringResource(R.string.restore_done),
             if (current.books > 0) pluralStringResource(R.plurals.restore_done_books, current.books, current.books) else null,
@@ -155,6 +163,23 @@ private fun Notice(viewModel: RestoreViewModel, snackbar: SnackbarHostState) {
         title = { Text(stringResource(title)) },
         text = { Text(text) },
         confirmButton = { TextButton(onClick = viewModel::dismissNotice) { Text(stringResource(R.string.action_close)) } },
+    )
+}
+
+@Composable
+private fun CopyPasswordDialog(wrong: Boolean, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.restore_password_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.restore_password_text))
+                PasswordField(password, { password = it }, R.string.backup_password, error = if (wrong && password.isEmpty()) R.string.restore_password_wrong else null)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onOpen(password) }, enabled = password.isNotEmpty()) { Text(stringResource(R.string.restore_password_open)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

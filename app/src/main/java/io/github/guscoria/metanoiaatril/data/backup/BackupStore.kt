@@ -53,9 +53,10 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 
-/** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. [books]: los que lleva con su archivo. */
-data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long, val books: Int)
+/** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. [books]: los que lleva con su archivo. [encrypted]: tiene contraseña. */
+data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long, val books: Int, val encrypted: Boolean)
 
 /** `respaldos`, en la carpeta de Atril, si ya existe. [copies]: de la más reciente a la más antigua; null si no se puede leer. */
 data class BackupFolder(val uri: Uri?, val copies: List<BackupFile>?)
@@ -104,14 +105,19 @@ class BackupStore @Inject constructor(
 
     suspend fun setIncludeBooks(include: Boolean) = settings.setBackupBooks(include)
 
+    val hasPassword: Flow<Boolean> = settings.backupKey.map { it != null }
+
+    /** Para las copias que se hagan desde ahora; null: sin contraseña. Las ya hechas conservan la suya. */
+    suspend fun setPassword(password: String?) = settings.setBackupKey(password?.let { withContext(Dispatchers.Default) { BackupKey.from(it) } })
+
     /** Solo se vuelve a calcular si cambia algún archivo: mira uno a uno todos los libros. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val books: Flow<BooksToBackUp> = bookDao.observeAll().map { books -> books.map { it.fileUri }.sorted() }.distinctUntilChanged()
         .mapLatest { uris -> uris.mapNotNull { files.size(it.toUri()) }.let { BooksToBackUp(it.size, it.sum()) } }
         .flowOn(Dispatchers.IO)
 
-    /** Cuántos libros lleva cada copia ya mirada: la lista se rehace a menudo y las copias no cambian. */
-    private val bookCounts = ConcurrentHashMap<Pair<Uri, Long>, Int>()
+    /** Cuántos libros lleva cada copia ya mirada y si tiene contraseña: la lista se rehace a menudo y las copias no cambian. */
+    private val looked = ConcurrentHashMap<Pair<Uri, Long>, Pair<Int, Boolean>>()
 
     private val _notice = MutableStateFlow<BackupNotice?>(null)
     val notice: StateFlow<BackupNotice?> = _notice.asStateFlow()
@@ -157,11 +163,12 @@ class BackupStore @Inject constructor(
     private suspend fun createNow(): BackupNotice {
         val folder = settings.folders.first()?.backups ?: return Failure.FOLDER_UNAVAILABLE
         return try {
-            if (!settings.backupBooks.first()) return create(folder, emptyList(), withoutFile = 0)
+            val key = settings.backupKey.first()
+            if (!settings.backupBooks.first()) return create(folder, emptyList(), key, withoutFile = 0)
             val all = bookDao.getAll().filter { it.deletedAt == null }
             if (all.isNotEmpty()) _progress.value = BookProgress(0, all.size)
             val books = all.mapNotNull(::epub)
-            if (books.sumOf { it.size } > MAX_BOOKS_BYTES) Failure.TOO_BIG else create(folder, books, withoutFile = all.size - books.size)
+            if (books.sumOf { it.size } > MAX_BOOKS_BYTES) Failure.TOO_BIG else create(folder, books, key, withoutFile = all.size - books.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -170,16 +177,16 @@ class BackupStore @Inject constructor(
         }
     }
 
-    private suspend fun create(folder: Uri, books: List<BookEpub>, withoutFile: Int): BackupNotice = try {
+    private suspend fun create(folder: Uri, books: List<BookEpub>, key: BackupKey?, withoutFile: Int): BackupNotice = try {
         val progress = if (books.isEmpty()) null else BookProgress(1, books.size)
         _progress.value = progress
         save(folder, backupName(LocalDateTime.now()), books.sumOf { it.size }, onWritten = { _progress.value = progress?.copy(current = books.size, checking = true) }) {
-            archive.write(it, books) { current -> _progress.value = progress?.copy(current = current) }
+            archive.write(it, books, key) { current -> _progress.value = progress?.copy(current = current) }
         } ?: BackupNotice.Created(withoutFile)
     } catch (e: BookUnreadable) {
         // Se movió o cambió por el camino. El manifiesto va al principio: hay que empezar otra vez, y de este van solo los datos.
         Log.w(TAG, "Un libro no se puede incluir en la copia", e)
-        create(folder, books - e.book, withoutFile + 1)
+        create(folder, books - e.book, key, withoutFile + 1)
     }
 
     private fun epub(book: BookEntity): BookEpub? {
@@ -291,11 +298,22 @@ class BackupStore @Inject constructor(
     }
 
     private fun list(folder: Uri): List<BackupFile>? = files.children(folder)
-        ?.mapNotNull { child -> backupDate(child.name)?.let { BackupFile(child.uri, child.name, it, child.size, books(child)) } }
+        ?.mapNotNull { child ->
+            backupDate(child.name)?.let { date ->
+                val (books, encrypted) = look(child)
+                BackupFile(child.uri, child.name, date, child.size, books, encrypted)
+            }
+        }
         ?.sortedByDescending { it.createdAt }
 
-    private fun books(copy: Child): Int = bookCounts.getOrPut(copy.uri to copy.size) {
-        files.open(copy.uri)?.use(BackupArchive::manifest)?.let(BackupArchive::books)?.size ?: 0
+    private fun look(copy: Child): Pair<Int, Boolean> = looked.getOrPut(copy.uri to copy.size) {
+        val manifest = files.open(copy.uri)?.use(BackupArchive::manifest)
+        try {
+            if (manifest == null) 0 to false else BackupArchive.bookCount(manifest) to (BackupArchive.lock(manifest) != null)
+        } catch (e: JSONException) {
+            Log.w(TAG, "El manifiesto de una copia no es válido", e)
+            0 to false
+        }
     }
 
     private companion object {
