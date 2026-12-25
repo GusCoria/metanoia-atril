@@ -285,6 +285,34 @@ fun DeleteBookDialog(book: BookEntity, onConfirm: (alsoExternal: Boolean) -> Uni
     )
 }
 
+/** Las mismas reglas que con un solo libro; dice cuántos archivos se borran siempre, por estar dentro de Atril (docs/11, K-6). */
+@Composable
+fun DeleteBooksDialog(books: List<BookEntity>, missing: Set<String>, onConfirm: (alsoExternal: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var alsoExternal by rememberSaveable { mutableStateOf(false) }
+    val inApp = books.count { it.storageLocation == StorageLocation.PRIVATE && it.hasFile(missing) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.library_delete_several, books.size, books.size)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.library_delete_several_detail))
+                if (books.any { it.storageLocation == StorageLocation.EXTERNAL }) {
+                    NameCheckRow(stringResource(R.string.library_delete_several_external), alsoExternal) { alsoExternal = it }
+                }
+                if (inApp > 0) {
+                    Text(
+                        pluralStringResource(R.plurals.library_delete_in_app, inApp, inApp),
+                        Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(alsoExternal) }) { Text(stringResource(R.string.library_delete_confirm)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
 /** Dónde está el archivo y a dónde moverlo (docs/11, U-1 y U-4). [onMoveToBooks]: null si ya está ahí. */
 @Composable
 fun MoveBookDialog(book: BookEntity, onMoveToBooks: (() -> Unit)?, onMove: (folder: Uri) -> Unit, onDismiss: () -> Unit) {

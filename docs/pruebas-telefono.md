@@ -338,3 +338,12 @@ Mover varios libros y traer a la carpeta lo que había antes (`11`, última secc
 167. Elegir esos tres y uno que siga en `libros`, y «Mover a libros»: dice «3 libros movidos.», porque el otro ya estaba ahí. Con libros que ya están todos en `libros`, no sale «Mover a libros».
 168. Mover muchos libros, o alguno muy grande, y pulsar «Cancelar»: termina el que está en curso y deja los demás donde estaban. Todos se abren.
 169. Mover un solo libro desde sus opciones › «Cambiar la ubicación del archivo»: funciona como antes.
+
+## Cambios del APK 0.3.35 (pasaron, usuario, 2026-12-24)
+Eliminar varios libros (`11`, última sección, etapa 4). Se instala encima de la 0.3.29 o posterior, sin borrar nada. No tiene «Deshacer»: usar libros que se puedan volver a importar y crear antes una copia de seguridad.
+170. Mantener pulsado un libro › «Seleccionar varios», elegir dos y tocar la papelera: «Eliminar 2 libros de la biblioteca», con la casilla «Borrar también los archivos de la carpeta» sin marcar. «Cancelar»: no cambia nada y siguen elegidos.
+171. «Eliminar» sin marcar la casilla: dice «2 libros eliminados.», salen de la biblioteca y de sus colecciones, y sus archivos siguen en la carpeta. Sus notas siguen en Mis notas.
+172. Importar › «Buscar libros nuevos»: esos dos salen con «Lo eliminaste de la biblioteca». Al añadirlos, vuelven con su progreso y sus resaltados, y pregunta por sus notas.
+173. Eliminar dos con la casilla marcada: sus archivos ya no están en la carpeta. Los demás libros siguen y se abren.
+174. Si algún libro sigue dentro de Atril (los que no moviste al preguntarlo la 0.3.34), elegirlo con otros: la ventana dice cuántos están dentro y que su archivo se borra siempre. Si no te queda ninguno, no se puede probar.
+175. Eliminar un solo libro desde sus opciones: funciona como antes. Nota: también se corrige que «¿Mover lo que ya tienes?» volviera a salir al girar el teléfono después de cerrarla sin responder.

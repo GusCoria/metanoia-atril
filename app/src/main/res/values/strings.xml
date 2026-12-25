@@ -25,6 +25,28 @@
     <string name="library_delete_external">Borrar también el archivo de la carpeta</string>
     <string name="library_delete_confirm">Eliminar</string>
     <string name="library_delete_file_failed">El libro se eliminó, pero no se pudo borrar su archivo.</string>
+    <plurals name="library_delete_several">
+        <item quantity="one">Eliminar %1$d libro de la biblioteca</item>
+        <item quantity="many">Eliminar %1$d libros de la biblioteca</item>
+        <item quantity="other">Eliminar %1$d libros de la biblioteca</item>
+    </plurals>
+    <string name="library_delete_several_detail">Saldrán de la biblioteca y de sus colecciones.\n\nTus notas se conservan. Si vuelves a importar los mismos archivos, recuperarás el progreso y los resaltados.</string>
+    <string name="library_delete_several_external">Borrar también los archivos de la carpeta</string>
+    <plurals name="library_delete_in_app">
+        <item quantity="one">%1$d está dentro de Atril: su archivo se borra siempre.</item>
+        <item quantity="many">%1$d están dentro de Atril: sus archivos se borran siempre.</item>
+        <item quantity="other">%1$d están dentro de Atril: sus archivos se borran siempre.</item>
+    </plurals>
+    <plurals name="library_deleted">
+        <item quantity="one">%1$d libro eliminado.</item>
+        <item quantity="many">%1$d libros eliminados.</item>
+        <item quantity="other">%1$d libros eliminados.</item>
+    </plurals>
+    <plurals name="library_delete_files_failed">
+        <item quantity="one">Los libros se eliminaron, pero no se pudo borrar %1$d archivo.</item>
+        <item quantity="many">Los libros se eliminaron, pero no se pudieron borrar %1$d archivos.</item>
+        <item quantity="other">Los libros se eliminaron, pero no se pudieron borrar %1$d archivos.</item>
+    </plurals>
     <string name="move_title">Cambiar la ubicación del archivo</string>
     <string name="move_detail">El archivo de «%1$s» está %2$s.\n\nAl elegir otro sitio se moverá ahí y se borrará del actual. Tu progreso y tus anotaciones no cambian.</string>
     <string name="move_from_app">dentro de Atril</string>

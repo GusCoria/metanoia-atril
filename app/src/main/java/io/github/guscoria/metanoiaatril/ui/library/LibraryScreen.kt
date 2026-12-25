@@ -131,6 +131,7 @@ fun LibraryScreen(
     BackHandler(enabled = selecting, onBack = viewModel::clearSelection)
     var choosingSelectionCollections by rememberSaveable { mutableStateOf(false) }
     var movingSelection by rememberSaveable { mutableStateOf(false) }
+    var deletingSelection by rememberSaveable { mutableStateOf(false) }
     val moveSelectionToBooks = rememberWithFolder {
         movingSelection = false
         viewModel.moveSelection(folder = null)
@@ -208,6 +209,9 @@ fun LibraryScreen(
                     }
                     IconButton(onClick = { movingSelection = true }) {
                         Icon(painterResource(R.drawable.ic_move), contentDescription = stringResource(R.string.move_title_several))
+                    }
+                    IconButton(onClick = { deletingSelection = true }) {
+                        Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.library_delete_confirm))
                     }
                 }
             } else if (searching) {
@@ -355,6 +359,16 @@ fun LibraryScreen(
             },
             onDismiss = { movingSelection = false },
         )
+    }
+    if (deletingSelection && selecting) {
+        val chosen = shelf.orEmpty().filter { it.id in selection }
+        val onConfirm = { alsoExternal: Boolean ->
+            deletingSelection = false
+            viewModel.deleteSelection(alsoExternal)
+        }
+        val onDismiss = { deletingSelection = false }
+        val only = chosen.singleOrNull()
+        if (only != null) DeleteBookDialog(only, onConfirm, onDismiss) else DeleteBooksDialog(chosen, missing, onConfirm, onDismiss)
     }
     if (choosingSelectionCollections) {
         CollectionsBatchDialog(

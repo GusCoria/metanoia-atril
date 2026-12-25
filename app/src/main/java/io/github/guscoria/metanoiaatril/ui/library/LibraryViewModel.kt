@@ -413,6 +413,18 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Como [deleteBook], con los libros elegidos (docs/11, K-6). */
+    fun deleteSelection(alsoExternal: Boolean) {
+        val chosen = takeSelection() ?: return
+        viewModelScope.launch {
+            importMutex.withLock {
+                // Si el archivo ya faltaba, no quedó nada por borrar.
+                val left = chosen.count { !repository.delete(it, alsoExternal) && it.hasFile(missing.value) }
+                _imported.value = if (left > 0) ImportedNotice(R.plurals.library_delete_files_failed, left) else ImportedNotice(R.plurals.library_deleted, chosen.size)
+            }
+        }
+    }
+
     private val _moving = MutableStateFlow<Moving?>(null)
 
     /** Se están moviendo archivos: mientras tanto no se puede abrir ningún libro. */
@@ -448,7 +460,11 @@ class LibraryViewModel @Inject constructor(
     /** Libros y copias de antes de tener la carpeta: se pregunta una sola vez si se mueven (docs/11, K-5). */
     val leftovers: StateFlow<Leftovers?> = _leftovers.asStateFlow()
 
+    private var leftoversPostponed = false
+
     fun findLeftovers() {
+        // Al girar la pantalla se vuelve a pedir.
+        if (leftoversPostponed) return
         viewModelScope.launch {
             if (storageSettings.leftoversAsked.first()) return@launch
             val folder = storageSettings.folders.first()?.books ?: return@launch
@@ -462,6 +478,7 @@ class LibraryViewModel @Inject constructor(
 
     /** Se cierra sin responder: vuelve a salir al abrir Atril otra vez. */
     fun postponeLeftovers() {
+        leftoversPostponed = true
         _leftovers.value = null
     }
 

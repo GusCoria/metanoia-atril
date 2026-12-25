@@ -567,7 +567,7 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 | 1 | **La carpeta. Hecha en la 0.3.28;** pruebas del teléfono 122 a 129 pasadas, la 130 (tarjeta SD) pendiente. Maqueta de las pantallas nuevas y comprobar desde Atril los selectores, crear `libros` y `respaldos`, y que el permiso siga tras reiniciar. Después: la pantalla de la primera vez («Crear carpeta», «Ya la tengo», «Ahora no»); importar guarda en `libros` y las copias en `respaldos`; el almacenamiento privado sale de Ajustes y de mover; aviso para crearla o elegirla otra vez si se borra o se pierde el permiso. | 0.3.28 |
 | 2 | **Hojas de opciones, libros parecidos y archivos que faltan.** **Hecha en la 0.3.29;** pruebas del teléfono 131 a 138 pasadas (usuario, 2026-12-24); de la 132 sale un cambio en RF-NOT-006, para la 0.3.30. Detalle en «Etapa 2», más abajo. | 0.3.29 |
 | 3 | **Mover varios.** **Hecha en la 0.3.34;** pruebas del teléfono 163 a 169 pasadas (usuario, 2026-12-24). «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.34 |
-| 4 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.35 |
+| 4 | **Eliminar varios.** **Hecha en la 0.3.35;** pruebas del teléfono 170 a 175 pasadas (usuario, 2026-12-24). «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.35 |
 
 Las 0.3.30 a 0.3.33 van entre la 2 y la 3: cambian las notas (`10`, tres últimas secciones), ordenan Ajustes y añaden el tamaño de la letra de la app (`08`, M-40 y M-41) (usuario, 2026-12-24).
 
@@ -655,3 +655,10 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 - El ajuste de que ya se preguntó no va en las copias de seguridad.
 
 **Verificación:** 83 pruebas instrumentadas, 6 de ellas nuevas (los que ya están en el destino, sin espacio, un archivo ilegible, cancelar, lo de antes y nada que preguntar), y las unitarias; lint sin errores. En el emulador (API 37), con los selectores reales: actualizar la 0.3.24 con tres libros dentro de Atril, cerrar la pregunta sin responder, moverlos, mover dos a otra carpeta y devolverlos. Con el APK firmado, encima de la 0.3.33: tres libros de 250 MB, con el avance y «Cancelar». **Sin probar:** mover copias de seguridad desde una carpeta real (solo con la de prueba), tarjeta SD y Android 10 a 16.
+
+### Resultado de la etapa 4 (0.3.35, 2026-12-24)
+
+- **Eliminar varios:** `LibraryViewModel.deleteSelection` repite `BookRepository.delete`, con las reglas de un solo libro (E-1 a E-4). Con uno elegido sale la ventana de siempre. Un aviso dice cuántos se eliminaron, o cuántos archivos no se pudieron borrar; el que ya faltaba no cuenta como fallo.
+- **Corregido de la etapa 3:** la pregunta de mover lo que ya hay, cerrada sin responder, volvía a salir al girar la pantalla.
+
+**Verificación:** 126 pruebas unitarias y 84 instrumentadas (1 nueva); lint sin errores. En el emulador (API 37): un libro en `libros` y otro dentro de Atril eliminados sin marcar la casilla, volver a añadir el que quedó en la carpeta, con su progreso, y letra al 200 %. **Sin probar:** tarjeta SD y Android 10 a 16.

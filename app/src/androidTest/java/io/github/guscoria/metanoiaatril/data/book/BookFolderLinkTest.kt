@@ -261,6 +261,29 @@ class BookFolderLinkTest {
     }
 
     @Test
+    fun eliminarVariosSoloBorraLosArchivosQueSeDigan() = runBlocking {
+        val books = listOf("Marianela", "Niebla", "Zalacaín", "La Regenta").map { linked(it) }
+        val own = File(dir, "privado.epub").apply { writeEpub("Pepita", "Autora", "Texto.") }
+        insert(own.inputStream().use(ContentHasher::hash), "Pepita")
+        dao.updateFile(dao.getAll().single { it.title == "Pepita" }.id, own.toUri().toString(), StorageLocation.PRIVATE)
+
+        // Sin la casilla: el de dentro de Atril se borra y el de la carpeta se queda.
+        withSelected(listOf(books[0], dao.getAll().single { it.title == "Pepita" })) { viewModel.deleteSelection(alsoExternal = false) }
+        assertEquals(ImportedNotice(R.plurals.library_deleted, 2), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        viewModel.onNoticeShown()
+        assertFalse(own.exists())
+        assertTrue(File(shared, "Marianela.epub").exists())
+
+        // Con la casilla: el que ya faltaba no cuenta como un fallo.
+        assertTrue(File(shared, "Zalacaín.epub").delete())
+        folder.refresh { _, _ -> }
+        withSelected(books.subList(1, 3)) { viewModel.deleteSelection(alsoExternal = true) }
+        assertEquals(ImportedNotice(R.plurals.library_deleted, 2), withTimeout(10_000) { viewModel.imported.first { it != null } })
+        assertEquals(listOf("La Regenta.epub", "Marianela.epub"), shared.list().orEmpty().sorted())
+        assertEquals(listOf("La Regenta"), withTimeout(10_000) { viewModel.books.first { it?.size == 1 } }?.map { it.title })
+    }
+
+    @Test
     fun loDeAntesSePreguntaUnaVezYSeMueve() = runBlocking {
         linked("Marianela")
         val own = File(dir, "privado.epub").apply { writeEpub("Niebla", "Autora", "Texto.") }
@@ -426,14 +449,16 @@ class BookFolderLinkTest {
         assertEquals(mapOf("Marianela" to 2, "Niebla" to 1, "La Regenta" to 2, "Nuevo" to 1), dao.getAll().groupingBy { it.title }.eachCount())
     }
 
-    /** Como en la pantalla: se eligen y se mueven. */
-    private suspend fun moveSelected(books: List<BookEntity>, folder: Uri) {
+    /** Como en la pantalla: se eligen y después se hace [action]. */
+    private suspend fun withSelected(books: List<BookEntity>, action: () -> Unit) {
         val watching = settingsScope.launch { viewModel.selection.collect {} }
         books.forEach { viewModel.toggleSelection(it.id) }
         withTimeout(10_000) { viewModel.selection.first { it.size == books.size } }
-        viewModel.moveSelection(folder)
+        action()
         watching.cancel()
     }
+
+    private suspend fun moveSelected(books: List<BookEntity>, folder: Uri) = withSelected(books) { viewModel.moveSelection(folder) }
 
     private suspend fun linked(title: String): BookEntity {
         restored(title)
