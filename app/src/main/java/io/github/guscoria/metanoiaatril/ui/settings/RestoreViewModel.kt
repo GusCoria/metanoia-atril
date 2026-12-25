@@ -8,6 +8,8 @@ import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.backup.BackupMerge
 import io.github.guscoria.metanoiaatril.data.backup.BackupRestore
 import io.github.guscoria.metanoiaatril.data.backup.BackupStore
+import io.github.guscoria.metanoiaatril.data.backup.BookEpub
+import io.github.guscoria.metanoiaatril.data.backup.BookProgress
 import io.github.guscoria.metanoiaatril.data.backup.Conflict
 import io.github.guscoria.metanoiaatril.data.backup.OpenedBackup
 import io.github.guscoria.metanoiaatril.data.backup.RestoreNotice
@@ -38,6 +40,19 @@ data class RestorePlan(
 ) {
     val merge get() = if (recover) withDeleted else withoutDeleted
     val conflict: Conflict? get() = step?.let(merge.conflicts::get)
+
+    /** Los libros que llegarán con su archivo; los que ya lo tienen aquí no se tocan (L-4). */
+    val arriving: List<BookEpub> get() = backup.books.filter { it.hash in merge.activeBooks && it.hash !in backup.present }
+
+    /** Los de la copia que ya tienen aquí su archivo. */
+    val alreadyHere: Int get() = backup.books.count { it.hash in backup.present }
+
+    /** Los que vuelven sin archivo, porque la copia tampoco lo lleva. */
+    val withoutFile: Int
+        get() {
+            val withFile = backup.books.map { it.hash }.toSet() + backup.present
+            return backup.data.books.count { it.deletedAt == null && it.contentHash in merge.activeBooks && it.contentHash !in withFile }
+        }
 }
 
 /** Ajustes > Copias de seguridad > Restaurar una copia (docs/12, etapa 3). */
@@ -50,6 +65,11 @@ class RestoreViewModel @Inject constructor(backups: BackupStore, private val res
     val undoable: StateFlow<LocalDateTime?> = restore.undoable.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
     val working: StateFlow<Boolean> = restore.working
+
+    /** Los libros que se están guardando, con los datos ya restaurados. */
+    val progress: StateFlow<BookProgress?> = restore.progress
+
+    fun cancelBooks() = restore.cancelBooks()
 
     val notice: StateFlow<RestoreNotice?> = restore.notice
 

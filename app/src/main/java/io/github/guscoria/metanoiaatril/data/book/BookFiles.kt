@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.system.ErrnoException
+import android.system.Os
 import android.system.OsConstants
 import android.util.Log
 import androidx.core.graphics.scale
@@ -19,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -98,14 +100,35 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
     }
 
     /** El archivo sigue existiendo y la app conserva el permiso para leerlo. */
-    fun isReadable(uri: Uri): Boolean = try {
-        context.contentResolver.openInputStream(uri)?.use { true } ?: false
+    fun isReadable(uri: Uri): Boolean = open(uri)?.use { true } ?: false
+
+    /** null si ya no existe o se perdió el permiso. */
+    fun open(uri: Uri): InputStream? = orNull { context.contentResolver.openInputStream(uri) }
+
+    /** Cuánto ocupa; null si no se puede leer. */
+    fun size(uri: Uri): Long? {
+        val size = orNull { context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }
+        // Algunos proveedores no lo saben: hay que leerlo.
+        return if (size != null && size < 0) orNull { open(uri)?.use { it.copyTo(ContentHasher.Nowhere) } } else size
+    }
+
+    /** Lo que queda libre donde está [document]; null si su proveedor no lo dice. */
+    fun freeSpace(document: Uri): Long? = try {
+        orNull { context.contentResolver.openFileDescriptor(document, "rw")?.use { file -> Os.fstatvfs(file.fileDescriptor).run { f_bavail * f_frsize } } }
+    } catch (e: ErrnoException) {
+        Log.w(TAG, "No se sabe cuánto espacio queda", e)
+        null
+    }
+
+    private inline fun <T> orNull(read: () -> T?): T? = try {
+        read()
     } catch (e: IOException) {
-        false
+        null
     } catch (e: SecurityException) {
-        false
+        null
     } catch (e: IllegalArgumentException) {
-        false
+        // Algunos proveedores responden así cuando el documento ya no existe.
+        null
     }
 
     /** Nombre visible del archivo; null si su proveedor no lo da. */
@@ -207,23 +230,26 @@ class BookFiles @Inject constructor(@param:ApplicationContext private val contex
     }
 
     /** Crea la carpeta [name] dentro de [parent]; null si no se pudo. */
-    fun createFolder(parent: Uri, name: String): Uri? = try {
-        DocumentsContract.createDocument(context.contentResolver, parent.asDocument(), Document.MIME_TYPE_DIR, name)
+    fun createFolder(parent: Uri, name: String): Uri? = createDocument(parent, name, Document.MIME_TYPE_DIR)
+
+    /** Crea [name], vacío, dentro de [parent]; null si no se pudo. */
+    fun createDocument(parent: Uri, name: String, mime: String): Uri? = try {
+        DocumentsContract.createDocument(context.contentResolver, parent.asDocument(), mime, name)
     } catch (e: IOException) {
-        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        Log.w(TAG, "No se pudo crear $name", e)
         null
     } catch (e: SecurityException) {
-        Log.w(TAG, "Sin permiso para crear la carpeta $name", e)
+        Log.w(TAG, "Sin permiso para crear $name", e)
         null
     } catch (e: IllegalArgumentException) {
-        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        Log.w(TAG, "No se pudo crear $name", e)
         null
     } catch (e: IllegalStateException) {
         // Así responde Android cuando no puede crearla en el disco.
-        Log.w(TAG, "No se pudo crear la carpeta $name", e)
+        Log.w(TAG, "No se pudo crear $name", e)
         null
     } catch (e: UnsupportedOperationException) {
-        Log.w(TAG, "El proveedor no permite crear carpetas", e)
+        Log.w(TAG, "El proveedor no permite crear $name", e)
         null
     }
 

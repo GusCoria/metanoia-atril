@@ -371,12 +371,32 @@
     <string name="backup_title">Copias de seguridad</string>
     <string name="backup_last">Última: %1$s</string>
     <string name="backup_empty">Aún no hay ninguna copia</string>
-    <string name="backup_content">Guardan tu progreso, notas, resaltados, colecciones con sus portadas, letras y ajustes. No guardan los EPUB.</string>
+    <string name="backup_content">Guardan tu progreso, notas, resaltados, colecciones con sus portadas, letras y ajustes.</string>
     <string name="backup_manual">Manuales</string>
     <string name="backup_folder">Carpeta</string>
+    <string name="backup_books">Incluir los libros</string>
+    <plurals name="backup_books_detail">
+        <item quantity="one">%1$d libro, %2$s más</item>
+        <item quantity="many">%1$d libros, %2$s más</item>
+        <item quantity="other">%1$d libros, %2$s más</item>
+    </plurals>
+    <string name="backup_books_counting">Calculando cuánto ocupan…</string>
+    <plurals name="backup_with_books">
+        <item quantity="one">Con %1$d libro · %2$s</item>
+        <item quantity="many">Con %1$d libros · %2$s</item>
+        <item quantity="other">Con %1$d libros · %2$s</item>
+    </plurals>
     <string name="backup_not_encrypted">Sin contraseña: quien tenga el archivo puede leer tus notas.</string>
     <string name="backup_create">Crear copia ahora</string>
     <string name="backup_creating">Creando y comprobando la copia…</string>
+    <string name="backup_creating_title">Creando la copia</string>
+    <string name="backup_preparing_books">Preparando los libros…</string>
+    <string name="backup_book_step">Libro %1$d de %2$d</string>
+    <plurals name="backup_created_without_file">
+        <item quantity="one">%1$d libro va sin su archivo, porque falta.</item>
+        <item quantity="many">%1$d libros van sin su archivo, porque falta.</item>
+        <item quantity="other">%1$d libros van sin su archivo, porque falta.</item>
+    </plurals>
     <string name="backup_created">Copia creada y comprobada</string>
     <plurals name="backup_total">
         <item quantity="one">%1$d copia, %2$s</item>
@@ -392,6 +412,7 @@
     <string name="backup_delete_text">La del %1$s se borrará de la carpeta y no se podrá recuperar. Tus datos en Atril no cambian.</string>
     <string name="backup_failed_title">No se creó la copia</string>
     <string name="backup_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
+    <string name="backup_failed_too_big">Los libros ocupan más de 4 GB y no caben en una sola copia. Apaga «Incluir los libros» y copia aparte la carpeta «libros».</string>
     <string name="backup_failed_folder">No se puede escribir en la carpeta. Quizá se movió o se borró. Vuelve a intentarlo.</string>
     <string name="backup_failed">Algo falló al guardarla. Vuelve a intentarlo.</string>
     <string name="backup_delete_failed_title">No se pudo eliminar la copia</string>
@@ -405,7 +426,7 @@
     <string name="restore_in_folder">En la carpeta</string>
     <string name="restore_pick_file">Elegir un archivo</string>
     <string name="restore_pick_file_detail">Si la copia está en otro sitio</string>
-    <string name="restore_pick_file_kept">Al restaurarla se guarda también en respaldos</string>
+    <string name="restore_pick_file_kept">Si no lleva los libros, al restaurarla se guarda también en respaldos</string>
     <string name="restore_not_kept">No se pudo guardar esta copia en respaldos.</string>
     <string name="restore_checking">Comprobando la copia…</string>
     <string name="restore_working">Restaurando…</string>
@@ -439,8 +460,25 @@
         <item quantity="many">%1$d libros quitados de colecciones</item>
         <item quantity="other">%1$d libros quitados de colecciones</item>
     </plurals>
+    <plurals name="restore_books_arriving">
+        <item quantity="one">%1$d libro llega con su archivo</item>
+        <item quantity="many">%1$d libros llegan con su archivo</item>
+        <item quantity="other">%1$d libros llegan con su archivo</item>
+    </plurals>
+    <string name="restore_books_none">No hace falta traer ningún archivo</string>
+    <string name="restore_books_where">%1$s, en la carpeta «libros».</string>
+    <plurals name="restore_books_here">
+        <item quantity="one">%1$d ya lo tienes.</item>
+        <item quantity="many">%1$d ya los tienes.</item>
+        <item quantity="other">%1$d ya los tienes.</item>
+    </plurals>
+    <plurals name="restore_books_without_file">
+        <item quantity="one">%1$d no estaba en la copia.</item>
+        <item quantity="many">%1$d no estaban en la copia.</item>
+        <item quantity="other">%1$d no estaban en la copia.</item>
+    </plurals>
     <string name="restore_settings_detail">Tema, letra, voces y márgenes de la copia</string>
-    <string name="restore_protective">Primero se guardará una copia de lo que tienes ahora.</string>
+    <string name="restore_protective">Primero se guardará una copia de tus datos de ahora, sin los libros.</string>
     <string name="restore_replaces_undo">Solo se puede deshacer la última restauración: la anterior ya no se podrá.</string>
     <string name="restore_conflict_title">Conflicto %1$d de %2$d</string>
     <string name="restore_conflict_here">En este dispositivo</string>
@@ -457,10 +495,19 @@
     <string name="restore_conflict_newest">Usar la más reciente en todos</string>
     <string name="restore_done_title">Copia restaurada</string>
     <string name="restore_done">Se combinó con lo que tenías. Si no es lo que esperabas, puedes deshacerlo aquí mismo.</string>
+    <plurals name="restore_done_books">
+        <item quantity="one">%1$d libro recuperó su archivo.</item>
+        <item quantity="many">%1$d libros recuperaron su archivo.</item>
+        <item quantity="other">%1$d libros recuperaron su archivo.</item>
+    </plurals>
+    <string name="restore_books_cancelled">Cancelaste antes de guardar todos los libros. Si restauras otra vez esta copia, seguirá con los que faltan.</string>
+    <string name="restore_books_no_space">No hay espacio para todos los libros. Libera espacio y restaura otra vez esta copia: seguirá con los que faltan.</string>
+    <string name="restore_books_folder">No se pudo escribir en la carpeta de Atril. Revísala y restaura otra vez esta copia: seguirá con los libros que faltan.</string>
+    <string name="restore_books_not_read">No se pudieron leer todos los libros de la copia: quizá está dañada o ya no está ahí.</string>
     <plurals name="restore_done_unavailable">
-        <item quantity="one">Falta el archivo de %1$d libro: las copias no los guardan. Impórtalo y seguirá donde iba.</item>
-        <item quantity="many">Falta el archivo de %1$d libros: las copias no los guardan. Impórtalos y seguirán donde iban.</item>
-        <item quantity="other">Falta el archivo de %1$d libros: las copias no los guardan. Impórtalos y seguirán donde iban.</item>
+        <item quantity="one">Falta el archivo de %1$d libro. Impórtalo y seguirá donde iba.</item>
+        <item quantity="many">Falta el archivo de %1$d libros. Impórtalos y seguirán donde iban.</item>
+        <item quantity="other">Falta el archivo de %1$d libros. Impórtalos y seguirán donde iban.</item>
     </plurals>
     <string name="restore_undo">Deshacer la última restauración</string>
     <string name="restore_undo_detail">%1$s. Se pierde lo que hayas hecho después</string>

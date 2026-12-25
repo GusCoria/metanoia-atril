@@ -5,13 +5,18 @@ import android.database.sqlite.SQLiteDatabase
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.BookFolder
+import io.github.guscoria.metanoiaatril.data.book.BookImporter
+import io.github.guscoria.metanoiaatril.data.book.BookMover
 import io.github.guscoria.metanoiaatril.data.book.ContentHasher
+import io.github.guscoria.metanoiaatril.data.book.epubFileName
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
@@ -23,9 +28,12 @@ import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
+import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -52,6 +60,11 @@ class OpenedBackup internal constructor(
     val createdAt: LocalDateTime,
     val data: Snapshot,
     val here: Snapshot,
+    /** Los que lleva con su archivo. */
+    val books: List<BookEpub>,
+    /** Las huellas de los libros de la biblioteca que ya tienen aquí su archivo. Vacío si la copia no lleva libros. */
+    val present: Set<String>,
+    internal val uri: Uri,
     internal val fonts: List<File>,
     internal val settings: Preferences,
     internal val readerSettings: ReaderSettings,
@@ -61,13 +74,19 @@ class OpenedBackup internal constructor(
 
 /** Lo último que pasó y el usuario aún no ha visto. */
 sealed interface RestoreNotice {
-    /** [unavailable]: libros de la biblioteca que no tienen su EPUB. [kept]: la copia está en `respaldos` (docs/11, K-4). */
-    data class Restored(val unavailable: Int, val kept: Boolean = true) : RestoreNotice
+    /**
+     * [unavailable]: libros de la biblioteca que no tienen su EPUB. [kept]: la copia está en `respaldos` (docs/11, K-4).
+     * [books]: los que recuperaron su archivo; [stopped]: por qué no siguió con los demás.
+     */
+    data class Restored(val unavailable: Int, val kept: Boolean = true, val books: Int = 0, val stopped: BooksStopped? = null) : RestoreNotice
 
     data object Undone : RestoreNotice
 
     enum class Failure : RestoreNotice { NOT_READ, NOT_VALID, NEWER, NO_SPACE, NOT_RESTORED }
 }
+
+/** Por qué se dejaron de guardar los libros de una copia. Los datos ya estaban restaurados (docs/12, L-5). */
+enum class BooksStopped { CANCELLED, NO_SPACE, FOLDER_UNAVAILABLE, NOT_READ }
 
 /**
  * Restaura una copia de seguridad (RF-BCK-008, docs/12): la combina con lo que hay, sin reemplazarlo. Antes guarda una
@@ -83,6 +102,10 @@ class BackupRestore @Inject constructor(
     private val files: BookFiles,
     private val fonts: FontStore,
     private val backups: BackupStore,
+    private val storage: StorageSettings,
+    private val folder: BookFolder,
+    private val mover: BookMover,
+    private val importer: BookImporter,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val work = File(context.cacheDir, "restore")
@@ -90,8 +113,20 @@ class BackupRestore @Inject constructor(
 
     private val _working = MutableStateFlow(false)
 
-    /** Se está restaurando o deshaciendo: ya no se puede cancelar. */
+    /** Se está restaurando o deshaciendo: solo se pueden cancelar los libros. */
     val working: StateFlow<Boolean> = _working.asStateFlow()
+
+    private val _progress = MutableStateFlow<BookProgress?>(null)
+
+    /** Los datos ya están y se guardan los libros. */
+    val progress: StateFlow<BookProgress?> = _progress.asStateFlow()
+
+    @Volatile
+    private var booksCancelled = false
+
+    fun cancelBooks() {
+        booksCancelled = true
+    }
 
     private val _notice = MutableStateFlow<RestoreNotice?>(null)
     val notice: StateFlow<RestoreNotice?> = _notice.asStateFlow()
@@ -116,14 +151,16 @@ class BackupRestore @Inject constructor(
             // Antes de traerla entera: se puede elegir cualquier archivo, también un vídeo enorme.
             val manifest = context.contentResolver.openInputStream(uri)?.use(BackupArchive::manifest)
                 ?: return@withContext fail(RestoreNotice.Failure.NOT_VALID)
-            if (manifest.getInt("format") > BackupArchive.FORMAT || manifest.getInt("schema") > database.openHelper.readableDatabase.version) {
+            if (manifest.getInt("format") > BackupArchive.FORMAT_WITH_BOOKS || manifest.getInt("schema") > database.openHelper.readableDatabase.version) {
                 return@withContext fail(RestoreNotice.Failure.NEWER)
             }
+            val books = BackupArchive.books(manifest)
             val content = emptyWork()
-            val file = opened()
-            files.copyAndHash(uri, file) ?: return@withContext fail(RestoreNotice.Failure.NOT_READ)
-            if (!BackupArchive.isIntact(file, content)) return@withContext fail(RestoreNotice.Failure.NOT_VALID)
-            read(content, localTime(Instant.parse(manifest.getString("createdAt")).toEpochMilli()))
+            // Con libros puede ocupar cientos de megas: se lee donde está, y solo hasta el primero.
+            val source = if (books.isEmpty()) opened().also { files.copyAndHash(uri, it) ?: return@withContext fail(RestoreNotice.Failure.NOT_READ) }.inputStream() else files.open(uri)
+            source ?: return@withContext fail(RestoreNotice.Failure.NOT_READ)
+            if (!source.use { BackupArchive.isIntact(it, content) }) return@withContext fail(RestoreNotice.Failure.NOT_VALID)
+            read(content, uri, books, localTime(Instant.parse(manifest.getString("createdAt")).toEpochMilli()))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -135,7 +172,8 @@ class BackupRestore @Inject constructor(
 
     /**
      * Combina [backup] con lo que hay: o entera, o no cambia nada. [recover]: también lo que se borró aquí hace menos de
-     * 30 días. [fromCopy]: conflictos en los que gana la copia. Sigue aunque se salga de la pantalla.
+     * 30 días. [fromCopy]: conflictos en los que gana la copia. Sigue aunque se salga de la pantalla. Después guarda los
+     * libros que falten, uno a uno: si no se puede con todos, los datos y los ya guardados se quedan (L-5).
      */
     fun restore(backup: OpenedBackup, recover: Boolean, withSettings: Boolean, fromCopy: Set<String>) = start {
         val before = File(work, "before.zip")
@@ -143,7 +181,7 @@ class BackupRestore @Inject constructor(
         check(BackupArchive.isIntact(before)) { "La copia protectora no está completa" }
 
         val added = mutableListOf<File>()
-        val unavailable = orUndoSettings(onFailure = { added.forEach(File::delete) }) {
+        orUndoSettings(onFailure = { added.forEach(File::delete) }) {
             val fontIds = addFonts(backup.fonts, added)
             val here = readerSettings.settings.first()
             database.withTransaction {
@@ -155,12 +193,79 @@ class BackupRestore @Inject constructor(
                 dao.write(merged.rows.copy(collections = collections))
                 if (withSettings) dataStore.edit { it += backup.settings }
                 readerSettings.update { restoredReaderSettings(here, backup.readerSettings, fontIds, withSettings) }
-                dao.books().count { it.deletedAt == null && !it.hasFile }
             }
         }
         // Solo ahora sustituye a la anterior: si algo hubiera fallado, aquella seguiría sirviendo.
         if (!before.renameTo(protective)) Log.e(TAG, "La restauración no se podrá deshacer")
-        RestoreNotice.Restored(unavailable, kept = backups.keep(opened(), backup.createdAt))
+        val (returned, stopped) = if (backup.books.isEmpty()) 0 to null else addBooks(backup)
+        RestoreNotice.Restored(
+            unavailable = database.backupDao().books().count { it.deletedAt == null && !it.hasFile },
+            // Con libros no se guarda otra vez: ocuparía lo mismo que los que acaba de traer (L-7).
+            kept = backup.books.isNotEmpty() || backups.keep(opened(), backup.createdAt),
+            books = returned,
+            stopped = stopped,
+        )
+    }
+
+    /** Guarda en `libros` los EPUB de [backup] que faltan aquí. Devuelve cuántos libros lo recuperaron y, si no siguió, por qué. */
+    private suspend fun addBooks(backup: OpenedBackup): Pair<Int, BooksStopped?> {
+        suspend fun lost() = database.backupDao().books().filter { it.deletedAt == null && !files.isReadable(it.fileUri.toUri()) }.associateBy { it.contentHash }
+        val inCopy = backup.books.associateBy { it.hash }
+        val before = lost().keys intersect inCopy.keys
+        var saved = 0
+        var linked = 0
+        val temp = files.tempFile()
+        val stopped = try {
+            val books = storage.folders.first()?.books ?: throw FolderUnavailable()
+            // Los que ya estén en la carpeta se vinculan: guardarlos otra vez los duplicaría.
+            folder.refresh { _, _ -> } ?: throw FolderUnavailable()
+            val missing = lost()
+            val wanted = inCopy.filterKeys { it in missing }
+            linked = before.size - wanted.size
+            val input = files.open(backup.uri) ?: throw IOException("La copia ya no se puede leer")
+            var current = 0
+            val complete = UntilCancelled(input).use { source ->
+                BackupArchive.readBooks(source, wanted) { epub, content ->
+                    // Los pequeños pueden estar ya leídos.
+                    if (booksCancelled) throw BooksCancelled()
+                    _progress.value = BookProgress(++current, wanted.size)
+                    val hash = temp.outputStream().use { ContentHasher.copyAndHash(content, it) }
+                    val book = missing.getValue(epub.hash)
+                    if (hash != epub.hash) {
+                        Log.w(TAG, "Un libro de la copia está dañado")
+                    } else {
+                        // El nombre viene de la copia, que no es de fiar.
+                        if (!mover.place(book, temp, epubFileName(epub.name.removeSuffix(".epub")), books)) throw FolderUnavailable()
+                        importer.restoreCover(book, temp)
+                        saved++
+                    }
+                }
+            }
+            if (complete) null else BooksStopped.NOT_READ
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: BooksCancelled) {
+            BooksStopped.CANCELLED
+        } catch (e: FolderUnavailable) {
+            BooksStopped.FOLDER_UNAVAILABLE
+        } catch (e: Exception) {
+            // Los datos ya están restaurados: que falle un libro no puede decir lo contrario.
+            Log.w(TAG, "No se pudieron guardar todos los libros", e)
+            if (e.isOutOfSpace()) BooksStopped.NO_SPACE else BooksStopped.NOT_READ
+        } finally {
+            temp.delete()
+            _progress.value = null
+        }
+        return linked + saved to stopped
+    }
+
+    private class BooksCancelled : IOException()
+
+    private class FolderUnavailable : IOException()
+
+    /** Deja de leer en cuanto se cancela, también a la mitad de un libro grande. */
+    private inner class UntilCancelled(input: InputStream) : FilterInputStream(input) {
+        override fun read(b: ByteArray, off: Int, len: Int): Int = if (booksCancelled) throw BooksCancelled() else super.read(b, off, len)
     }
 
     /** Deja todo como estaba antes de la última restauración (C-2); los libros importados después se quedan. */
@@ -193,6 +298,7 @@ class BackupRestore @Inject constructor(
 
     private fun start(action: suspend () -> RestoreNotice) {
         if (!_working.compareAndSet(expect = false, update = true)) return
+        booksCancelled = false
         scope.launch(Dispatchers.IO) {
             _notice.value = try {
                 action()
@@ -226,7 +332,7 @@ class BackupRestore @Inject constructor(
         return File(work, "content").apply { mkdirs() }
     }
 
-    private suspend fun read(content: File, createdAt: LocalDateTime): OpenedBackup {
+    private suspend fun read(content: File, uri: Uri, books: List<BookEpub>, createdAt: LocalDateTime): OpenedBackup {
         val covers = File(content, BackupArchive.COVERS)
         val data = readDatabase(content)
         val settings = readSettings(content)
@@ -234,11 +340,15 @@ class BackupRestore @Inject constructor(
         val store = Fixed(settings)
         LibrarySettings(store).run { grid.first(); sort.first() }
         HighlightRepository(database.highlightDao(), store).lastColor.first()
+        val here = database.backupDao().read()
         return OpenedBackup(
             createdAt = createdAt,
             // La ruta guardada es la del otro teléfono: solo vale el nombre.
             data = data.copy(collections = data.collections.map { it.copy(coverPath = it.coverPath?.let { path -> File(covers, File(path).name) }?.takeIf(::isCover)?.path) }),
-            here = database.backupDao().read(),
+            here = here,
+            books = books,
+            present = if (books.isEmpty()) emptySet() else here.books.filter { it.deletedAt == null && files.isReadable(it.fileUri.toUri()) }.map { it.contentHash }.toSet(),
+            uri = uri,
             fonts = File(content, BackupArchive.FONTS).listFiles().orEmpty().filter { fontExtension(it.head()) != null && isFont(it) }.sortedBy { it.name },
             settings = settings,
             readerSettings = ReaderSettingsRepository(store).settings.first(),

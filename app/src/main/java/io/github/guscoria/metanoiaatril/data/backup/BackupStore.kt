@@ -4,24 +4,39 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
+import androidx.core.net.toUri
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.guscoria.metanoiaatril.data.backup.BackupNotice.Failure
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.Child
 import io.github.guscoria.metanoiaatril.data.book.ContentHasher
+import io.github.guscoria.metanoiaatril.data.book.ContentHasher.hex
 import io.github.guscoria.metanoiaatril.data.book.MoveResult
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
+import io.github.guscoria.metanoiaatril.data.book.epubFileName
 import io.github.guscoria.metanoiaatril.data.book.folderId
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
+import io.github.guscoria.metanoiaatril.data.db.BookDao
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import java.io.File
+import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.OutputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -30,20 +45,34 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. */
-data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long)
+/** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. [books]: los que lleva con su archivo. */
+data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long, val books: Int)
 
 /** `respaldos`, en la carpeta de Atril, si ya existe. [copies]: de la más reciente a la más antigua; null si no se puede leer. */
 data class BackupFolder(val uri: Uri?, val copies: List<BackupFile>?)
 
 /** Lo último que pasó y el usuario aún no ha visto. */
-enum class BackupNotice { CREATED, NO_SPACE, FOLDER_UNAVAILABLE, NOT_CREATED, NOT_DELETED, NOT_READ }
+sealed interface BackupNotice {
+    /** [withoutFile]: si se incluyen los libros, los que van sin su archivo porque aquí tampoco está (docs/12, L-2). */
+    data class Created(val withoutFile: Int = 0) : BackupNotice
+
+    enum class Failure : BackupNotice { NO_SPACE, TOO_BIG, FOLDER_UNAVAILABLE, NOT_CREATED, NOT_DELETED, NOT_READ }
+}
+
+/** Por qué libro va; 0 mientras se mira cuáles hay. [checking]: ya están todos y se comprueba la copia. */
+data class BookProgress(val current: Int, val total: Int, val checking: Boolean = false)
+
+/** Los libros que se pueden incluir en una copia y lo que ocupan. */
+data class BooksToBackUp(val count: Int, val size: Long)
 
 /** Copias manuales en `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
 @Singleton
@@ -52,15 +81,37 @@ class BackupStore @Inject constructor(
     private val archive: BackupArchive,
     private val files: BookFiles,
     private val settings: StorageSettings,
+    private val bookDao: BookDao,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val changes = MutableStateFlow(0)
 
-    val folder: Flow<BackupFolder> = combine(settings.folders, changes) { folders, _ -> BackupFolder(folders?.backups, folders?.backups?.let(::list)) }
+    val folder: Flow<BackupFolder> = combine(settings.folders, changes) { folders, _ ->
+        folders?.backups?.let(::removeUnfinished)
+        BackupFolder(folders?.backups, folders?.backups?.let(::list))
+    }
         .flowOn(Dispatchers.IO)
 
     private val _creating = MutableStateFlow(false)
     val creating: StateFlow<Boolean> = _creating.asStateFlow()
+
+    private val _progress = MutableStateFlow<BookProgress?>(null)
+
+    /** Al crear una copia con libros; null si no los lleva. */
+    val progress: StateFlow<BookProgress?> = _progress.asStateFlow()
+
+    val includeBooks: Flow<Boolean> = settings.backupBooks
+
+    suspend fun setIncludeBooks(include: Boolean) = settings.setBackupBooks(include)
+
+    /** Solo se vuelve a calcular si cambia algún archivo: mira uno a uno todos los libros. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val books: Flow<BooksToBackUp> = bookDao.observeAll().map { books -> books.map { it.fileUri }.sorted() }.distinctUntilChanged()
+        .mapLatest { uris -> uris.mapNotNull { files.size(it.toUri()) }.let { BooksToBackUp(it.size, it.sum()) } }
+        .flowOn(Dispatchers.IO)
+
+    /** Cuántos libros lleva cada copia ya mirada: la lista se rehace a menudo y las copias no cambian. */
+    private val bookCounts = ConcurrentHashMap<Pair<Uri, Long>, Int>()
 
     private val _notice = MutableStateFlow<BackupNotice?>(null)
     val notice: StateFlow<BackupNotice?> = _notice.asStateFlow()
@@ -77,6 +128,7 @@ class BackupStore @Inject constructor(
         job = scope.launch(Dispatchers.IO) { _notice.value = createNow() }.apply {
             invokeOnCompletion {
                 changes.update { it + 1 }
+                _progress.value = null
                 _creating.value = false
             }
         }
@@ -87,53 +139,88 @@ class BackupStore @Inject constructor(
     }
 
     suspend fun delete(copy: BackupFile) = withContext(Dispatchers.IO) {
-        if (!files.deleteDocument(copy.uri)) _notice.value = BackupNotice.NOT_DELETED
+        if (!files.deleteDocument(copy.uri)) _notice.value = Failure.NOT_DELETED
         changes.update { it + 1 }
     }
 
     /** Trae [copy] a [target], para compartirla. */
     suspend fun read(copy: BackupFile, target: File): Boolean = withContext(Dispatchers.IO) {
         try {
-            (files.copyAndHash(copy.uri, target) != null).also { if (!it) _notice.value = BackupNotice.NOT_READ }
+            (files.copyAndHash(copy.uri, target) != null).also { if (!it) _notice.value = Failure.NOT_READ }
         } catch (e: IOException) {
             Log.w(TAG, "Sin espacio para compartir la copia", e)
-            _notice.value = BackupNotice.NO_SPACE
+            _notice.value = Failure.NO_SPACE
             false
         }
     }
 
     private suspend fun createNow(): BackupNotice {
-        val folder = settings.folders.first()?.backups ?: return BackupNotice.FOLDER_UNAVAILABLE
-        val copy = File(context.cacheDir, "backup.zip")
+        val folder = settings.folders.first()?.backups ?: return Failure.FOLDER_UNAVAILABLE
         return try {
-            archive.write(copy)
-            check(BackupArchive.isIntact(copy)) { "La copia recién escrita no está completa" }
-            // Hasta aquí se puede cancelar sin dejar nada en la carpeta.
-            currentCoroutineContext().ensureActive()
-            save(copy, folder, backupName(LocalDateTime.now()))
+            if (!settings.backupBooks.first()) return create(folder, emptyList(), withoutFile = 0)
+            val all = bookDao.getAll().filter { it.deletedAt == null }
+            if (all.isNotEmpty()) _progress.value = BookProgress(0, all.size)
+            val books = all.mapNotNull(::epub)
+            if (books.sumOf { it.size } > MAX_BOOKS_BYTES) Failure.TOO_BIG else create(folder, books, withoutFile = all.size - books.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "No se pudo crear la copia", e)
-            if (e.isOutOfSpace()) BackupNotice.NO_SPACE else BackupNotice.NOT_CREATED
-        } finally {
-            copy.delete()
+            if (e.isOutOfSpace()) Failure.NO_SPACE else Failure.NOT_CREATED
         }
     }
 
-    /** Se escribe con otro nombre y solo se le da el suyo tras comprobarla: a medias nunca parece una copia (docs/03, §5.2). */
-    private fun save(copy: File, folder: Uri, name: String): BackupNotice {
-        files.children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach { files.deleteDocument(it.uri) }
-        val partial = files.copyToFolder(copy, name + PARTIAL, "application/octet-stream", folder) ?: return BackupNotice.FOLDER_UNAVAILABLE
+    private suspend fun create(folder: Uri, books: List<BookEpub>, withoutFile: Int): BackupNotice = try {
+        val progress = if (books.isEmpty()) null else BookProgress(1, books.size)
+        _progress.value = progress
+        save(folder, backupName(LocalDateTime.now()), books.sumOf { it.size }, onWritten = { _progress.value = progress?.copy(current = books.size, checking = true) }) {
+            archive.write(it, books) { current -> _progress.value = progress?.copy(current = current) }
+        } ?: BackupNotice.Created(withoutFile)
+    } catch (e: BookUnreadable) {
+        // Se movió o cambió por el camino. El manifiesto va al principio: hay que empezar otra vez, y de este van solo los datos.
+        Log.w(TAG, "Un libro no se puede incluir en la copia", e)
+        create(folder, books - e.book, withoutFile + 1)
+    }
+
+    private fun epub(book: BookEntity): BookEpub? {
+        val uri = book.fileUri.toUri()
+        val size = files.size(uri) ?: return null
+        val name = if (book.storageLocation == StorageLocation.EXTERNAL) files.displayName(uri) else null
+        return BookEpub(book.contentHash, name ?: epubFileName(book.title), size, uri)
+    }
+
+    /**
+     * [write] escribe directamente en la carpeta, con otro nombre, y solo se le da el suyo tras comprobar cada byte: a medias
+     * nunca parece una copia (docs/03, §5.2). [atLeast]: lo que ocupará como mínimo. null si se guardó.
+     */
+    private suspend fun save(folder: Uri, name: String, atLeast: Long = 0, onWritten: () -> Unit = {}, write: suspend (OutputStream) -> Unit): Failure? {
+        removeUnfinished(folder)
+        val partial = files.createDocument(folder, name + PARTIAL, "application/octet-stream") ?: return Failure.FOLDER_UNAVAILABLE
         var saved = false
         try {
-            val same = hash(partial) == copy.inputStream().use(ContentHasher::hash)
+            if (files.freeSpace(partial).let { it != null && it < atLeast }) return Failure.NO_SPACE
+            val task = currentCoroutineContext()
+            val digest = MessageDigest.getInstance("SHA-256")
+            val output = context.contentResolver.openOutputStream(partial) ?: throw IOException("Sin flujo de escritura")
+            output.use { write(DigestOutputStream(WhileActive(it, task), digest)) }
+            onWritten()
+            val written = digest.hex()
+            val same = files.open(partial)?.use { ContentHasher.copyAndHash(it, WhileActive(ContentHasher.Nowhere, task)) } == written
+            task.ensureActive()
             // shortcut: exige que la carpeta permita renombrar, como las de Android, SD y USB; si otra no puede, avisa y no deja copia.
             saved = same && DocumentsContract.renameDocument(context.contentResolver, partial, name) != null
         } finally {
             if (!saved) files.deleteDocument(partial)
         }
-        return if (saved) BackupNotice.CREATED else BackupNotice.NOT_CREATED
+        return if (saved) null else Failure.NOT_CREATED
+    }
+
+    /** Un libro grande tarda: cancelar no espera a que acabe. */
+    private class WhileActive(output: OutputStream, private val task: CoroutineContext) : FilterOutputStream(output) {
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            task.ensureActive()
+            out.write(b, off, len)
+        }
     }
 
     /**
@@ -154,10 +241,10 @@ class BackupStore @Inject constructor(
         }
     }
 
-    private fun keepIn(folder: Uri, copy: File, createdAt: LocalDateTime): Boolean {
+    private suspend fun keepIn(folder: Uri, copy: File, createdAt: LocalDateTime): Boolean {
         val hash = copy.inputStream().use(ContentHasher::hash)
         return list(folder).orEmpty().any { it.size == copy.length() && hash(it.uri) == hash } ||
-            save(copy, folder, backupName(createdAt)) == BackupNotice.CREATED
+            save(folder, backupName(createdAt), copy.length()) { output -> copy.inputStream().use { it.copyTo(output) } } == null
     }
 
     /** Las copias que se quedaron en la carpeta de antes de la 0.3.28 (docs/11, K-5). */
@@ -192,13 +279,31 @@ class BackupStore @Inject constructor(
 
     private fun hash(uri: Uri): String? = context.contentResolver.openInputStream(uri)?.use(ContentHasher::hash)
 
+    /** La carpeta ya revisada desde que se abrió la app. */
+    private var cleaned: Uri? = null
+
+    /** Lo que quedó de una copia si se cerró la app a la mitad. Una sola vez, antes de escribir la primera: no toca la que se esté creando. */
+    @Synchronized
+    private fun removeUnfinished(folder: Uri) {
+        if (cleaned == folder) return
+        cleaned = folder
+        files.children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach { files.deleteDocument(it.uri) }
+    }
+
     private fun list(folder: Uri): List<BackupFile>? = files.children(folder)
-        ?.mapNotNull { child -> backupDate(child.name)?.let { BackupFile(child.uri, child.name, it, child.size) } }
+        ?.mapNotNull { child -> backupDate(child.name)?.let { BackupFile(child.uri, child.name, it, child.size, books(child)) } }
         ?.sortedByDescending { it.createdAt }
+
+    private fun books(copy: Child): Int = bookCounts.getOrPut(copy.uri to copy.size) {
+        files.open(copy.uri)?.use(BackupArchive::manifest)?.let(BackupArchive::books)?.size ?: 0
+    }
 
     private companion object {
         const val TAG = "BackupStore"
         const val PARTIAL = ".parcial"
+
+        // shortcut: 4 GB es lo máximo por archivo en una tarjeta FAT32 y en un ZIP normal; si alguien los pasa, partir la copia en varias.
+        const val MAX_BOOKS_BYTES = 4_000_000_000L
     }
 }
 

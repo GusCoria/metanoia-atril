@@ -103,6 +103,11 @@ class BookImporter @Inject constructor(
         }
     }
 
+    /** Un libro que vino de una copia de seguridad no tiene portada (docs/12): sale de [epub]. */
+    suspend fun restoreCover(book: BookEntity, epub: File) {
+        if (book.coverPath == null) epubOpener.cover(Uri.fromFile(epub))?.let { saveCover(book.contentHash, it) }?.let { bookDao.setCover(book.id, it) }
+    }
+
     /** Si no cabe, el libro se queda sin portada: su archivo ya está guardado. */
     private fun saveCover(contentHash: String, cover: Bitmap): String? = try {
         bookFiles.saveCover(contentHash, cover)
@@ -123,8 +128,7 @@ class BookImporter @Inject constructor(
             if (bookFiles.isReadable(known.fileUri.toUri())) return ImportResult.Duplicate(fileName, known.title)
             val stored = store() ?: return ImportResult.Failed(fileName, ImportFailure.DESTINATION_UNAVAILABLE)
             bookDao.updateFile(known.id, stored.uri.toString(), stored.location)
-            // Un libro que vino de una copia de seguridad tampoco tiene portada (docs/12).
-            if (known.coverPath == null) epubOpener.cover(Uri.fromFile(temp))?.let { saveCover(contentHash, it) }?.let { bookDao.setCover(known.id, it) }
+            restoreCover(known, temp)
             return ImportResult.FileReplaced(fileName, known.title, known.id)
         }
 

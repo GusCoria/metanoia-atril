@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.ui.settings
 
 import android.icu.text.ListFormatter
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,12 +53,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFile
+import io.github.guscoria.metanoiaatril.data.backup.BookEpub
+import io.github.guscoria.metanoiaatril.data.backup.BookProgress
+import io.github.guscoria.metanoiaatril.data.backup.BooksStopped
 import io.github.guscoria.metanoiaatril.data.backup.Conflict
 import io.github.guscoria.metanoiaatril.data.backup.DeletedHere
 import io.github.guscoria.metanoiaatril.data.backup.RestoreNotice
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
+import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.notes.highlightBar
 import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import java.time.LocalDateTime
@@ -68,6 +74,7 @@ fun RestoreScreen(viewModel: RestoreViewModel, onBack: () -> Unit) {
     val undoable by viewModel.undoable.collectAsStateWithLifecycle()
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val working by viewModel.working.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
     val plan by viewModel.plan.collectAsStateWithLifecycle()
     var undoing by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = plan != null, onBack = viewModel::back)
@@ -90,7 +97,7 @@ fun RestoreScreen(viewModel: RestoreViewModel, onBack: () -> Unit) {
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when {
-            working -> Progress(R.string.restore_working, modifier)
+            working -> progress?.let { SavingBooks(it, viewModel::cancelBooks, modifier) } ?: Progress(R.string.restore_working, modifier)
             opening -> Progress(R.string.restore_checking, modifier)
             current == null -> Copies(folder?.copies.orEmpty(), keeps = folder?.uri != null, undoable, onUndo = { undoing = true }, onOpen = viewModel::open, modifier)
             conflict == null -> Preview(current, undoable != null, viewModel, modifier)
@@ -132,6 +139,8 @@ private fun Notice(viewModel: RestoreViewModel, snackbar: SnackbarHostState) {
         null, RestoreNotice.Undone -> return
         is RestoreNotice.Restored -> R.string.restore_done_title to listOfNotNull(
             stringResource(R.string.restore_done),
+            if (current.books > 0) pluralStringResource(R.plurals.restore_done_books, current.books, current.books) else null,
+            current.stopped?.let { stringResource(it.text) },
             if (current.unavailable > 0) pluralStringResource(R.plurals.restore_done_unavailable, current.unavailable, current.unavailable) else null,
             if (current.kept) null else stringResource(R.string.restore_not_kept),
         ).joinToString("\n\n")
@@ -149,11 +158,28 @@ private fun Notice(viewModel: RestoreViewModel, snackbar: SnackbarHostState) {
     )
 }
 
+@get:StringRes
+private val BooksStopped.text: Int
+    get() = when (this) {
+        BooksStopped.CANCELLED -> R.string.restore_books_cancelled
+        BooksStopped.NO_SPACE -> R.string.restore_books_no_space
+        BooksStopped.FOLDER_UNAVAILABLE -> R.string.restore_books_folder
+        BooksStopped.NOT_READ -> R.string.restore_books_not_read
+    }
+
 @Composable
 private fun Progress(@StringRes text: Int, modifier: Modifier) {
     Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
         LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun SavingBooks(progress: BookProgress, onCancel: () -> Unit, modifier: Modifier) {
+    Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BookStep(progress)
+        TextButton(onClick = onCancel, Modifier.align(Alignment.End)) { Text(stringResource(R.string.action_cancel)) }
     }
 }
 
@@ -198,6 +224,9 @@ private fun SectionLabel(@StringRes text: Int) {
 @Composable
 private fun Preview(plan: RestorePlan, replacesUndo: Boolean, viewModel: RestoreViewModel, modifier: Modifier) {
     val data = plan.backup.data
+    val arriving = plan.arriving
+    // Los libros se guardan en la carpeta de Atril: si falta, se pide antes de empezar.
+    val startWithFolder = rememberWithFolder(action = viewModel::start)
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.restore_copy_from, backupMoment(plan.backup.createdAt)), style = MaterialTheme.typography.titleLarge)
         Column {
@@ -208,13 +237,37 @@ private fun Preview(plan: RestorePlan, replacesUndo: Boolean, viewModel: Restore
             Count(R.string.restore_fonts, plan.backup.fontCount)
         }
         HorizontalDivider()
+        if (plan.backup.books.isNotEmpty()) {
+            Books(arriving, plan)
+            HorizontalDivider()
+        }
         if (plan.merge.deleted.any) SettingSwitch(R.string.restore_deleted, plan.merge.deleted.text(), plan.recover, viewModel::setRecover)
         SettingSwitch(R.string.settings_title, plan.settings, R.string.restore_settings_detail, viewModel::setSettings)
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
             val text = listOfNotNull(stringResource(R.string.restore_protective), if (replacesUndo) stringResource(R.string.restore_replaces_undo) else null)
             Text(text.joinToString("\n\n"), Modifier.fillMaxWidth().padding(14.dp), style = MaterialTheme.typography.bodyMedium)
         }
-        Button(onClick = viewModel::start, Modifier.fillMaxWidth()) { Text(stringResource(R.string.restore_action)) }
+        Button(onClick = if (arriving.isEmpty()) viewModel::start else startWithFolder, Modifier.fillMaxWidth()) { Text(stringResource(R.string.restore_action)) }
+    }
+}
+
+/** «36 libros llegan con su archivo», cuánto ocupan y qué pasa con los demás. */
+@Composable
+private fun Books(arriving: List<BookEpub>, plan: RestorePlan) {
+    val size = Formatter.formatShortFileSize(LocalContext.current, arriving.sumOf { it.size })
+    val details = listOfNotNull(
+        if (arriving.isEmpty()) null else stringResource(R.string.restore_books_where, size),
+        plan.alreadyHere.let { if (it > 0) pluralStringResource(R.plurals.restore_books_here, it, it) else null },
+        plan.withoutFile.let { if (it > 0) pluralStringResource(R.plurals.restore_books_without_file, it, it) else null },
+    )
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(
+            if (arriving.isEmpty()) stringResource(R.string.restore_books_none) else pluralStringResource(R.plurals.restore_books_arriving, arriving.size, arriving.size),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (details.isNotEmpty()) {
+            Text(details.joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

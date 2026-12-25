@@ -93,7 +93,7 @@ class BookFolderLinkTest {
             BookMover(dao, files),
             folder,
             settings,
-            BackupStore(context, BackupArchive(context, database, store), files, settings, settingsScope),
+            BackupStore(context, BackupArchive(context, database, store, files), files, settings, dao, settingsScope),
         )
     }
 

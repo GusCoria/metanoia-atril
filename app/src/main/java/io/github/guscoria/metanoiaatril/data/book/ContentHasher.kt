@@ -18,13 +18,16 @@ object ContentHasher {
             digest.update(buffer, 0, read)
             output.write(buffer, 0, read)
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.hex()
     }
 
     /** Solo la huella. No cierra el flujo. */
     fun hash(input: InputStream): String = copyAndHash(input, Nowhere)
 
-    private object Nowhere : OutputStream() {
+    /** La huella de lo que haya pasado por [this], y lo deja a cero. */
+    fun MessageDigest.hex(): String = digest().joinToString("") { "%02x".format(it) }
+
+    internal object Nowhere : OutputStream() {
         override fun write(b: Int) = Unit
 
         override fun write(b: ByteArray, off: Int, len: Int) = Unit

@@ -1,7 +1,7 @@
 # Fase 7: copias de seguridad
 
 Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`, §5. Este documento manda donde difieran.
-**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26.
+**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26. Etapa 4 hecha en la 0.3.36.
 
 ## Decisiones confirmadas (usuario, 2026-12-23)
 
@@ -52,7 +52,7 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | 1 | **Copia manual:** elegir carpeta, crear, verificar, lista, compartir y eliminar. **Hecha en la 0.3.22.** |
 | 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). **Hecha en la 0.3.23.** |
 | 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
-| 4 | **Copias con los libros.** Plan aprobado el 2026-12-24, al final de este documento. Primero en las manuales. |
+| 4 | **Copias con los libros.** Plan aprobado el 2026-12-24, al final de este documento. **Hecha en la 0.3.36** para las manuales; pruebas del teléfono 176 a 184 pasadas (usuario, 2026-12-24). |
 | 5 | **Contraseña opcional.** |
 | 6 | **Automáticas** e informe de actividad (RF-BCK-012). También con los libros, si el interruptor está encendido (L-3). |
 
@@ -196,7 +196,7 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 - **Automáticas:** se hacen mientras usas Atril, sin parar la lectura. Si se cierra a la mitad, no queda nada a medias y se repite al abrirlo otra vez.
 - Sin bibliotecas, permisos ni cambios en la base de datos.
 
-### Por comprobar antes de programar
+### Lo que había que comprobar (respuestas abajo)
 
 - Tiempo y espacio reales con una biblioteca grande, por ejemplo 300 libros y 1 GB.
 - Una tarjeta SD con formato FAT32 no admite archivos de más de 4 GB: hay que avisar antes de empezar.
@@ -210,3 +210,15 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 **Mientras tanto:** crear una copia y pasar la carpeta `metanoia-atril` entera a la computadora se lleva también los libros que estén en `libros`. En el otro teléfono: «Ya la tengo», restaurar, y se vinculan solos.
 
 **Maqueta:** `diseno/atril-aves.html`, «Copia con los libros», «Creando una copia con libros» y «Restaurar una copia con libros».
+
+### Resultado (0.3.36, 2026-12-24)
+
+- **Crear:** `BackupArchive.write` pone los libros al final; `BackupStore.save` escribe directamente en `respaldos`, relee la copia entera y solo entonces le da su nombre. Un libro que no se puede leer, o que ya no es el que se importó, va solo con sus datos.
+- **Restaurar:** `BackupRestore` lee la copia donde está. Primero combina los datos, después vincula los EPUB que ya estén en la carpeta y al final guarda los que faltan, uno a uno y comprobados por su huella.
+- **300 libros y 1 GB, en el emulador:** unos 35 s en crearla y comprobarla. Al restaurar, unos 22 s para 177 libros. No hace falta espacio de más. En un teléfono puede tardar más.
+- **Espacio y 4 GB:** se mira el espacio libre antes de escribir los libros. Si suman más de 4 GB, avisa y no empieza: el límite vale para cualquier carpeta, no solo FAT32.
+- **Compartir:** una copia con libros se comparte desde `respaldos`, sin duplicarla. Las demás, como antes.
+- **App cerrada a la mitad:** lo que quede de la copia se borra al volver a abrir la pantalla de copias.
+- **Límite conocido:** la copia se lee seguida; si está dañada a la mitad, los libros de después no se recuperan. Los datos van al principio.
+
+**Verificación:** 126 pruebas unitarias y 88 instrumentadas (4 nuevas); lint sin errores. APK firmado, en el emulador (API 37): actualizar desde la 0.3.35, crear, cancelar y cerrar la app a la mitad, restaurar en un Atril vacío, cancelar, continuar, abrir un libro restaurado, una copia sin libros y letra al 200 %. El ZIP se comprobó también en la computadora. **Sin probar:** tarjeta SD, Android 10 a 16, enviar una copia grande a otra app y el aviso de 4 GB.

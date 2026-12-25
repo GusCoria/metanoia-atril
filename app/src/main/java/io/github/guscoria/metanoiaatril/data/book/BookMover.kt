@@ -64,20 +64,29 @@ class BookMover @Inject constructor(
 
     /** El archivo anterior solo se borra con la copia comprobada y la ficha actualizada (U-3). */
     private suspend fun store(book: BookEntity, temp: File, fileName: String, folder: Uri): MoveResult {
-        val stored = bookFiles.store(temp, fileName, folder) ?: return MoveResult.DESTINATION_FAILED
+        if (!place(book, temp, fileName, folder)) return MoveResult.DESTINATION_FAILED
+        val old = StoredBook(book.fileUri.toUri(), book.storageLocation)
+        return if (bookFiles.deleteEpub(old)) MoveResult.MOVED else MoveResult.OLD_FILE_LEFT
+    }
+
+    /**
+     * Guarda [temp], el EPUB de [book], en [folder] y, ya comprobado, lo pone en su ficha. false si no se pudo escribir.
+     * Sin espacio, lanza la excepción. Si algo falla, no queda ningún archivo suelto.
+     */
+    suspend fun place(book: BookEntity, temp: File, fileName: String, folder: Uri): Boolean {
+        val stored = bookFiles.store(temp, fileName, folder) ?: return false
         try {
             if (bookFiles.copyAndHash(stored.uri, temp) != book.contentHash) {
                 bookFiles.deleteEpub(stored)
-                return MoveResult.DESTINATION_FAILED
+                return false
             }
             bookDao.updateFile(book.id, stored.uri.toString(), stored.location)
+            return true
         } catch (e: Exception) {
             // La ficha sigue con el archivo de antes: la copia nueva solo ocuparía sitio.
             bookFiles.deleteEpub(stored)
             throw e
         }
-        val old = StoredBook(book.fileUri.toUri(), book.storageLocation)
-        return if (bookFiles.deleteEpub(old)) MoveResult.MOVED else MoveResult.OLD_FILE_LEFT
     }
 }
 

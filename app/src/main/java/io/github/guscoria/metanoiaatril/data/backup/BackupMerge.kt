@@ -66,8 +66,13 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
     }
     private val deletedBooks = copy.books.filter { it.deletedAt == null && (booksHere[it.contentHash]?.deletedAt ?: 0) >= since }
 
+    private val booksAfter = (booksHere + books.associateBy { it.contentHash }).values.partition { it.deletedAt == null }
+
+    /** Las huellas de los que habrá en la biblioteca. */
+    val activeBooks: Set<String> = booksAfter.first.map { it.contentHash }.toSet()
+
     /** Libros que seguirán eliminados: las notas que lleguen no pueden quedar asociadas a ellos (RF-NOT-017). */
-    private val booksStillDeleted = (booksHere + books.associateBy { it.contentHash }).values.filter { it.deletedAt != null }.map { it.contentHash }.toSet()
+    private val booksStillDeleted = booksAfter.second.map { it.contentHash }.toSet()
 
     private val tagIdsHere = here.tags.associate { it.key to it.id }
     private val deletedTags = copy.tags.filter { it.key !in tagIdsHere && (DeletedKind.TAG to it.key) in marks }
@@ -210,7 +215,7 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
     private fun Snapshot.tagNames(keys: Set<String>) = tags.filter { it.key in keys }.map { it.name }.sorted()
 }
 
-/** El EPUB no va en la copia: el libro sale como no disponible hasta importarlo. */
+/** Los datos llegan sin el EPUB: el libro sale como no disponible hasta importarlo o sacarlo de la copia. */
 private fun BookEntity.withoutFile() = copy(fileUri = "", storageLocation = StorageLocation.PRIVATE, coverPath = null)
 
 /**

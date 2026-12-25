@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFile
 import io.github.guscoria.metanoiaatril.data.backup.BackupNotice
+import io.github.guscoria.metanoiaatril.data.backup.BookProgress
 import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
 import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
@@ -72,15 +73,21 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
     val scope = rememberCoroutineScope()
     val loaded by viewModel.folder.collectAsStateWithLifecycle()
     val creating by viewModel.creating.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
+    val includeBooks by viewModel.includeBooks.collectAsStateWithLifecycle()
+    val books by viewModel.books.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     var optionsFor by remember { mutableStateOf<BackupFile?>(null) }
     var deleting by remember { mutableStateOf<BackupFile?>(null) }
     val create = rememberWithFolder(action = viewModel::create)
 
     val snackbar = remember { SnackbarHostState() }
-    val created = stringResource(R.string.backup_created)
-    LaunchedEffect(notice) {
-        if (notice == BackupNotice.CREATED) {
+    val created = (notice as? BackupNotice.Created)?.let {
+        val text = stringResource(R.string.backup_created)
+        if (it.withoutFile == 0) text else "$text. ${pluralStringResource(R.plurals.backup_created_without_file, it.withoutFile, it.withoutFile)}"
+    }
+    LaunchedEffect(created) {
+        if (created != null) {
             snackbar.showSnackbar(created)
             viewModel.dismissNotice()
         }
@@ -108,9 +115,15 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                     },
                     onClick = null,
                 )
+                includeBooks?.let { include ->
+                    val detail = books?.let {
+                        pluralStringResource(R.plurals.backup_books_detail, it.count, it.count, Formatter.formatShortFileSize(context, it.size))
+                    }
+                    SwitchEntry(R.drawable.ic_book, R.string.backup_books, detail ?: stringResource(R.string.backup_books_counting), include, viewModel::setIncludeBooks)
+                }
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Detail(R.string.backup_not_encrypted)
-                    if (creating) {
+                    if (creating && progress == null) {
                         Creating(onCancel = viewModel::cancel)
                     } else {
                         Button(onClick = create) {
@@ -152,13 +165,18 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
         }
     }
 
+    progress?.let { BooksDialog(it, onCancel = viewModel::cancel) }
     optionsFor?.let { copy ->
         CopyOptionsSheet(
             copy = copy,
             onShare = {
-                scope.launch {
-                    val file = context.newSharedFile(copy.name)
-                    if (viewModel.read(copy, file)) context.shareFile(file, "application/zip", R.string.backup_share)
+                if (copy.books > 0) {
+                    context.shareFile(copy.uri, copy.name, "application/zip", R.string.backup_share)
+                } else {
+                    scope.launch {
+                        val file = context.newSharedFile(copy.name)
+                        if (viewModel.read(copy, file)) context.shareFile(file, "application/zip", R.string.backup_share)
+                    }
                 }
             },
             onDelete = { deleting = copy },
@@ -181,7 +199,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
-    notice?.failure?.let { (title, text) ->
+    (notice as? BackupNotice.Failure)?.text?.let { (title, text) ->
         AlertDialog(
             onDismissRequest = viewModel::dismissNotice,
             title = { Text(stringResource(title)) },
@@ -200,6 +218,33 @@ private fun Creating(onCancel: () -> Unit) {
             TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
         }
     }
+}
+
+/** No se cierra tocando fuera: para dejarlo está «Cancelar». */
+@Composable
+private fun BooksDialog(progress: BookProgress, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.backup_creating_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (progress.checking || progress.current == 0) {
+                    Text(stringResource(if (progress.checking) R.string.restore_checking else R.string.backup_preparing_books))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    BookStep(progress)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** «Libro 18 de 42», con su barra. */
+@Composable
+internal fun BookStep(progress: BookProgress) {
+    Text(stringResource(R.string.backup_book_step, progress.current, progress.total), style = MaterialTheme.typography.bodyMedium)
+    LinearProgressIndicator(progress = { progress.current.toFloat() / progress.total }, Modifier.fillMaxWidth())
 }
 
 /** Una copia de la lista. [action]: lo que hace tocarla, para los lectores de pantalla. */
@@ -242,17 +287,20 @@ private fun CopyOptionsSheet(copy: BackupFile, onShare: () -> Unit, onDelete: ()
 }
 
 @Composable
-private fun BackupFile.sizeText(): String = Formatter.formatShortFileSize(LocalContext.current, size)
+private fun BackupFile.sizeText(): String {
+    val size = Formatter.formatShortFileSize(LocalContext.current, size)
+    return if (books == 0) size else pluralStringResource(R.plurals.backup_with_books, books, books, size)
+}
 
-/** Título y texto; null si no es un fallo. */
-private val BackupNotice.failure: Pair<Int, Int>?
+/** Título y texto. */
+private val BackupNotice.Failure.text: Pair<Int, Int>
     get() = when (this) {
-        BackupNotice.CREATED -> null
-        BackupNotice.NO_SPACE -> R.string.backup_failed_title to R.string.backup_failed_space
-        BackupNotice.FOLDER_UNAVAILABLE -> R.string.backup_failed_title to R.string.backup_failed_folder
-        BackupNotice.NOT_CREATED -> R.string.backup_failed_title to R.string.backup_failed
-        BackupNotice.NOT_DELETED -> R.string.backup_delete_failed_title to R.string.backup_file_unavailable
-        BackupNotice.NOT_READ -> R.string.backup_read_failed_title to R.string.backup_file_unavailable
+        BackupNotice.Failure.NO_SPACE -> R.string.backup_failed_title to R.string.backup_failed_space
+        BackupNotice.Failure.TOO_BIG -> R.string.backup_failed_title to R.string.backup_failed_too_big
+        BackupNotice.Failure.FOLDER_UNAVAILABLE -> R.string.backup_failed_title to R.string.backup_failed_folder
+        BackupNotice.Failure.NOT_CREATED -> R.string.backup_failed_title to R.string.backup_failed
+        BackupNotice.Failure.NOT_DELETED -> R.string.backup_delete_failed_title to R.string.backup_file_unavailable
+        BackupNotice.Failure.NOT_READ -> R.string.backup_read_failed_title to R.string.backup_file_unavailable
     }
 
 // En español, como los textos de la app, aunque el teléfono esté en otro idioma.

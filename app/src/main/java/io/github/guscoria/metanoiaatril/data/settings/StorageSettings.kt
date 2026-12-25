@@ -60,12 +60,22 @@ class StorageSettings @Inject constructor(
         dataStore.edit { it[LEFTOVERS_ASKED] = true }
     }
 
+    /** «Incluir los libros» en las copias de seguridad (docs/12, L-1). */
+    val backupBooks: Flow<Boolean> = dataStore.data.map { it[BACKUP_BOOKS] ?: false }.distinctUntilChanged()
+
+    suspend fun setBackupBooks(include: Boolean) {
+        dataStore.edit { it[BACKUP_BOOKS] = include }
+    }
+
     internal companion object {
         private val BOOKS_FOLDER_URI = stringPreferencesKey("atril_books_folder_uri")
         private val BACKUPS_FOLDER_URI = stringPreferencesKey("atril_backups_folder_uri")
         private val CREATED_FOLDER_URI = stringPreferencesKey("atril_created_folder_uri")
         private val FOLDER_POSTPONED = booleanPreferencesKey("atril_folder_postponed")
         private val LEFTOVERS_ASKED = booleanPreferencesKey("atril_leftovers_asked")
+
+        /** Depende del espacio de cada teléfono. */
+        private val BACKUP_BOOKS = booleanPreferencesKey("atril_backup_books")
 
         /** Las carpetas de antes de la 0.3.28. La de copias solo sirve para ofrecer moverlas (K-5). */
         val OLD_BOOKS_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
@@ -78,6 +88,7 @@ class StorageSettings @Inject constructor(
             CREATED_FOLDER_URI,
             FOLDER_POSTPONED,
             LEFTOVERS_ASKED,
+            BACKUP_BOOKS,
             OLD_BOOKS_TREE_URI,
             OLD_BACKUP_TREE_URI,
         )

@@ -13,8 +13,15 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
+import io.github.guscoria.metanoiaatril.data.book.BookFolder
+import io.github.guscoria.metanoiaatril.data.book.BookImporter
+import io.github.guscoria.metanoiaatril.data.book.BookMover
+import io.github.guscoria.metanoiaatril.data.book.ContentHasher
+import io.github.guscoria.metanoiaatril.data.book.FolderProvider
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
+import io.github.guscoria.metanoiaatril.data.book.writeEpub
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
@@ -26,6 +33,7 @@ import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
+import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
 import java.security.MessageDigest
 import java.util.zip.ZipEntry
@@ -61,19 +69,54 @@ class BackupRestoreTest {
 
     private inner class Phone(name: String) {
         val dir = File(root, name).apply { mkdirs() }
+        /** Su carpeta de Atril. */
+        val shared = File(dir, "metanoia-atril").apply { mkdirs() }
+        val provider = FolderProvider(shared)
+        private val resolver = provider.resolver(target)
         val context = object : ContextWrapper(target) {
             override fun getFilesDir() = File(dir, "files").apply { mkdirs() }
             override fun getCacheDir() = File(dir, "cache").apply { mkdirs() }
             override fun getApplicationContext(): Context = this
+            override fun getContentResolver() = resolver
         }
         val database = AtrilDatabase.build(target, File(dir, "atril.db").path)
         val dao = database.backupDao()
         val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "ajustes.preferences_pb") }
         val reader = ReaderSettingsRepository(store)
         val files = BookFiles(context)
-        val archive = BackupArchive(context, database, store)
-        val backups = BackupStore(context, archive, files, StorageSettings(store), scope)
-        val restore = BackupRestore(context, archive, database, store, reader, files, FontStore(context, files), backups, scope)
+        val archive = BackupArchive(context, database, store, files)
+        val storage = StorageSettings(store)
+        val books = database.bookDao()
+        val backups = BackupStore(context, archive, files, storage, books, scope)
+        private val opener = EpubOpener(context, FontStore(context, files))
+        private val folder = BookFolder(context, storage, books, database.folderFileDao(), files, opener)
+        private val importer = BookImporter(books, files, opener, storage)
+        val restore = BackupRestore(
+            context, archive, database, store, reader, files, FontStore(context, files), backups, storage, folder, BookMover(books, files), importer, scope,
+        )
+
+        suspend fun useFolder() = assertTrue(AtrilFolder(storage, files).use(provider.tree))
+
+        fun shared(folder: String) = File(shared, folder).list().orEmpty().sorted()
+
+        /** Un libro de verdad en `libros`, leído al 40 %. */
+        suspend fun addBook(title: String) {
+            val file = File(shared, "libros/$title.epub").apply { writeEpub(title, "Autora", "Texto de $title.", cover = true) }
+            val hash = file.inputStream().use(ContentHasher::hash)
+            val uri = provider.uri("libros/$title.epub").toString()
+            books.insert(BookEntity(0, hash, title, "Autora", null, null, null, StorageLocation.EXTERNAL, uri, 1, lastReadAt = 5, progression = 0.4))
+        }
+
+        /** Crea una copia con los libros y la deja en [zip]. */
+        suspend fun backUpBooks(): BackupNotice? {
+            backups.setIncludeBooks(true)
+            backups.create()
+            backups.creating.first { !it }
+            File(shared, "respaldos").listFiles().orEmpty().singleOrNull()?.copyTo(zip, overwrite = true)
+            return backups.notice.value.also { backups.dismissNotice() }
+        }
+
+        suspend fun titlesWithFile() = books.getAll().filter { it.hasFile && files.isReadable(Uri.parse(it.fileUri)) }.map { it.title }.sorted()
 
         fun file(path: String) = File(context.filesDir, path).apply { parentFile?.mkdirs() }
 
@@ -341,6 +384,113 @@ class BackupRestoreTest {
         assertEquals(tables.size, Snapshot::class.java.declaredFields.count { it.type == List::class.java })
     }
 
+    @Test
+    fun losLibrosVuelvenConSuArchivoYSinDuplicarNiGuardarOtraVezLaCopia() = runBlocking {
+        old.useFolder()
+        listOf("Marianela", "Niebla", "Zalacaín").forEach { old.addBook(it) }
+        old.books.insert(book("sin-archivo", "La Regenta", 0.2).copy(fileUri = "", coverPath = null))
+        assertEquals(BooksToBackUp(3, File(old.shared, "libros").listFiles().orEmpty().sumOf { it.length() }), old.backups.books.first())
+
+        assertEquals(BackupNotice.Created(withoutFile = 1), old.backUpBooks())
+        assertEquals(3, old.backups.folder.first().copies?.single()?.books)
+
+        new.useFolder()
+        // Uno ya está en la carpeta, con otro nombre: se vincula en vez de guardarse otra vez.
+        File(old.shared, "libros/Niebla.epub").copyTo(File(new.shared, "libros/mi niebla.epub"))
+        val backup = requireNotNull(new.open())
+        assertEquals(3 to emptySet<String>(), backup.books.size to backup.present)
+        assertEquals(RestoreNotice.Restored(unavailable = 1, books = 3), new.apply(backup))
+        assertEquals(listOf("Marianela.epub", "Zalacaín.epub", "mi niebla.epub"), new.shared("libros"))
+        assertEquals(emptyList<String>(), new.shared("respaldos"))
+        val restored = new.books.getAll().filter { it.hasFile }
+        assertTrue(restored.all { it.progression == 0.4 && File(requireNotNull(it.coverPath)).exists() && it.storageLocation == StorageLocation.EXTERNAL })
+        // Room deja un archivo de bloqueo, vacío.
+        assertEquals(emptyList<File>(), new.context.cacheDir.walk().filter { it.isFile && it.length() > 0 }.toList())
+
+        // Otra vez: no toca los que ya están.
+        val again = requireNotNull(new.open())
+        assertEquals(3, again.present.size)
+        assertEquals(RestoreNotice.Restored(unavailable = 1), new.apply(again))
+        assertEquals(3, new.shared("libros").size)
+        // Al deshacer, los archivos se quedan (L-6): se deshace la segunda, que no los trajo.
+        assertEquals(RestoreNotice.Undone, new.undo())
+        assertEquals(listOf("Marianela", "Niebla", "Zalacaín"), new.titlesWithFile())
+    }
+
+    @Test
+    fun siLosLibrosSeQuedanAMediasLosDatosEstanYOtraVezContinua() = runBlocking {
+        old.useFolder()
+        listOf("Marianela", "Niebla", "Zalacaín").forEach { old.addBook(it) }
+        old.backUpBooks()
+        new.useFolder()
+
+        new.provider.fullAt = "Niebla.epub"
+        assertEquals(RestoreNotice.Restored(unavailable = 2, books = 1, stopped = BooksStopped.NO_SPACE), new.apply(requireNotNull(new.open())))
+        assertEquals(3, new.books.getAll().size)
+        assertEquals(listOf("Marianela.epub"), new.shared("libros"))
+
+        new.provider.fullAt = null
+        // Se cancela al guardar el siguiente: ese termina, porque ya estaba leído.
+        new.provider.onOpen = { if (it == "Niebla.epub") new.restore.cancelBooks() }
+        assertEquals(RestoreNotice.Restored(unavailable = 1, books = 1, stopped = BooksStopped.CANCELLED), new.apply(requireNotNull(new.open())))
+        new.provider.onOpen = {}
+        assertEquals(RestoreNotice.Restored(unavailable = 0, books = 1), new.apply(requireNotNull(new.open())))
+        assertEquals(listOf("Marianela", "Niebla", "Zalacaín"), new.titlesWithFile())
+    }
+
+    @Test
+    fun crearConLibrosNoDejaNadaAMediasYSaltaElQueCambio() = runBlocking {
+        old.useFolder()
+        listOf("Marianela", "Niebla").forEach { old.addBook(it) }
+        // Se cancela con la copia ya empezada en la carpeta.
+        old.provider.onOpen = { if (it == "Niebla.epub" && old.shared("respaldos").isNotEmpty()) old.backups.cancel() }
+        assertNull(old.backUpBooks())
+        assertEquals(emptyList<String>(), old.shared("respaldos"))
+        old.provider.onOpen = {}
+
+        // La app se cerró a la mitad: al mirar la carpeta otra vez, se borra lo que quedó y nada más.
+        File(old.shared, "respaldos/Atril 2026-12-01 09.10.zip.parcial").writeText("a medias")
+        File(old.shared, "respaldos/mío.parcial").writeText("del usuario")
+        BackupStore(old.context, old.archive, old.files, old.storage, old.books, scope).folder.first()
+        assertEquals(listOf("mío.parcial"), old.shared("respaldos"))
+        File(old.shared, "respaldos/mío.parcial").delete()
+
+        // Editado con otro programa: ya no es el que se importó. Va sin archivo y los demás, bien.
+        File(old.shared, "libros/Marianela.epub").appendText("cambiado")
+        assertEquals(BackupNotice.Created(withoutFile = 1), old.backUpBooks())
+        assertEquals(1, old.shared("respaldos").size)
+        new.useFolder()
+        assertEquals(RestoreNotice.Restored(unavailable = 1, books = 1), new.apply(requireNotNull(new.open())))
+        assertEquals(listOf("Niebla"), new.titlesWithFile())
+    }
+
+    @Test
+    fun unLibroManipuladoOCortadoNoEntra() = runBlocking {
+        old.useFolder()
+        listOf("Marianela", "Niebla").forEach { old.addBook(it) }
+        old.backUpBooks()
+        val good = zip.readBytes()
+        val hashes = old.books.getAll().sortedBy { it.title }.map { it.contentHash }
+        new.useFolder()
+
+        // El contenido no es el de su huella, y el otro lleva un nombre que intenta salir de la carpeta.
+        tamper(
+            manifest = { getJSONArray("books").run { getJSONObject(0).put("size", 50); getJSONObject(1).put("name", "../../fuera.epub") } },
+            extra = mapOf("books/${hashes[0]}.epub" to "otra cosa".toByteArray()),
+        )
+        assertEquals(RestoreNotice.Restored(unavailable = 1, books = 1), new.apply(requireNotNull(new.open())))
+        assertEquals(listOf("fuera.epub"), new.shared("libros"))
+
+        // Más grande de lo que dice el manifiesto: se corta.
+        zip.writeBytes(good)
+        tamper(manifest = { getJSONArray("books").getJSONObject(0).put("size", 10) })
+        assertEquals(RestoreNotice.Restored(unavailable = 1, stopped = BooksStopped.NOT_READ), new.apply(requireNotNull(new.open())))
+
+        // Cortada: los datos valen y dice que faltan libros.
+        zip.writeBytes(good.copyOf(good.size - 1500))
+        assertNotNull(new.open())
+    }
+
     private suspend fun Phone.fill() {
         dao.write(
             Snapshot(
@@ -385,7 +535,7 @@ class BackupRestoreTest {
         val entries = ZipFile(zip).use { source -> source.entries().asSequence().associate { it.name to source.getInputStream(it).use { input -> input.readBytes() } } } + extra
         val json = JSONObject(entries.getValue("manifest.json").decodeToString())
         val hashes = JSONObject()
-        (entries - "manifest.json").forEach { (name, bytes) -> hashes.put(name, MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }) }
+        entries.filterKeys { it != "manifest.json" && !it.startsWith("books/") }.forEach { (name, bytes) -> hashes.put(name, MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }) }
         json.put("files", hashes).manifest()
         ZipOutputStream(zip.outputStream()).use { out ->
             (mapOf("manifest.json" to json.toString().toByteArray()) + (entries - "manifest.json")).forEach { (name, bytes) ->

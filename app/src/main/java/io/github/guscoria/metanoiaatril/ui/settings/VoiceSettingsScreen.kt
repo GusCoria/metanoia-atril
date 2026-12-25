@@ -75,7 +75,7 @@ fun VoiceSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                     VoiceSliders(settings, options?.pitchSupported == true, viewModel::updateSettings)
                 }
                 if (options != null) {
-                    SwitchEntry(R.drawable.ic_headphones, R.string.settings_voices_show_all, R.string.settings_voices_show_all_detail, settings.showAllPinned) { show ->
+                    SwitchEntry(R.drawable.ic_headphones, R.string.settings_voices_show_all, stringResource(R.string.settings_voices_show_all_detail), settings.showAllPinned) { show ->
                         viewModel.updateSettings { it.withShowAllPinned(show, options.installed) }
                     }
                 }

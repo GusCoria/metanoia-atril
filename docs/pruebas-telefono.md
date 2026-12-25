@@ -347,3 +347,15 @@ Eliminar varios libros (`11`, última sección, etapa 4). Se instala encima de l
 173. Eliminar dos con la casilla marcada: sus archivos ya no están en la carpeta. Los demás libros siguen y se abren.
 174. Si algún libro sigue dentro de Atril (los que no moviste al preguntarlo la 0.3.34), elegirlo con otros: la ventana dice cuántos están dentro y que su archivo se borra siempre. Si no te queda ninguno, no se puede probar.
 175. Eliminar un solo libro desde sus opciones: funciona como antes. Nota: también se corrige que «¿Mover lo que ya tienes?» volviera a salir al girar el teléfono después de cerrarla sin responder.
+
+## Cambios del APK 0.3.36 (pasaron, usuario, 2026-12-24)
+Copias de seguridad con los libros (`12`, última sección). Se instala encima de la 0.3.29 o posterior, sin borrar nada. Hace falta espacio libre para otra vez lo que ocupan tus libros.
+176. Ajustes › Copias de seguridad: «Incluir los libros» está apagado y dice cuántos libros tienes y cuánto ocupan. «Crear copia ahora» sin encenderlo: funciona como antes, y la copia sale solo con su tamaño.
+177. Encenderlo y «Crear copia ahora»: sale «Creando la copia» con «Libro 1 de…» avanzando. Al terminar, la copia sale en la lista como «Con … libros · …». Si a algún libro le falta el archivo, el aviso dice cuántos. Anotar cuánto tardó.
+178. Salir de la pantalla y volver, o cerrar Atril y abrirlo: el interruptor sigue encendido.
+179. Crear otra y pulsar «Cancelar» a la mitad: no aparece ninguna copia nueva, ni en la lista ni en `respaldos`.
+180. Crear otra y, a la mitad, quitar Atril de las apps recientes. Al volver a Copias de seguridad no hay ninguna copia a medias, tampoco en `respaldos`.
+181. Eliminar un libro con «Borrar también los archivos de la carpeta» (uno que esté en la copia). Restaurar la copia con libros, encendiendo «Recuperar también lo que borraste»: antes de empezar dice «1 libro llega con su archivo». Al terminar, el libro se abre donde ibas.
+182. Justo después, «Deshacer la última restauración»: el libro que volvió sigue en la biblioteca, sin progreso, y se abre. Los demás siguen igual.
+183. Con dos o tres libros borrados así, restaurar y cancelar a la mitad (con pocos libros puede no dar tiempo). Dice cuántos se guardaron; al restaurar otra vez, sigue con los que faltan, sin repetir ninguno.
+184. Tocar la copia con libros › «Compartir» y enviarla a Drive o a la computadora: llega completa. Muchas apps de mensajes no aceptan archivos tan grandes. Si tienes otro teléfono: abrirla ahí con «Restaurar una copia» › «Elegir un archivo»; llegan los libros con su progreso.

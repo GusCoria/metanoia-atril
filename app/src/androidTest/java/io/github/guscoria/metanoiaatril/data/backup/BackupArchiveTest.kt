@@ -66,7 +66,7 @@ class BackupArchiveTest {
         }
         database = AtrilDatabase.build(target, File(dir, "prueba.db").path)
         settings = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "ajustes.preferences_pb") }
-        archive = BackupArchive(context, database, settings)
+        archive = BackupArchive(context, database, settings, BookFiles(context))
     }
 
     @After
@@ -190,10 +190,10 @@ class BackupArchiveTest {
     @Test
     fun sinCarpetaOCanceladaNoDejaNada() = runBlocking {
         val storage = StorageSettings(settings)
-        val store = BackupStore(context, archive, BookFiles(context), storage, scope)
+        val store = BackupStore(context, archive, BookFiles(context), storage, database.bookDao(), scope)
         store.create()
         store.creating.first { !it }
-        assertEquals(BackupNotice.FOLDER_UNAVAILABLE, store.notice.value)
+        assertEquals(BackupNotice.Failure.FOLDER_UNAVAILABLE, store.notice.value)
 
         val missing = "content://com.android.externalstorage.documents/tree/primary%3ANoExiste".toUri()
         storage.setFolders(AtrilFolders(missing, missing))
@@ -201,7 +201,7 @@ class BackupArchiveTest {
         store.dismissNotice()
         store.create()
         store.creating.first { !it }
-        assertEquals(BackupNotice.FOLDER_UNAVAILABLE, store.notice.value)
+        assertEquals(BackupNotice.Failure.FOLDER_UNAVAILABLE, store.notice.value)
 
         store.dismissNotice()
         store.create()
@@ -221,7 +221,7 @@ class BackupArchiveTest {
         }
         val files = BookFiles(withFolder)
         val storage = StorageSettings(settings)
-        val store = BackupStore(withFolder, archive, files, storage, scope)
+        val store = BackupStore(withFolder, archive, files, storage, database.bookDao(), scope)
         archive.write(copy)
         val date = LocalDateTime.of(2026, 12, 1, 9, 10)
 
@@ -231,7 +231,7 @@ class BackupArchiveTest {
 
         store.create()
         store.creating.first { !it }
-        assertEquals(BackupNotice.CREATED, store.notice.value)
+        assertEquals(BackupNotice.Created(), store.notice.value)
         assertTrue(store.keep(copy, date))
         assertTrue(store.keep(copy, date))
         val names = File(shared, "respaldos").list().orEmpty().sorted()

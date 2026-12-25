@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.data.backup
 import android.content.Context
 import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -16,6 +17,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.ContentHasher
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
@@ -29,9 +31,10 @@ import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
@@ -44,17 +47,30 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** El EPUB de un libro en una copia. [name]: el de su archivo. [uri]: dónde está en este teléfono, para guardarlo. */
+data class BookEpub(val hash: String, val name: String, val size: Long, val uri: Uri? = null)
+
+/** El archivo de [book] ya no se puede leer, o ya no es el que se importó. */
+class BookUnreadable(val book: BookEpub, cause: Throwable? = null) : IOException("No se puede leer ${book.name}", cause)
+
 /**
  * El archivo de una copia de seguridad (docs/12): un ZIP con la base de datos, las portadas de las colecciones, las letras
- * importadas, los ajustes y las notas en Markdown. El manifiesto lleva la huella de cada archivo, para comprobarla.
+ * importadas, los ajustes y las notas en Markdown. El manifiesto lleva la huella de cada archivo, para comprobarla. Los
+ * libros, si los lleva, van al final: lo demás se puede leer sin recorrerlos.
  */
 class BackupArchive @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val database: AtrilDatabase,
     private val dataStore: DataStore<Preferences>,
+    private val files: BookFiles,
 ) {
-    /** Escribe la copia en [target]. Se puede cancelar en cualquier momento; quien llama borra [target]. */
-    suspend fun write(target: File) = writing.withLock {
+    suspend fun write(target: File) = target.outputStream().use { write(it) }
+
+    /**
+     * Escribe la copia en [output]. Se puede cancelar en cualquier momento; quien llama borra lo escrito. [onBook] recibe el
+     * número de cada libro al empezarlo; si uno no se puede leer, lanza [BookUnreadable] y hay que empezar otra vez sin él.
+     */
+    suspend fun write(output: OutputStream, books: List<BookEpub> = emptyList(), onBook: (Int) -> Unit = {}) = writing.withLock {
         val work = File(context.cacheDir, "backup-work").apply { deleteRecursively(); mkdirs() }
         try {
             val copy = File(work, DATABASE)
@@ -72,14 +88,17 @@ class BackupArchive @Inject constructor(
                 fonts.forEach { put("$FONTS/${it.name}", it) }
             }
             val manifest = JSONObject()
-                .put("format", FORMAT)
+                .put("format", if (books.isEmpty()) FORMAT else FORMAT_WITH_BOOKS)
                 .put("app", context.packageManager.getPackageInfo(context.packageName, 0).versionName)
                 .put("schema", content.schema)
                 .put("createdAt", Instant.now().toString())
                 .put("counts", JSONObject(content.counts + ("fonts" to fonts.size)))
                 .put("files", JSONObject(entries.mapValues { (_, file) -> file.inputStream().use(ContentHasher::hash) }))
+            if (books.isNotEmpty()) {
+                manifest.put(BOOKS, JSONArray(books.map { JSONObject().put("hash", it.hash).put("name", it.name).put("size", it.size) }))
+            }
 
-            ZipOutputStream(target.outputStream().buffered()).use { zip ->
+            ZipOutputStream(output.buffered(BUFFER)).use { zip ->
                 // El primero, para poder leerlo sin recorrer el resto.
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 zip.write(manifest.toString(2).toByteArray())
@@ -88,9 +107,30 @@ class BackupArchive @Inject constructor(
                     zip.putNextEntry(ZipEntry(name))
                     file.inputStream().use { it.copyTo(zip) }
                 }
+                zip.closeEntry()
+                // Un EPUB ya está comprimido.
+                zip.setLevel(Deflater.NO_COMPRESSION)
+                books.forEachIndexed { i, book ->
+                    currentCoroutineContext().ensureActive()
+                    onBook(i + 1)
+                    zip.putNextEntry(ZipEntry("$BOOKS/${book.hash}.epub"))
+                    if (open(book).use { ContentHasher.copyAndHash(it, zip) } != book.hash) throw BookUnreadable(book)
+                }
             }
         } finally {
             work.deleteRecursively()
+        }
+    }
+
+    /** Distingue no poder leer el libro de no poder escribir la copia. */
+    private fun open(book: BookEpub): InputStream {
+        val input = book.uri?.let(files::open) ?: throw BookUnreadable(book)
+        return object : FilterInputStream(input) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int = try {
+                super.read(b, off, len)
+            } catch (e: IOException) {
+                throw BookUnreadable(book, e)
+            }
         }
     }
 
@@ -132,13 +172,18 @@ class BackupArchive @Inject constructor(
         private const val TAG = "BackupArchive"
 
         /** Cambia si una versión nueva escribe algo que las anteriores no sabrían leer. */
-        const val FORMAT = 1
+        private const val FORMAT = 1
+
+        /** Las que llevan libros: una versión que no los conoce pide actualizar, en vez de dejarlos fuera sin decirlo. */
+        const val FORMAT_WITH_BOOKS = 2
         private const val MANIFEST = "manifest.json"
         const val DATABASE = "atril.db"
         const val SETTINGS = "settings.json"
         private const val NOTES = "notas.md"
         const val COVERS = "collection-covers"
         const val FONTS = "fonts"
+        private const val BOOKS = "books"
+        private const val BUFFER = 64 * 1024
 
         /** Los únicos nombres que puede llevar una copia: ninguno sale de su carpeta al extraerlo. */
         private val NAMES = Regex("atril\\.db|settings\\.json|notas\\.md|(collection-covers|fonts)/[A-Za-z0-9_-]+\\.[a-z]+")
@@ -151,8 +196,9 @@ class BackupArchive @Inject constructor(
         private val writing = Mutex()
 
         /** El manifiesto de una copia, sin leer el resto; null si [input] no es una copia de Atril. */
-        fun manifest(input: InputStream): JSONObject? = try {
-            val zip = ZipInputStream(input)
+        fun manifest(input: InputStream): JSONObject? = manifest(ZipInputStream(input))
+
+        private fun manifest(zip: ZipInputStream): JSONObject? = try {
             if (zip.nextEntry?.name == MANIFEST) JSONObject(Limited(zip, MAX_TEXT_BYTES).readBytes().decodeToString()) else null
         } catch (e: IOException) {
             Log.w(TAG, "No se puede leer el manifiesto", e)
@@ -162,23 +208,32 @@ class BackupArchive @Inject constructor(
             null
         }
 
+        /** Los libros que lleva una copia, según su manifiesto. */
+        fun books(manifest: JSONObject): List<BookEpub> = manifest.optJSONArray(BOOKS)?.let { list ->
+            List(list.length()) { i -> list.getJSONObject(i).run { BookEpub(getString("hash"), getString("name"), getLong("size")) } }
+        }.orEmpty()
+
+        fun isIntact(file: File, into: File? = null): Boolean = file.inputStream().use { isIntact(it, into) }
+
         /**
          * Están todos los archivos del manifiesto, ninguno más, y ninguno ha cambiado. Con [into], los extrae ahí. El archivo
-         * no es de fiar: pudo hacerlo cualquiera. Sin espacio para extraerlo, lanza la IOException.
+         * no es de fiar: pudo hacerlo cualquiera. Sin espacio para extraerlo, lanza la IOException. No llega a los libros:
+         * cada uno se comprueba al leerlo ([readBooks]).
          */
-        fun isIntact(file: File, into: File? = null): Boolean = try {
-            val hashes = file.inputStream().use(::manifest)?.getJSONObject("files") ?: return false
-            ZipFile(file).use { zip ->
-                val names = zip.entries().asSequence().map { it.name }.toSet() - MANIFEST
-                var left = MAX_BYTES
-                names == hashes.keys().asSequence().toSet() && names.all(NAMES::matches) && names.all { name ->
-                    val input = Limited(zip.getInputStream(zip.getEntry(name)), if (name == SETTINGS) MAX_TEXT_BYTES else left)
-                    val target = into?.let { File(it, name).apply { parentFile?.mkdirs() } }
-                    val hash = input.use { if (target == null) ContentHasher.hash(it) else target.outputStream().use { out -> ContentHasher.copyAndHash(it, out) } }
-                    left -= input.count
-                    hash == hashes.getString(name)
-                }
+        fun isIntact(input: InputStream, into: File? = null): Boolean = try {
+            val zip = ZipInputStream(input.buffered(BUFFER))
+            val hashes = manifest(zip)?.getJSONObject("files") ?: return false
+            val missing = hashes.keys().asSequence().toMutableSet()
+            var left = MAX_BYTES
+            for (name in generateSequence { zip.nextEntry?.name }.takeWhile { !it.startsWith("$BOOKS/") }) {
+                if (!missing.remove(name) || !NAMES.matches(name)) return false
+                val entry = Limited(zip, if (name == SETTINGS) MAX_TEXT_BYTES else left)
+                val target = into?.let { File(it, name).apply { parentFile?.mkdirs() } }
+                val hash = if (target == null) ContentHasher.hash(entry) else target.outputStream().use { ContentHasher.copyAndHash(entry, it) }
+                left -= entry.count
+                if (hash != hashes.getString(name)) return false
             }
+            missing.isEmpty()
         } catch (e: IOException) {
             if (e.isOutOfSpace()) throw e
             Log.w(TAG, "La copia no se puede leer", e)
@@ -186,6 +241,23 @@ class BackupArchive @Inject constructor(
         } catch (e: JSONException) {
             Log.w(TAG, "El manifiesto de la copia no es válido", e)
             false
+        }
+
+        /**
+         * Recorre los libros de una copia y da a [onBook] los de [wanted], por su huella, sin comprobarlos. false si se acaba
+         * sin haberlos encontrado todos.
+         */
+        // shortcut: lee la copia seguida; si está dañada a la mitad, los libros de después no se recuperan.
+        suspend fun readBooks(input: InputStream, wanted: Map<String, BookEpub>, onBook: suspend (BookEpub, InputStream) -> Unit): Boolean {
+            val zip = ZipInputStream(input.buffered(BUFFER))
+            var left = wanted
+            while (left.isNotEmpty()) {
+                val name = zip.nextEntry?.name ?: return false
+                val book = left[name.removePrefix("$BOOKS/").removeSuffix(".epub")] ?: continue
+                left = left - book.hash
+                onBook(book, Limited(zip, book.size))
+            }
+            return true
         }
 
         /** Lo comprimido puede ocupar mucho más de lo que aparenta: se corta al pasar de [max] bytes. */

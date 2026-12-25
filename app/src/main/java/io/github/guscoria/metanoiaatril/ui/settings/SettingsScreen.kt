@@ -105,7 +105,7 @@ internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value
 }
 
 @Composable
-internal fun SwitchEntry(@DrawableRes icon: Int, @StringRes title: Int, @StringRes detail: Int, enabled: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchEntry(@DrawableRes icon: Int, @StringRes title: Int, detail: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -114,7 +114,7 @@ internal fun SwitchEntry(@DrawableRes icon: Int, @StringRes title: Int, @StringR
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             Text(
-                stringResource(detail),
+                detail,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -165,9 +165,9 @@ fun AppSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     Scaffold(topBar = { SubscreenTopBar(R.string.settings_app, onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
+            touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, stringResource(R.string.settings_touch_sounds_detail), it, viewModel::setTouchSounds) }
             settings?.let {
-                SwitchEntry(R.drawable.ic_flag, R.string.settings_mark_on_selection, R.string.settings_mark_on_selection_detail, it.markOnSelection) { on ->
+                SwitchEntry(R.drawable.ic_flag, R.string.settings_mark_on_selection, stringResource(R.string.settings_mark_on_selection_detail), it.markOnSelection) { on ->
                     viewModel.updateSettings { current -> current.copy(markOnSelection = on) }
                 }
             }
