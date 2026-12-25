@@ -92,7 +92,7 @@ Implementada como está descrita arriba, con estos detalles:
 - La ficha muestra el título solo si no es el automático: repetiría el principio de la cita o del texto (como N-5).
 - El detalle muestra "Editada: fecha" si se modificó más de un minuto después de crearse.
 
-**Asociación con libro y capítulo (2026-12-17, aprobada por el usuario):**
+**Asociación con libro y capítulo (2026-12-17, aprobada por el usuario; desde la 0.3.30, cambiar y quitar solo valen para las notas creadas en Mis notas: última sección):**
 - Base de datos, **versión 7**: las columnas de libro, capítulo, cita y página son la **ubicación original** y no cambian nunca. Las nuevas `linked_*` guardan la **asociación actual** (RF-NOT-006). La migración copia la original en la actual en las notas existentes.
 - En el menú ⋮ del detalle (desde el 2026-12-18): "Asociar a un libro" (nota sin libro) o "Cambiar libro o capítulo" y "Quitar libro". Se elige el libro de la biblioteca y después un capítulo de su índice, o "Sin capítulo". Una nota nueva de Mis notas se asocia así (RF-NOT-004).
 - Asociada a otro libro o a ninguno, el detalle muestra "Original: libro · capítulo" y la ficha deja de mostrar la página.
@@ -260,8 +260,38 @@ Si en el teléfono se unieron resaltados antes de esta corrección, pueden haber
 
 ## Salir de una nota y compartirla (2026-12-21)
 Aprobado por el usuario el 2026-12-21.
-- **Salir mientras se escribe:** con el teclado abierto y algo escrito (texto o un título propio), la flecha pregunta «¿Salir de la nota?». Sin nada escrito, o solo leyendo, sale directamente. Lo escrito ya está guardado: la pregunta solo evita salir sin querer. El gesto Atrás del sistema primero cierra el teclado (lo hace Android) y después sale sin preguntar, como al leer.
+- **Salir mientras se escribe** (cambia en la 0.3.31, última sección): con el teclado abierto y algo escrito (texto o un título propio), la flecha pregunta «¿Salir de la nota?». Sin nada escrito, o solo leyendo, sale directamente. Lo escrito ya está guardado: la pregunta solo evita salir sin querer. El gesto Atrás del sistema primero cierra el teclado (lo hace Android) y después sale sin preguntar, como al leer.
 - **Teclado:** se cierra siempre al cambiar de pantalla o de pestaña. Antes se quedaba abierto sobre la pantalla siguiente. La búsqueda ya hecha no lo vuelve a abrir al regresar a la lista.
 - **Compartir** guarda antes lo recién escrito. Antes compartía la versión guardada, de hasta un segundo antes.
 
 **Verificación (emulador):** nota nueva sin texto → sale sin preguntar; con texto → pregunta, y «Salir» vuelve a Mis notas con la nota guardada. Escribir «XYZ» y pulsar Compartir enseguida: el texto compartido lo incluye. Abrir un libro desde la búsqueda, volver y cambiar de pestaña: el teclado no queda abierto.
+
+## Una nota creada desde un libro es solo de ese libro (0.3.30, 2026-12-24)
+Decisión del usuario al probar la 0.3.29. Cambia RF-NOT-006.
+
+| Nota | Menú ⋮ |
+|---|---|
+| Creada desde un libro, con texto seleccionado o sin él | «Exportar» |
+| Creada en Mis notas, sin libro | «Asociar a un libro» y «Exportar» |
+| Creada en Mis notas, con libro | «Cambiar libro o capítulo», «Quitar libro» y «Exportar» |
+
+- **Se distinguen por su ubicación original** (`book_hash`): las de Mis notas no tienen.
+- **Las que ya se habían cambiado o se quedaron sin libro vuelven al suyo:** base de datos **versión 18**, sin cambios en las tablas (`NotesBackToTheirBook`). También las de la papelera. No cuenta como edición: la fecha no cambia. Antes de migrar, Atril guarda una copia de la base (RF-UPD-002).
+- **Si su libro está eliminado,** la nota espera como las demás: «Libro no disponible», y al reimportarlo se pregunta (RF-NOT-018). La que ya esperaba respuesta sigue esperando.
+- **Copias de seguridad anteriores:** al abrirlas pasan por la misma migración, así que sus notas llegan ya corregidas. Una copia hecha con la 0.3.30 no se abre en la 0.3.29 o anteriores: pide actualizar.
+
+**Verificación:** 125 pruebas unitarias y 75 instrumentadas (2 nuevas: la migración con 12 casos, y una copia anterior restaurada donde el libro está eliminado); lint sin errores. En el emulador (API 37), con el APK firmado 0.3.29: una cita pasada a otro libro, otra sin libro y una nota de capítulo cambiada de capítulo; copia de seguridad, y encima la 0.3.30. Las tres vuelven a su libro y «Ir a la página» abre la página de cada cita, o el principio del capítulo si no la hay. Restaurar esa copia no pregunta por ellas. Con los datos borrados y el libro eliminado, llegan como «Libro no disponible»; al reimportarlo se recuperan y «Ir a la página» llega al mismo sitio. **Sin probar:** Android 10 a 16.
+
+## Guardar, salir y recuperar (0.3.31, 2026-12-24)
+Pedido por el usuario. Cambia RF-NOT-010 y precisa RF-NOT-018.
+
+- **«Guardar»:** en cuanto se escribe algo, sustituye a los iconos de arriba. Al pulsarlo se cierra el teclado, sale «Nota guardada» y vuelven los iconos. Va arriba y no bajo el texto, como en la primera maqueta, porque en una nota larga lo taparía el teclado.
+- **Salir sin haberlo pulsado** pregunta «¿Guardar la nota y salir?», con «Cancelar» y «Guardar y salir», tanto con la flecha como con el botón o el gesto Atrás del teléfono. Con el teclado abierto, Android usa el primer Atrás para cerrarlo; el segundo pregunta. Sin nada escrito, o ya guardada, sale sin preguntar.
+- **El guardado automático sigue debajo** (0,6 s después de escribir y al salir de la app): si entra una llamada o Android cierra Atril, no se pierde nada. Por eso no hay «Salir sin guardar».
+- **«Recuperar notas»:** las que se desmarcan siguen pendientes (`11`, E-5). Con ninguna marcada, «Recuperar» se apaga; para dejarlas todas está «Ahora no».
+- Base de datos **versión 19**, sin cambios en las tablas (`UncheckedNotesPending`): las que se desmarcaron en la 0.3.30, que se quedaban sin libro, vuelven a estar pendientes.
+- Una nota creada desde un libro ya no puede quedarse sin él, así que desaparece «Original: libro · capítulo» del detalle y de la exportación.
+
+**Verificación:** 125 pruebas unitarias y 76 instrumentadas (1 nueva: la migración 18 → 19); lint sin errores. En el emulador (API 37), con los APK firmados: una nota desmarcada en la 0.3.30 vuelve a estar pendiente al instalar la 0.3.31 y se recupera desde el menú del libro; en la 0.3.31, recuperar una de dos, cerrar la app y recuperar la otra después. «Guardar», la flecha y el Atrás (botón y gesto), en notas nuevas, ya guardadas y creadas desde el lector; una nota vacía no pregunta ni se queda; cerrar la app a la fuerza sin pulsar «Guardar» conserva lo escrito. Con la pantalla girada y con letra al 200 %. **Sin probar:** Android 10 a 16.
+
+**Propuesta, sin aprobar:** mientras una nota está pendiente, Mis notas dice «Libro no disponible», aunque el libro ya haya vuelto a la biblioteca. Sería más claro «Sin recuperar».

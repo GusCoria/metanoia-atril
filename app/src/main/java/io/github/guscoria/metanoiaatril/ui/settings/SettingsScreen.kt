@@ -54,7 +54,7 @@ import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto, voces, cronómetro de lectura, carpeta de Atril (docs/11) y copias de seguridad. Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, voces, letras, cronómetro de lectura, carpeta de Atril (docs/11), copias de seguridad y app. Los de lectura siguen en el panel «Aa». */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -63,10 +63,9 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenReading: () -> Unit,
     onOpenBackups: () -> Unit,
+    onOpenApp: () -> Unit,
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
-    val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val backups by viewModel.backups.collectAsStateWithLifecycle()
     var showFolder by rememberSaveable { mutableStateOf(false) }
     val openFolder = rememberWithFolder { showFolder = true }
@@ -79,12 +78,7 @@ fun SettingsScreen(
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.folder_title, backups?.folderSummary(), openFolder)
             SettingsEntry(R.drawable.ic_backup, R.string.backup_title, backups?.summary(), onOpenBackups)
-            touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
-            settings?.let {
-                SwitchEntry(R.drawable.ic_flag, R.string.settings_mark_on_selection, R.string.settings_mark_on_selection_detail, it.markOnSelection) { on ->
-                    viewModel.updateSettings { current -> current.copy(markOnSelection = on) }
-                }
-            }
+            SettingsEntry(R.drawable.ic_grid, R.string.settings_app, stringResource(R.string.settings_app_detail), onOpenApp)
         }
     }
 
@@ -162,6 +156,23 @@ internal fun SubscreenTopBar(title: String, onBack: () -> Unit) {
             }
         },
     )
+}
+
+/** Ajustes > App: los interruptores que no son de ningún otro apartado (docs/08, M-40). */
+@Composable
+fun AppSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
+    val touchSounds by viewModel.touchSounds.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    Scaffold(topBar = { SubscreenTopBar(R.string.settings_app, onBack) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            touchSounds?.let { SwitchEntry(R.drawable.ic_sound, R.string.settings_touch_sounds, R.string.settings_touch_sounds_detail, it, viewModel::setTouchSounds) }
+            settings?.let {
+                SwitchEntry(R.drawable.ic_flag, R.string.settings_mark_on_selection, R.string.settings_mark_on_selection_detail, it.markOnSelection) { on ->
+                    viewModel.updateSettings { current -> current.copy(markOnSelection = on) }
+                }
+            }
+        }
+    }
 }
 
 /** Ajustes > Lectura: si el cronómetro empieza solo o espera a «Empezar», y si suma la voz (docs/08, M-20 y M-31). */

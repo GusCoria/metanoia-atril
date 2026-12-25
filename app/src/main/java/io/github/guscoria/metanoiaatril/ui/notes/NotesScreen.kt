@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -95,6 +94,7 @@ import io.github.guscoria.metanoiaatril.data.note.quotation
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
+import io.github.guscoria.metanoiaatril.ui.hideKeyboard
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.library.Option
 import io.github.guscoria.metanoiaatril.ui.library.OptionsDivider
@@ -451,7 +451,7 @@ private fun MyTextLabel(modifier: Modifier = Modifier) {
 }
 
 /** Detalle y edición de una nota (RF-NOT-016, RF-NOT-010). [isNew]: recién creada, se abre lista para escribir. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onGoToPage: (bookId: Long) -> Unit) {
     val card by viewModel.card.collectAsStateWithLifecycle()
@@ -488,10 +488,17 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         if (showText) editor.edit() else focusEditor = true
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flush() }
-    // Salir con la flecha mientras se escribe, con algo escrito, se confirma: evita salir sin querer. Lo escrito ya está
-    // guardado (RF-NOT-010). Con el teclado abierto, el atrás del sistema solo lo cierra.
-    val writing = WindowInsets.isImeVisible
+    // Con algo escrito y sin pulsar «Guardar», salir se confirma, también con el atrás del teléfono (RF-NOT-010). Con el
+    // teclado abierto, Android usa el primer atrás para cerrarlo.
+    val unconfirmed = viewModel.unconfirmed.collectAsStateWithLifecycle().value && !inTrash
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    fun leave() {
+        if (unconfirmed && viewModel.hasWriting()) confirmLeave = true else onBack()
+    }
+    BackHandler(enabled = unconfirmed, onBack = ::leave)
+    val activity = LocalActivity.current
+    val snackbar = remember { SnackbarHostState() }
+    val stored = stringResource(R.string.notes_stored)
     if (confirmLeave) {
         ConfirmDialog(
             text = stringResource(R.string.notes_leave_confirm),
@@ -501,12 +508,13 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         )
     }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (showText && !inTrash) FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
         topBar = {
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = { if (writing && !inTrash && viewModel.hasWriting()) confirmLeave = true else onBack() }) {
+                    IconButton(onClick = ::leave) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))
                     }
                 },
@@ -514,6 +522,17 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     if (inTrash) {
                         TextButton(onClick = { viewModel.restore(onBack) }) { Text(stringResource(R.string.trash_restore)) }
                         TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.trash_delete_forever)) }
+                    } else if (unconfirmed) {
+                        Button(
+                            onClick = {
+                                activity?.hideKeyboard()
+                                scope.launch {
+                                    viewModel.confirm()
+                                    snackbar.showSnackbar(stored)
+                                }
+                            },
+                            modifier = Modifier.padding(end = 12.dp),
+                        ) { Text(stringResource(R.string.action_save)) }
                     } else card?.let { current ->
                         IconButton(onClick = {
                             editingTitle = true
@@ -529,7 +548,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                             Icon(painterResource(R.drawable.ic_delete), contentDescription = stringResource(R.string.notes_delete))
                         }
                         NoteMenu(
-                            linked = current.note.linkedBookHash != null,
+                            note = current.note,
                             onLink = { linking = true },
                             onUnlink = viewModel::unlink,
                             onExport = { scope.launch { viewModel.exported()?.let { context.shareMarkdown(listOf(it)) } } },
@@ -552,8 +571,6 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
                     fontSize = 22.sp,
                     lineHeight = 35.sp,
                 )
-                // Asociada a otro libro o a ninguno: la ubicación original queda como referencia (RF-NOT-006).
-                Origin(current.note)
                 NoteFooter(current.note, Modifier.padding(16.dp))
                 HorizontalDivider()
                 if (showText) MyTextLabel(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp))
@@ -583,7 +600,6 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
             }
             TagChips(current.tags.map { it.name }, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
             if (current.note.quote == null) {
-                Origin(current.note)
                 NoteFooter(current.note, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
             }
             if (current.note.modifiedAt - current.note.createdAt > EDITED_AFTER_MS) {
@@ -608,17 +624,6 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
             }
         }
     }
-}
-
-@Composable
-private fun Origin(note: NoteEntity) {
-    if (note.bookTitle == null || note.inOriginalBook) return
-    Text(
-        stringResource(R.string.notes_origin, listOfNotNull(note.bookTitle, note.chapter).joinToString(" · ")),
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 /** Fecha en que la papelera la borrará, no una cuenta atrás (RF-NOT-019). */
@@ -740,9 +745,9 @@ internal fun Modifier.highlightBar(color: Int?): Modifier =
         drawRoundRect(Color(color), size = Size(4.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx()))
     }.padding(start = 12.dp)
 
-/** Menú del detalle: asociación con un libro y "Exportar" como archivo .md (N-16); "Compartir" sigue enviando texto. */
+/** Menú del detalle: el libro, solo en las notas de Mis notas (RF-NOT-006), y "Exportar" como archivo .md (N-16); "Compartir" sigue enviando texto. */
 @Composable
-private fun NoteMenu(linked: Boolean, onLink: () -> Unit, onUnlink: () -> Unit, onExport: () -> Unit) {
+private fun NoteMenu(note: NoteEntity, onLink: () -> Unit, onUnlink: () -> Unit, onExport: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     fun then(action: () -> Unit) = {
         open = false
@@ -753,8 +758,11 @@ private fun NoteMenu(linked: Boolean, onLink: () -> Unit, onUnlink: () -> Unit, 
     }
     if (open) {
         OptionsSheet(stringResource(R.string.notes_options), onDismiss = { open = false }) {
-            Option(R.drawable.ic_book, stringResource(if (linked) R.string.notes_change_link else R.string.notes_link), onClick = then(onLink))
-            if (linked) Option(R.drawable.ic_close, stringResource(R.string.notes_unlink), onClick = then(onUnlink))
+            if (note.bookHash == null) {
+                val linked = note.linkedBookHash != null
+                Option(R.drawable.ic_book, stringResource(if (linked) R.string.notes_change_link else R.string.notes_link), onClick = then(onLink))
+                if (linked) Option(R.drawable.ic_close, stringResource(R.string.notes_unlink), onClick = then(onUnlink))
+            }
             Option(R.drawable.ic_export, stringResource(R.string.notes_export), onClick = then(onExport))
         }
     }

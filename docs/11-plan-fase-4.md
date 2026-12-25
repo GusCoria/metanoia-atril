@@ -160,7 +160,7 @@ Implementadas como están descritas, con estos detalles (**revisables**):
 | E-2 | **El archivo** | La copia privada de la app se borra. Si el libro está en una carpeta externa, la confirmación lleva una casilla «Borrar también el archivo de la carpeta», **sin marcar**: es una carpeta del usuario. El archivo desde el que se importó nunca se toca. |
 | E-3 | **Qué se guarda por dentro** | La ficha del libro, marcada como eliminada: posición, progreso, terminado, favorito y colecciones. También los resaltados, las sesiones de lectura y el historial. |
 | E-4 | **Qué vuelve solo al reimportar** | Si es exactamente el mismo archivo (misma huella): posición, terminado, favorito, colecciones y resaltados. No hay riesgo de ubicaciones incorrectas. |
-| E-5 | **Las notas** | Se pregunta, como exige RF-NOT-018: «Este libro tenía 5 notas», con una lista de casillas, todas marcadas, y «Recuperar». Las desmarcadas quedan sin libro. Con «Ahora no» siguen pendientes, y el menú del libro ofrece «Recuperar notas». |
+| E-5 | **Las notas** | Se pregunta, como exige RF-NOT-018: «Este libro tenía 5 notas», con una lista de casillas, todas marcadas, y «Recuperar». Las desmarcadas siguen pendientes, igual que todas con «Ahora no», y el menú del libro ofrece «Recuperar notas» mientras quede alguna. **Cambiado en la 0.3.31 (usuario, 2026-12-24):** antes, las desmarcadas quedaban sin libro. |
 | E-6 | **Grado de confianza** | En esta etapa solo se reconoce el mismo archivo, así que la confianza es total y no hay candidatos dudosos. Otra edición del mismo libro se trata en la etapa 6. |
 | E-7 | **Si la voz lo está leyendo** | Se detiene antes de eliminar. |
 
@@ -556,7 +556,7 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 
 **A tener en cuenta:** la búsqueda de libros nuevos y la carpeta de las copias (`12`, C-7) tendrían que apuntar a las nuevas. Si el usuario borra la carpeta o retira el permiso, hay que volver a pedirla, porque ya no habrá almacenamiento privado al que recurrir. Mover varios necesita avance, poder cancelar y pararse si no hay espacio.
 
-**Encontrado al dibujar la maqueta (2026-12-24):** los ajustes solo recuerdan una carpeta de copias. Al pasar a `respaldos` (0.3.28), las copias de la carpeta anterior dejarían de salir en la lista y la pregunta de moverlas (0.3.30, K-5) no sabría dónde buscarlas. La etapa 1 tiene que guardar cuál era la carpeta anterior; hasta la 0.3.30, esas copias se restauran con «Elegir un archivo».
+**Encontrado al dibujar la maqueta (2026-12-24):** los ajustes solo recuerdan una carpeta de copias. Al pasar a `respaldos` (0.3.28), las copias de la carpeta anterior dejarían de salir en la lista y la pregunta de moverlas (0.3.32, K-5) no sabría dónde buscarlas. La etapa 1 tiene que guardar cuál era la carpeta anterior; hasta la 0.3.32, esas copias se restauran con «Elegir un archivo».
 
 **Maqueta aprobada (usuario, 2026-12-24):** `diseno/atril-aves.html`, sección «Carpeta de Atril», y en Biblioteca, mover y eliminar varios. **Confirmado el mismo día:** «Ya la tengo» y «Elegir otra…» admiten una carpeta con otro nombre o en la tarjeta SD; Atril crea dentro `libros` y `respaldos`.
 
@@ -566,8 +566,10 @@ Del cuestionario del 2026-12-22. T-2 y T-3 no son la opción que yo recomendaba.
 |---|---|---|
 | 1 | **La carpeta. Hecha en la 0.3.28;** pruebas del teléfono 122 a 129 pasadas, la 130 (tarjeta SD) pendiente. Maqueta de las pantallas nuevas y comprobar desde Atril los selectores, crear `libros` y `respaldos`, y que el permiso siga tras reiniciar. Después: la pantalla de la primera vez («Crear carpeta», «Ya la tengo», «Ahora no»); importar guarda en `libros` y las copias en `respaldos`; el almacenamiento privado sale de Ajustes y de mover; aviso para crearla o elegirla otra vez si se borra o se pierde el permiso. | 0.3.28 |
 | 2 | **Hojas de opciones, libros parecidos y archivos que faltan.** **Hecha en la 0.3.29;** pruebas del teléfono 131 a 138 pasadas (usuario, 2026-12-24); de la 132 sale un cambio en RF-NOT-006, para la 0.3.30. Detalle en «Etapa 2», más abajo. | 0.3.29 |
-| 3 | **Mover varios.** «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.30 |
-| 4 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.31 |
+| 3 | **Mover varios.** «Mover» en la barra de «Seleccionar varios», con «Moviendo 2 de 5…» y «Cancelar» entre un libro y otro; se para si no hay espacio y dice cuántos movió. Con lo mismo, la pregunta de una sola vez para pasar los libros y las copias que ya hay. | 0.3.32 |
+| 4 | **Eliminar varios.** «Eliminar» en la misma barra, con el número de libros y la casilla sin marcar. | 0.3.33 |
+
+La 0.3.30 y la 0.3.31 van entre la 2 y la 3: cambian las notas (`10`, dos últimas secciones) y ordenan Ajustes (`08`, M-40) (usuario, 2026-12-24).
 
 Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente hasta que pasen.
 
@@ -583,7 +585,7 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 | K-6 | **Eliminar varios, con alguno todavía dentro de Atril** | Su archivo se borra siempre, como hoy (E-2), y la confirmación dice cuántos son. |
 
 **Cómo se hará:**
-- Sin cambios en la base de datos, permisos ni bibliotecas. `libros` y `respaldos` se guardan en ajustes nuevos, que tampoco van en las copias. Los dos de antes no se reutilizan (cambio sobre lo previsto): el de las copias hace falta para la pregunta de la 0.3.30 (K-5).
+- Sin cambios en la base de datos, permisos ni bibliotecas. `libros` y `respaldos` se guardan en ajustes nuevos, que tampoco van en las copias. Los dos de antes no se reutilizan (cambio sobre lo previsto): el de las copias hace falta para la pregunta de la 0.3.32 (K-5).
 - `BookFiles`, `BookFolder` y `BackupStore` suponen que la carpeta es la que eligió el usuario. Tendrán que aceptar una de dentro.
 - Mover varios repite `BookMover.move`, que ya copia, comprueba y solo entonces borra. Las copias de seguridad se mueven igual.
 - `StorageLocation.PRIVATE` se queda en la base: lo usan los libros que no se muevan y los que vienen de una copia sin su archivo.
@@ -598,7 +600,7 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 - **Se comprueba al abrir Atril, al importar y al crear una copia.** Si faltan solo `libros` o `respaldos`, se crean otra vez sin preguntar. Si falta la carpeta, «No encuentro tu carpeta»; su dirección no se olvida, porque puede ser una tarjeta SD que se ha sacado.
 - **Lo que se estaba haciendo sigue después:** importar, crear la copia o el libro recibido con Compartir o Abrir con, también al girar la pantalla.
 - **Si ya hay una `metanoia-atril`** y se pulsa «Crear carpeta», Android crea `metanoia-atril (1)`. Atril no puede saberlo antes de tener permiso; para eso está «Ya la tengo».
-- **Hasta la 0.3.30,** las copias hechas en la carpeta anterior no salen en la lista: se restauran con «Elegir un archivo».
+- **Hasta la 0.3.32,** las copias hechas en la carpeta anterior no salen en la lista: se restauran con «Elegir un archivo».
 - Código: `data/book/AtrilFolder.kt` (estado y preparación) y `ui/folder/` (pantalla y diálogo de Ajustes). `StorageLocationDialog` desaparece.
 
 **Verificación:** 67 pruebas instrumentadas, con las nuevas de la carpeta, importar y mover a `libros`, y guardar en `respaldos`. En el emulador (API 37), con los selectores reales abiertos desde Atril: crear, salir antes del permiso, permitir, importar, crear una copia, mover un libro de dentro de Atril, reiniciar el teléfono, perder y recuperar la carpeta, compartir un libro sin carpeta, «Ya la tengo» con otro nombre, restaurar una copia de otro sitio, «Ahora no», letra al 200 %, pantalla girada y tema oscuro. El APK firmado se instaló encima de la 0.3.27: conserva el libro que tenía, crea la carpeta, lo mueve, detecta un EPUB dejado en `libros` y hace una copia. 125 pruebas unitarias pasan y lint no da errores. **Sin probar:** tarjeta SD y Android 10 a 16.

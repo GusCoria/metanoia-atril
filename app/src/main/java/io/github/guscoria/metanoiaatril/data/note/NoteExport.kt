@@ -47,13 +47,11 @@ object NoteExport {
         val note = exported.note
         val created = date(note.createdAt, zone)
         val modified = date(note.modifiedAt, zone).takeIf { it != created }
-        val original = if (note.bookTitle != null && !note.inOriginalBook) listOfNotNull(note.bookTitle, note.chapter).joinToString(" · ") else null
         return listOfNotNull(
             note.linkedBookTitle?.let { "Libro" to it },
             note.linkedBookAuthors?.let { "Autor" to it },
             note.linkedChapter?.let { "Capítulo" to it },
             note.page?.takeIf { note.inOriginalBook }?.let { "Página" to it.toString() },
-            original?.let { "Original" to it },
             exported.tags.takeIf { it.isNotEmpty() }?.let { "Etiquetas" to it.joinToString(", ") },
             "Creada" to created,
             modified?.let { "Modificada" to it },

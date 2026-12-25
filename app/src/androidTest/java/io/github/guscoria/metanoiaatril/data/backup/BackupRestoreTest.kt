@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.data.backup
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.datastore.core.DataStore
@@ -292,18 +293,36 @@ class BackupRestoreTest {
         old.fill()
         old.archive.write(zip)
         // La 16 no tenía las marcas de lo borrado; lo demás es igual.
-        val previous = File(root, "anterior.db")
-        ZipFile(zip).use { source -> source.getInputStream(source.getEntry("atril.db")).use { input -> previous.outputStream().use { input.copyTo(it) } } }
-        android.database.sqlite.SQLiteDatabase.openDatabase(previous.path, null, 0).use { db ->
+        downgrade(16) { db ->
             db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'trigger'", null).use { cursor ->
                 val triggers = buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
                 triggers.forEach { db.execSQL("DROP TRIGGER $it") }
             }
             db.execSQL("DROP TABLE deletions")
-            db.version = 16
         }
-        tamper(manifest = { put("schema", 16) }, extra = mapOf("atril.db" to previous.readBytes()))
         assertEquals(listOf("Niebla"), requireNotNull(new.open()).data.books.map { it.title })
+    }
+
+    /** Hasta la 17, una nota creada desde un libro se podía cambiar a otro o quedarse sin él (RF-NOT-006). */
+    @Test
+    fun lasNotasCambiadasDeUnaCopiaAnteriorVuelvenASuLibro() = runBlocking {
+        val original = NoteEntity(
+            "n1", "h1", "Niebla", null, "XXXI", "Cita", """{"href":"31.xhtml"}""", 240, "Cita", createdAt = 1, modifiedAt = 1,
+            linkedBookHash = "h1", linkedBookTitle = "Niebla", linkedChapter = "XXXI",
+        )
+        val moved = original.copy(linkedBookHash = "h2", linkedBookTitle = "La Regenta", linkedChapter = "II", linkedChapterHref = "2.xhtml")
+        val alone = original.copy(id = "n2", linkedBookHash = null, linkedBookTitle = null, linkedChapter = null)
+        old.dao.write(Snapshot(books = listOf(book("h1", "Niebla", 0.0), book("h2", "La Regenta", 0.0)), notes = listOf(moved, alone)))
+        old.archive.write(zip)
+        downgrade(17)
+        val back = listOf(original, original.copy(id = "n2"))
+
+        val backup = requireNotNull(new.open())
+        assertEquals(back, backup.data.notes)
+        // Aquí ese libro está eliminado: llegan a la espera de permiso (RF-NOT-018).
+        new.dao.write(Snapshot(books = listOf(book("h1", "Niebla", 0.0).copy(deletedAt = System.currentTimeMillis()))))
+        new.apply(requireNotNull(new.open()))
+        assertEquals(back.map { it.copy(linkSuspended = true) }, new.dao.read().notes)
     }
 
     /** Si se añade una tabla, hay que añadirla a [Snapshot] y a BackupDao: si no, restaurar la perdería. */
@@ -348,6 +367,17 @@ class BackupRestoreTest {
         BookEntity(0, hash, title, null, null, null, "/covers/$hash.jpg", StorageLocation.PRIVATE, "file:///$hash", 1, lastReadAt, progression = progression)
 
     private fun note(id: String, title: String) = NoteEntity(id, null, null, null, null, null, null, null, title, createdAt = 1, modifiedAt = 1)
+
+    /** Deja la copia como la habría hecho Atril con esa versión de la base de datos. */
+    private fun downgrade(version: Int, change: (SQLiteDatabase) -> Unit = {}) {
+        val previous = File(root, "anterior.db")
+        ZipFile(zip).use { source -> source.getInputStream(source.getEntry("atril.db")).use { input -> previous.outputStream().use { input.copyTo(it) } } }
+        SQLiteDatabase.openDatabase(previous.path, null, 0).use { db ->
+            change(db)
+            db.version = version
+        }
+        tamper(manifest = { put("schema", version) }, extra = mapOf("atril.db" to previous.readBytes()))
+    }
 
     /** Rehace la copia con archivos cambiados o añadidos y las huellas en regla, como quien quiere colar algo. */
     private fun tamper(manifest: JSONObject.() -> Unit = {}, extra: Map<String, ByteArray> = emptyMap()) {

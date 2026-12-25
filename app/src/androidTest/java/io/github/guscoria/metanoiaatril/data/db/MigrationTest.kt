@@ -5,6 +5,7 @@ import android.database.DatabaseUtils
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -45,7 +46,7 @@ class MigrationTest {
             assertEquals("Solo en el diario", database.noteDao().get("n2")?.title)
         }
 
-        assertEquals(17, version(file))
+        assertEquals(19, version(file))
         assertEquals(16, version(copy))
         assertEquals(2, notes(copy))
     }
@@ -83,6 +84,61 @@ class MigrationTest {
         // Una versión corregida la abre con todo.
         raw(file) { it.execSQL("DROP TABLE deletions") }
         open { assertEquals("Sobre Niebla", it.noteDao().get("n1")?.title) }
+    }
+
+    @Test
+    fun lasNotasDeUnLibroVuelvenAElYLasDeMisNotasNoCambian() = runBlocking {
+        fun book(hash: String, deletedAt: Long? = null) =
+            BookEntity(0, hash, "Libro $hash", null, null, null, null, StorageLocation.PRIVATE, "file:///$hash", 1, deletedAt = deletedAt)
+        // Como nace una nota creada en el capítulo I de un libro.
+        fun from(hash: String, id: String) = NoteEntity(
+            id, hash, "Libro $hash", "Autora", "I", "Cita", "{}", 3, title = id, createdAt = 1, modifiedAt = 2,
+            linkedBookHash = hash, linkedBookTitle = "Libro $hash", linkedBookAuthors = "Autora", linkedChapter = "I",
+        )
+        fun NoteEntity.movedTo(hash: String) = copy(linkedBookHash = hash, linkedBookTitle = "Libro $hash", linkedBookAuthors = null, linkedChapter = "II", linkedChapterHref = "2.xhtml")
+        fun NoteEntity.withoutBook() = copy(linkedBookHash = null, linkedBookTitle = null, linkedBookAuthors = null, linkedChapter = null)
+        val free = note("libre", "Libre")
+        // Antes y después de migrar.
+        val notes = listOf(
+            from("a", "igual").let { it to it },
+            from("a", "a otro libro").let { it.movedTo("b") to it },
+            from("a", "a otro capítulo").let { it.movedTo("a") to it },
+            from("a", "sin libro").let { it.withoutBook() to it },
+            from("a", "en la papelera").copy(deletedAt = 9).let { it.withoutBook() to it },
+            from("a", "a un libro eliminado").let { it.movedTo("eliminado").copy(linkSuspended = true) to it },
+            // Su libro volvió, pero el usuario aún no ha dicho si la recupera (RF-NOT-018).
+            from("a", "pendiente").copy(linkSuspended = true).let { it to it },
+            from("eliminado", "eliminado, a otro").let { it.movedTo("b") to it.copy(linkSuspended = true) },
+            from("eliminado", "eliminado, sin libro").let { it.withoutBook() to it.copy(linkSuspended = true) },
+            from("desconocido", "sin ficha").let { it.withoutBook() to it.copy(linkSuspended = true) },
+            free to free,
+            free.copy(id = "libre con libro").movedTo("b").let { it to it },
+        )
+        open { database ->
+            listOf(book("a"), book("b"), book("eliminado", deletedAt = 5)).forEach { database.bookDao().insert(it) }
+            notes.forEach { (before, _) -> database.noteDao().insert(before) }
+        }
+        raw(file) { it.version = 17 }
+
+        open { database -> notes.forEach { (_, after) -> assertEquals(after, database.noteDao().get(after.id)) } }
+        assertEquals(17 to notes.size, version(copy) to notes(copy))
+    }
+
+    @Test
+    fun lasDesmarcadasEnLa0330SiguenPendientes() = runBlocking {
+        val recovered = NoteEntity(
+            "recuperada", "a", "Libro a", "Autora", "I", "Cita", "{}", 3, title = "Cita", createdAt = 1, modifiedAt = 2,
+            linkedBookHash = "a", linkedBookTitle = "Libro a", linkedBookAuthors = "Autora", linkedChapter = "I",
+        )
+        val free = note("libre", "Libre")
+        val unchecked = recovered.copy(id = "desmarcada", linkedBookHash = null, linkedBookTitle = null, linkedBookAuthors = null, linkedChapter = null)
+        open { database -> listOf(recovered, unchecked, free).forEach { database.noteDao().insert(it) } }
+        raw(file) { it.version = 18 }
+
+        open { database ->
+            assertEquals(recovered.copy(id = "desmarcada", linkSuspended = true), database.noteDao().get("desmarcada"))
+            assertEquals(recovered to free, database.noteDao().run { get("recuperada") to get("libre") })
+        }
     }
 
     /** La 17 sin lo que añade, y con la nota n2 solo en el diario (-wal), como queda si Android cierra la app. */

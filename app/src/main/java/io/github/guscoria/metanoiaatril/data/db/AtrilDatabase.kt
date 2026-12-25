@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class, DeletionEntity::class],
-    version = 17,
+    version = 19,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -45,6 +45,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 15, to = 16),
         // 16 → 17: añade las marcas de lo borrado (deletions; docs/12, etapa 2). Las demás tablas no cambian.
         AutoMigration(from = 16, to = 17),
+        // 17 → 18: devuelve a su libro las notas creadas en él (RF-NOT-006, 2026-12-24). El esquema no cambia.
+        AutoMigration(from = 17, to = 18, spec = NotesBackToTheirBook::class),
+        // 18 → 19: las notas que no se recuperaron con su libro siguen pendientes (docs/11, E-5). El esquema no cambia.
+        AutoMigration(from = 18, to = 19, spec = UncheckedNotesPending::class),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -87,6 +91,32 @@ internal class CopyNoteLinks : AutoMigrationSpec {
         db.execSQL(
             "UPDATE notes SET linked_book_hash = book_hash, linked_book_title = book_title, " +
                 "linked_book_authors = book_authors, linked_chapter = chapter",
+        )
+    }
+}
+
+/**
+ * Una nota creada desde un libro es solo de ese libro y capítulo: las que se cambiaron o se quedaron sin él, vuelven. Si
+ * su libro está eliminado, a la espera de permiso (RF-NOT-017, RF-NOT-018); la que ya esperaba, sigue esperando. También
+ * pasan por aquí las copias de seguridad anteriores, al abrirlas.
+ */
+internal class NotesBackToTheirBook : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE notes SET link_suspended = CASE WHEN linked_book_hash IS book_hash THEN link_suspended " +
+                "ELSE NOT EXISTS (SELECT 1 FROM books WHERE content_hash = notes.book_hash AND deleted_at IS NULL) END, " +
+                "linked_book_hash = book_hash, linked_book_title = book_title, linked_book_authors = book_authors, " +
+                "linked_chapter = chapter, linked_chapter_href = NULL WHERE book_hash IS NOT NULL",
+        )
+    }
+}
+
+/** En la 0.3.30, las que se desmarcaban en «Recuperar notas» se quedaban sin libro, y ya no había forma de devolvérselo. */
+internal class UncheckedNotesPending : AutoMigrationSpec {
+    override fun onPostMigrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "UPDATE notes SET linked_book_hash = book_hash, linked_book_title = book_title, linked_book_authors = book_authors, " +
+                "linked_chapter = chapter, link_suspended = 1 WHERE book_hash IS NOT NULL AND linked_book_hash IS NULL",
         )
     }
 }

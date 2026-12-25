@@ -3,7 +3,6 @@ package io.github.guscoria.metanoiaatril.data.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -52,13 +51,7 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE link_suspended = 1 AND deleted_at IS NULL ORDER BY created_at")
     fun observeSuspended(): Flow<List<NoteEntity>>
 
-    /** Las [recovered] vuelven a su libro y las [rejected] quedan sin libro; no cuenta como edición. */
-    @Transaction
-    suspend fun resolveSuspended(recovered: List<String>, rejected: List<String>) {
-        reactivateLinks(recovered)
-        rejected.forEach { updateLink(it, null, null, null, null, null) }
-    }
-
+    /** Vuelven a su libro; no cuenta como edición. */
     @Query("UPDATE notes SET link_suspended = 0 WHERE id IN (:ids)")
     suspend fun reactivateLinks(ids: List<String>)
 

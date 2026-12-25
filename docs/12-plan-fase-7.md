@@ -52,10 +52,11 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | 1 | **Copia manual:** elegir carpeta, crear, verificar, lista, compartir y eliminar. **Hecha en la 0.3.22.** |
 | 2 | **Marcas de eliminado:** base de datos versión 17, con copia previa a la migración (RF-UPD-002). **Hecha en la 0.3.23.** |
 | 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
-| 4 | **Contraseña opcional.** |
-| 5 | **Automáticas** e informe de actividad (RF-BCK-012). |
+| 4 | **Copias con los libros,** solo las manuales (usuario, 2026-12-24). Plan al final de este documento; detalles por aprobar. |
+| 5 | **Contraseña opcional.** |
+| 6 | **Automáticas** e informe de actividad (RF-BCK-012). |
 
-La maqueta ya recoge las cinco (`diseno/atril-aves.html`, «Ajustes y copias»). «Marcadores» no sale hasta la Fase 6.
+La maqueta ya recoge las seis (`diseno/atril-aves.html`, «Ajustes y copias»). «Marcadores» no sale hasta la Fase 6.
 
 ## Etapa 1: copia manual (0.3.22)
 
@@ -109,6 +110,7 @@ Todavía no se nota al usar Atril: prepara la restauración de la etapa 3.
 | Nota en la papelera de aquí y activa en la copia | Cuenta como borrada (C-1): solo vuelve con el interruptor. |
 | Recuperar una etiqueta borrada | Vuelve a sus notas sin preguntar. |
 | Nota de un libro que sigue eliminado | Llega sin asociar. Recuperar la asociación lo decide el usuario (RF-NOT-018). |
+| Nota creada desde un libro que en la copia tiene otro, o ninguno | En las copias anteriores a la 0.3.30, vuelve a su libro y capítulo originales (`10`, última sección). |
 | Marcas de borrado de la copia | No se usan: lo borrado en otro teléfono no borra nada aquí. |
 | Copia de una versión más nueva de Atril | No se abre: pide actualizar. |
 
@@ -163,3 +165,45 @@ Medido en el emulador con textos inventados y el código real, sin letras ni por
 Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Windows), y cada portada de colección, que apenas se comprime. Las manuales no tienen límite: por eso la pantalla enseña cuánto ocupan todas.
 
 **Se mantiene una copia completa por archivo.** Guardar solo los cambios ahorraría pocos MB y una copia dañada estropearía las siguientes. **Propuesta, solo si algún día pesan de más:** guardar las letras una sola vez en la carpeta; a cambio, un archivo suelto ya no bastaría para restaurarlo todo.
+
+## Plan: copias con los libros (0.3.34)
+
+**Confirmado (usuario, 2026-12-24):** una opción para que la copia lleve también los EPUB. Cambia «solo datos» (`03`, §1.1). Va después de mover y de eliminar varios, porque entonces los libros ya estarán juntos en `libros`, y antes de la contraseña, para que esta sirva también para las copias con libros. **Todo lo demás está por aprobar.**
+
+### Decisiones por aprobar
+
+| # | Tema | Propuesta |
+|---|---|---|
+| L-1 | **Dónde se elige** | Un interruptor, «Incluir los libros», encima de «Crear copia ahora», con el número y el tamaño: «42 libros, 312 MB». Empieza apagado cada vez: una copia así puede pesar cientos de megas y no debe hacerse sin querer. |
+| L-2 | **Qué libros entran** | Todos los de la biblioteca que tengan su archivo, también los de fuera de `libros`. De los que no lo tienen van sus datos, como hoy, y al terminar se dice cuántos fueron sin archivo. |
+| L-3 | **Automáticas** | Nunca llevan libros: se guardan cuatro. |
+| L-4 | **Al restaurar** | Los EPUB que falten se guardan en `libros`, uno a uno y con avance. Los que ya tienen su archivo no se tocan. Los eliminados aquí solo vuelven con el interruptor de C-1. |
+| L-5 | **Sin espacio, o «Cancelar» a la mitad** | Al crear, no queda ninguna copia a medias. Al restaurar, tus datos ya están y los libros guardados se quedan; el resto sale como «Falta el archivo», y restaurar otra vez sigue con los que faltan. |
+| L-6 | **Deshacer** | Los libros que trajo la copia se quedan, sin progreso, igual que hoy los importados después. Borrar archivos al deshacer es más peligroso que dejar alguno de más. |
+| L-7 | **Restaurar una de otro sitio** | No se guarda además en `respaldos` (excepción a K-4): ocuparía otra vez lo mismo que los libros que acaba de traer. |
+| L-8 | **En la lista** | «Con 42 libros · 312 MB», para distinguirlas y saber cuál borrar. |
+
+### Cómo se hará
+
+- **El mismo ZIP,** con los EPUB al final, en `books/`, sin comprimir: ya lo están. Cada uno se llama como su huella, que Atril ya guarda, así que no hay que leerlos dos veces para el manifiesto. El manifiesto lleva también su nombre de archivo y su tamaño.
+- **Se escribe directamente en `respaldos`,** con el nombre provisional de hoy, y se comprueba leyéndola entera antes de darle el suyo. Hoy la copia se prepara primero dentro de la app: con libros haría falta el doble de espacio libre.
+- **La vista previa lee solo el principio,** hasta el primer libro. Hoy se trae la copia entera: con cientos de megas tardaría y ocuparía otro tanto.
+- **Los datos primero y los libros después.** Los datos se combinan en una sola transacción, como hoy; cada libro se vincula en cuanto está escrito y comprobado.
+- **El límite de 512 MB** sigue para los datos. Cada libro se corta si pasa del tamaño que dice el manifiesto, y nunca se confía en un nombre que venga de la copia.
+- **Versiones anteriores:** las copias con libros llevan otro número de formato, así que una versión anterior a la 0.3.34 pide actualizar en vez de fallar. Las copias sin libros no cambian y siguen valiendo.
+- Sin bibliotecas, permisos ni cambios en la base de datos.
+
+### Por comprobar antes de programar
+
+- Tiempo y espacio reales con una biblioteca grande, por ejemplo 300 libros y 1 GB.
+- Una tarjeta SD con formato FAT32 no admite archivos de más de 4 GB: hay que avisar antes de empezar.
+- «Compartir» copia hoy el archivo dentro de la app antes de enviarlo. Con libros, ver si se puede compartir desde `respaldos` sin duplicarlo; muchas apps de mensajería y correo no aceptan archivos tan grandes.
+- Saber el espacio libre de la carpeta elegida antes de empezar, también en una tarjeta SD.
+
+### Orden
+
+1. Crear la copia con libros y comprobarla. 2. Restaurarla en un Atril vacío y en uno con datos. 3. Cortes: sin espacio, cancelar, cerrar la app a la mitad, archivo dañado o manipulado. Los tres pasos van en un solo APK: una copia que no se puede restaurar no sirve.
+
+**Mientras tanto:** crear una copia y pasar la carpeta `metanoia-atril` entera a la computadora se lleva también los libros que estén en `libros`. En el otro teléfono: «Ya la tengo», restaurar, y se vinculan solos.
+
+**Maqueta:** `diseno/atril-aves.html`, «Copia con los libros», «Creando una copia con libros» y «Restaurar una copia con libros».

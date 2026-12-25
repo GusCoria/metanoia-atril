@@ -11,6 +11,7 @@ class RouteKeyTest {
             Route.Notes,
             Route.Settings,
             Route.ReadingSettings,
+            Route.AppSettings,
             Route.VoiceSettings,
             Route.FontSettings,
             Route.AppFont,

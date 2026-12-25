@@ -64,12 +64,11 @@
     <string name="recover_title">Recuperar notas</string>
     <string name="recover_menu">Recuperar notas (%1$d)</string>
     <plurals name="recover_detail">
-        <item quantity="one">«%1$s» tenía %2$d nota. Si la desmarcas, quedará sin libro.</item>
-        <item quantity="many">«%1$s» tenía %2$d notas. Las que desmarques quedarán sin libro.</item>
-        <item quantity="other">«%1$s» tenía %2$d notas. Las que desmarques quedarán sin libro.</item>
+        <item quantity="one">«%1$s» tiene %2$d nota sin recuperar. Con «Ahora no» seguirá pendiente, en el menú del libro.</item>
+        <item quantity="many">«%1$s» tiene %2$d notas sin recuperar. Las que desmarques seguirán pendientes, en el menú del libro.</item>
+        <item quantity="other">«%1$s» tiene %2$d notas sin recuperar. Las que desmarques seguirán pendientes, en el menú del libro.</item>
     </plurals>
     <string name="recover_confirm">Recuperar</string>
-    <string name="recover_none">No recuperar ninguna</string>
     <string name="action_not_now">Ahora no</string>
     <string name="recover_untitled">Nota sin título</string>
     <string name="library_favorite">Favorito</string>
@@ -259,6 +258,8 @@
     <string name="settings_sum_listening">Sumar la voz al tiempo leído</string>
     <string name="settings_sum_listening_detail">Cuando está apagado se cuentan aparte</string>
     <string name="settings_clock_note">Lo que no se cuenta tampoco entra en las estadísticas ni en las metas.</string>
+    <string name="settings_app">App</string>
+    <string name="settings_app_detail">Sonidos y marca de lectura</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>
     <string name="settings_touch_sounds_detail">El clic de los botones. No afecta a la lectura en voz alta.</string>
     <string name="settings_mark_on_selection">Poner la marca al seleccionar texto</string>
@@ -610,8 +611,9 @@
     <string name="notes_book_unavailable">Libro no disponible</string>
     <string name="notes_share">Compartir</string>
     <string name="notes_delete">Eliminar</string>
-    <string name="notes_leave_confirm">¿Salir de la nota? Lo que escribiste ya está guardado.</string>
-    <string name="notes_leave">Salir</string>
+    <string name="notes_leave_confirm">¿Guardar la nota y salir?</string>
+    <string name="notes_leave">Guardar y salir</string>
+    <string name="notes_stored">Nota guardada</string>
     <plurals name="notes_deleted">
         <item quantity="one">Nota eliminada</item>
         <item quantity="many">%1$d notas eliminadas</item>
@@ -657,7 +659,6 @@
     <string name="notes_pick_book">Elige un libro</string>
     <string name="notes_pick_chapter">Elige un capítulo</string>
     <string name="notes_no_chapter">Sin capítulo</string>
-    <string name="notes_origin">Original: %1$s</string>
     <string name="notes_title_hint">Título</string>
     <string name="notes_edited">Editada: %1$s</string>
     <string name="notes_text_hint">Añade un texto</string>

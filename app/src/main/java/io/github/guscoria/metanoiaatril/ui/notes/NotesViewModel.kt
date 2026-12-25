@@ -277,9 +277,29 @@ class NoteViewModel @AssistedInject constructor(
         }
     }
 
-    fun onContentChange(markdown: String) = edits.update { it.copy(content = markdown) }
+    private val _unconfirmed = MutableStateFlow(false)
 
-    fun onTitleChange(title: String) = edits.update { it.copy(title = title) }
+    /**
+     * Se escribió algo después de abrir la nota o del último «Guardar» (RF-NOT-010). No quiere decir que se pueda perder:
+     * el guardado automático ya lo escribe.
+     */
+    val unconfirmed: StateFlow<Boolean> = _unconfirmed.asStateFlow()
+
+    fun onContentChange(markdown: String) {
+        edits.update { it.copy(content = markdown) }
+        _unconfirmed.value = true
+    }
+
+    fun onTitleChange(title: String) {
+        edits.update { it.copy(title = title) }
+        _unconfirmed.value = true
+    }
+
+    /** «Guardar»: termina cuando ya está escrito. */
+    suspend fun confirm() {
+        _unconfirmed.value = false
+        save()
+    }
 
     /** El usuario escribió texto o un título propio, aunque aún no se haya guardado: salir se confirma. */
     fun hasWriting(): Boolean {

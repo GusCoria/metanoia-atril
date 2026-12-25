@@ -109,7 +109,7 @@ internal fun BookActions(
             RecoverNotesDialog(
                 book,
                 suspendedNotes.getValue(book.contentHash),
-                onConfirm = { recovered, rejected -> viewModel.recoverNotes(book.id, recovered, rejected) },
+                onConfirm = { viewModel.recoverNotes(book.id, it) },
                 onPostpone = { viewModel.postponeRecovery(book.id) },
             )
         }

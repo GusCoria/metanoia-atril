@@ -95,18 +95,18 @@ class NoteRepository @Inject constructor(private val dao: NoteDao) {
         ),
     )
 
-    /** Asocia la nota a [book] y, si se elige, a un capítulo de su índice (RF-NOT-004, RF-NOT-006). */
+    /** Asocia una nota de Mis notas a [book] y, si se elige, a un capítulo de su índice (RF-NOT-004, RF-NOT-006). */
     suspend fun link(id: String, book: BookEntity, chapter: String?, chapterHref: String?) =
         dao.updateLink(id, book.contentHash, book.title, book.authors, chapter, chapterHref)
 
-    /** Quita la asociación; la ubicación original se conserva como referencia (RF-NOT-006). */
+    /** Quita el libro a una nota de Mis notas (RF-NOT-006). */
     suspend fun unlink(id: String) = dao.updateLink(id, null, null, null, null, null)
 
     /** Notas que esperan la decisión del usuario, por la huella de su libro (RF-NOT-018). */
     fun observeSuspended(): Flow<Map<String, List<NoteEntity>>> =
         dao.observeSuspended().map { notes -> notes.filter { it.linkedBookHash != null }.groupBy { it.linkedBookHash!! } }
 
-    suspend fun resolveSuspended(recovered: List<String>, rejected: List<String>) = dao.resolveSuspended(recovered, rejected)
+    suspend fun recover(ids: List<String>) = dao.reactivateLinks(ids)
 
     private suspend fun insert(note: NoteEntity): String {
         val now = System.currentTimeMillis()

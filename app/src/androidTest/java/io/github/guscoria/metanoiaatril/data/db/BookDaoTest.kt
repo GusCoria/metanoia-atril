@@ -113,9 +113,7 @@ class BookDaoTest {
         dao.insert(book("bbb", "Otro", addedAt = 2))
         dao.updatePosition(id, "{}", progression = 0.5, readAt = 10)
         dao.setFavorite(id, true)
-        listOf(note("uno", "aaa"), note("dos", "aaa"), note("papelera", "aaa", trashedAt = 5), note("otro", "bbb"), note("desvinculada", "aaa"))
-            .forEach { notes.insert(it) }
-        notes.updateLink("desvinculada", null, null, null, null, null)
+        listOf(note("uno", "aaa"), note("dos", "aaa"), note("papelera", "aaa", trashedAt = 5), note("otro", "bbb")).forEach { notes.insert(it) }
 
         dao.markDeleted(id, deletedAt = 20)
         assertNull(dao.get(id))
@@ -130,18 +128,15 @@ class BookDaoTest {
         assertTrue(back.favorite)
         assertEquals(2, notes.observeSuspended().first().size)
 
-        notes.resolveSuspended(recovered = listOf("uno"), rejected = listOf("dos"))
-        assertEquals(emptyList<NoteEntity>(), notes.observeSuspended().first())
+        // La que no se recupera sigue pendiente.
+        notes.reactivateLinks(listOf("uno"))
         assertEquals("aaa" to false, notes.get("uno")!!.let { it.linkedBookHash to it.linkSuspended })
-        // La rechazada queda sin libro, con su origen como referencia; la desvinculada a mano no vuelve.
-        assertEquals(Triple(null, "aaa", false), notes.get("dos")!!.let { Triple(it.linkedBookHash, it.bookHash, it.linkSuspended) })
-        assertNull(notes.get("desvinculada")!!.linkedBookHash)
+        assertEquals(listOf("dos"), notes.observeSuspended().first().map { it.id })
 
         // La que estaba en la papelera se ofrece al restaurarla.
         notes.setDeleted("papelera", null)
-        assertEquals(listOf("papelera"), notes.observeSuspended().first().map { it.id })
-        // Asociarla a mano también la resuelve.
-        notes.updateLink("papelera", "bbb", "Otro", null, null, null)
+        assertEquals(setOf("dos", "papelera"), notes.observeSuspended().first().map { it.id }.toSet())
+        notes.reactivateLinks(listOf("dos", "papelera"))
         assertEquals(emptyList<NoteEntity>(), notes.observeSuspended().first())
     }
 

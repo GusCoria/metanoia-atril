@@ -262,7 +262,7 @@ Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.
 121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.
 
 ## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130 sigue pendiente: no tiene tarjeta SD)
-La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.30.
+La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.32.
 122. Abrir Atril: sale «Una carpeta para tus libros». «Crear carpeta» abre el selector de Android con el nombre `metanoia-atril` puesto. Pulsar «Guardar», «Usar esta carpeta» y «Permitir»: entra en la biblioteca, con todos tus libros. En el gestor de archivos están `metanoia-atril/libros` y `metanoia-atril/respaldos`.
 123. Importar un libro nuevo: el EPUB aparece en `libros` y se abre bien. Abrir también uno de los que ya tenías.
 124. Copiar un EPUB nuevo en `libros` con el gestor de archivos y volver a Atril: ofrece añadirlo.
@@ -289,4 +289,25 @@ Hojas de opciones, libros parecidos y archivos que faltan (`11`, «Etapa 2»). S
 137. Cambiar el nombre de `metanoia-atril` y volver a Atril: ningún libro se marca. Tocar uno de `libros`: «No encuentro tu carpeta». Devolverle el nombre y volver a tocarlo: se abre.
 138. Usar la biblioteca con normalidad unos minutos: abrir la app, volver de un libro, desplazarse. No debe notarse más lenta que la 0.3.28.
 
-**Pedido por el usuario al probar la 132 (2026-12-24), sin hacer:** una nota con texto de un libro es solo de ese libro: que no se pueda cambiar ni quitar su libro. Hoy «Cambiar libro o capítulo» y «Quitar libro» dejan la nota unida a un libro del que no salió, y al ir al capítulo no se llega a su sitio. **Cambia RF-NOT-006**, que permite cambiar y quitar la asociación. **Propuesta, por aprobar:** lo mismo para las notas creadas dentro de un libro sin seleccionar texto, y devolver a su libro original las que ya se cambiaron. Las notas creadas en Mis notas siguen igual.
+**Pedido por el usuario al probar la 132 (2026-12-24), hecho en la 0.3.30:** una nota creada desde un libro, con texto seleccionado o sin él, es solo de ese libro y capítulo. Cambia RF-NOT-006 (`10`, última sección).
+
+## Cambios del APK 0.3.30 (pasaron, usuario, 2026-12-24)
+Las notas creadas desde un libro son solo suyas (`10`, última sección). Se instala encima de la 0.3.29, sin borrar nada.
+139. **Antes de instalar,** en la 0.3.29: abrir una nota con texto de un libro y pulsar «Cambiar libro o capítulo» para llevarla a otro. En otra, «Quitar libro». Crear una copia de seguridad. Instalar la 0.3.30: las dos han vuelto a su libro y capítulo, con la misma fecha, y también las que cambiaste antes.
+140. En esas dos notas, «Ir a la página»: se abre su libro en la página de la cita.
+141. En una nota creada desde un libro › los tres puntos: solo sale «Exportar». Lo mismo en una creada con «Nueva nota» en el lector, sin seleccionar texto; su «Ir a la página» abre el principio del capítulo.
+142. En Mis notas › «Nota»: escribir algo, y en los tres puntos «Asociar a un libro», «Cambiar libro o capítulo» y «Quitar libro» funcionan como antes.
+143. Restaurar la copia de la prueba 139: la vista previa no pregunta por esas dos notas y siguen en su libro. «Ir a la página» lleva al mismo sitio.
+144. Eliminar de la biblioteca un libro que tenga notas: siguen en Mis notas con «Libro no disponible». Importarlo otra vez: pregunta si recuperarlas. Con «Recuperar», «Ir a la página» vuelve a funcionar.
+
+## Cambios del APK 0.3.31 (pasaron, usuario, 2026-12-24; un cambio pedido)
+Guardar una nota, notas pendientes y Ajustes ordenados (`10`, última sección; `08`, M-40). Se instala encima de la 0.3.29 o de la 0.3.30, sin borrar nada. Las pruebas 139 a 144 valen igual con esta: si aún no instalaste la 0.3.30, pasa directamente a la 0.3.31.
+145. Mis notas › «Nota» y escribir algo: arriba sale «Guardar». Pulsarlo: se cierra el teclado, dice «Nota guardada» y vuelven los iconos. Atrás: sale sin preguntar.
+146. Escribir algo y, sin pulsar «Guardar», salir con el botón o el gesto Atrás del teléfono: el primero cierra el teclado y el segundo pregunta «¿Guardar la nota y salir?». «Cancelar» te deja en la nota; «Guardar y salir» sale y la nota está en la lista con todo.
+147. Lo mismo con la flecha de arriba, y con «Nueva nota» desde un libro.
+148. Crear una nota y salir sin escribir nada: no pregunta y no queda ninguna nota vacía.
+149. Escribir algo y, sin guardar, ir al inicio del teléfono y quitar Atril de las apps recientes. Al abrirlo, la nota tiene lo que escribiste.
+150. Eliminar un libro con dos o más notas, importarlo otra vez y, en «Recuperar notas», desmarcar una: vuelve el resto. Mantener pulsado el libro › «Recuperar notas (1)»: sale solo la que faltaba, y al recuperarla desaparece esa opción.
+151. Ajustes: ya no hay interruptores sueltos; hay un apartado «App». Dentro, «Sonidos al tocar» y «Poner la marca al seleccionar texto» están como los tenías y siguen funcionando.
+
+**Pedido por el usuario al probar (2026-12-24), sin hacer:** al salir de una nota con texto sin guardar, no hay forma de descartarlo: solo «Guardar y salir», o borrar el texto a mano. Que el aviso ofrezca solo «Salir», sin guardar; para conservar lo escrito se pulsa antes «Guardar». Cambia RF-NOT-010 y `10`, última sección.

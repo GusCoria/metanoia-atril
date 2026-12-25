@@ -10,7 +10,8 @@ import androidx.room.PrimaryKey
  * conserve si el libro se elimina (RF-NOT-017); el libro se reconoce por su huella.
  *
  * Dos ubicaciones distintas (RF-NOT-006): la original (libro, capítulo, cita y página donde se creó), que no cambia
- * nunca, y la asociación actual (`linked_*`), que el usuario puede cambiar o quitar.
+ * nunca, y la asociación actual (`linked_*`). Una nota creada desde un libro es solo de ese libro y capítulo; las de Mis
+ * notas no tienen ubicación original ([bookHash] null) y el usuario las asocia, las cambia o les quita el libro.
  */
 @Entity(tableName = "notes", indices = [Index("book_hash")])
 data class NoteEntity(

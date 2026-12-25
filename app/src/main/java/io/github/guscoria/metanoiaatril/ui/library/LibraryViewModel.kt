@@ -452,9 +452,10 @@ class LibraryViewModel @Inject constructor(
     /** "Ahora no": las notas siguen pendientes y el menú del libro las ofrece (docs/11, E-5). */
     fun postponeRecovery(bookId: Long) = _recovering.update { it - bookId }
 
-    fun recoverNotes(bookId: Long, recovered: List<String>, rejected: List<String>) {
+    /** Las demás siguen pendientes, como con "Ahora no" (E-5). */
+    fun recoverNotes(bookId: Long, ids: List<String>) {
         postponeRecovery(bookId)
-        viewModelScope.launch { noteRepository.resolveSuspended(recovered, rejected) }
+        viewModelScope.launch { noteRepository.recover(ids) }
     }
 
     fun dismissImportResults() = close((_importState.value as? ImportState.Finished)?.results.orEmpty())

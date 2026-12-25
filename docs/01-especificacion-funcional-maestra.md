@@ -429,7 +429,7 @@ Las notas:
 - No dependerán de que el EPUB siga disponible.
 - Permanecerán después de eliminar un libro.
 - Podrán existir sin libro asociado.
-- Podrán tener una asociación editable con un libro y capítulo.
+- Podrán estar asociadas a un libro y capítulo. Solo las creadas en Mis notas permiten cambiar o quitar esa asociación (RF-NOT-006).
 
 Mis notas y Mis marcadores serán módulos diferentes.
 
@@ -498,26 +498,20 @@ Convertir un resaltado en nota:
 
 RF-NOT-006. Edición de asociaciones
 
-Se permitirá:
+Una nota creada desde un libro, con texto seleccionado o sin él, pertenece solo a ese libro y capítulo. No se podrá cambiar ni quitar su asociación.
 
-- Asociar una nota independiente a un libro.
+En una nota creada en Mis notas se permitirá:
+
+- Asociarla a un libro y, si se quiere, a un capítulo.
 - Cambiar el libro asociado.
 - Cambiar el capítulo asociado.
-- Eliminar la asociación con el libro.
+- Eliminar la asociación con el libro, y con ella el acceso directo al libro y capítulo.
 
-La asociación actual y la ubicación histórica original son datos diferentes.
+La asociación actual y la ubicación histórica original son datos diferentes: al eliminar un libro se suspende la primera y se conserva la segunda (RF-NOT-017, RF-NOT-018).
 
-Al desvincular una nota:
+Las notas creadas desde un libro que ya se habían cambiado o se habían quedado sin él vuelven a su libro y capítulo originales, también las que lleguen en una copia de seguridad anterior. Si ese libro está eliminado, se aplican RF-NOT-017 y RF-NOT-018.
 
-- Se conservará el fragmento original como referencia histórica.
-- Se eliminará el acceso directo al libro y capítulo.
-- No se modificará automáticamente el fragmento original.
-
-Al cambiar una nota del libro A al libro B:
-
-- Se conservará la referencia histórica del libro A.
-- Se asociará la nota al libro B.
-- No se intentará trasladar automáticamente el fragmento al libro B.
+> **Modificado (2026-12-24, decisión del usuario):** antes se podía cambiar o quitar el libro de cualquier nota, y una cita podía acabar unida a un libro del que no salió. Ver `10-plan-notas.md`, última sección.
 
 4.7. Título y contenido
 
@@ -588,14 +582,17 @@ El tamaño y la alineación serán uniformes.
 RF-NOT-010. Edición y guardado
 
 - Guardado automático.
-- Sin botón de guardar.
-- La edición no se perderá al salir.
+- Botón «Guardar» mientras haya algo escrito sin confirmar.
+- Salir con algo escrito sin confirmar, con la flecha o con el botón Atrás del teléfono, preguntará si se guarda y se sale.
+- La edición no se perderá al salir ni si se cierra la aplicación.
 - La fecha de modificación cambiará al editar título o contenido.
 - Se permitirá deshacer y rehacer mientras el editor permanezca abierto.
 - No se conservará un historial permanente de versiones.
 - Al crear una nota, el teclado se abrirá automáticamente.
 - El cursor aparecerá al inicio del área de escritura.
 - La barra de formato permanecerá accesible con el teclado abierto o cerrado.
+
+> **Modificado (2026-12-24, usuario):** antes no había botón de guardar. El guardado automático se conserva por debajo. Ver `10-plan-notas.md`, última sección.
 
 RF-NOT-011. Eliminación desde el editor
 
@@ -713,6 +710,10 @@ Se permitirá:
 - Revisar individualmente.
 - Aceptar o rechazar.
 - Modificar antes de confirmar.
+
+Las notas que no se recuperen seguirán pendientes, y se podrán recuperar después desde el menú del libro.
+
+> **Precisado (2026-12-24, usuario):** rechazar una nota ya no la deja sin libro. Ver `11-plan-fase-4.md`, E-5.
 
 La recuperación se aplicará después de una confirmación final.
 
@@ -1747,7 +1748,7 @@ La selección de texto puede generar una nota.
 
 Las notas pueden conservar fragmentos históricos incluso cuando el EPUB ya no está disponible.
 
-Las notas pueden desvincularse y cambiar de asociación sin alterar su fragmento original.
+Una nota creada desde un libro es solo de ese libro. Las creadas en Mis notas pueden asociarse a un libro, cambiarlo o quitarlo (RF-NOT-006).
 
 14.3. Lector y marcadores
 

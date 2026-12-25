@@ -50,8 +50,7 @@ class NoteExportTest {
 
     @Test
     fun variasLlevanIndiceYEncabezadosEnSuOrden() {
-        val moved = fromBook.copy(linkedBookHash = null, linkedBookTitle = null, linkedBookAuthors = null, linkedChapter = null)
-        val notes = listOf(ExportedNote(free, emptyList()), ExportedNote(moved, emptyList()))
+        val notes = listOf(ExportedNote(free, emptyList()), ExportedNote(fromBook, emptyList()))
         assertEquals(
             """
             - [Ideas sobre la soledad](#ideas-sobre-la-soledad)
@@ -69,7 +68,10 @@ class NoteExportTest {
 
             Mi texto, con **negrita**.
 
-            * Original: Cien años de soledad · I
+            * Libro: Cien años de soledad
+            * Autor: Gabriel García Márquez
+            * Capítulo: I
+            * Página: 12
             * Creada: 2026-12-17 10:30
             * Modificada: 2026-12-18 09:12
             """.trimIndent(),

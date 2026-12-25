@@ -325,11 +325,11 @@ fun MovingDialog() {
 fun RecoverNotesDialog(
     book: BookEntity,
     notes: List<NoteEntity>,
-    onConfirm: (recovered: List<String>, rejected: List<String>) -> Unit,
+    onConfirm: (ids: List<String>) -> Unit,
     onPostpone: () -> Unit,
 ) {
     var unchecked by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val (rejected, recovered) = notes.map { it.id }.partition { it in unchecked }
+    val checked = notes.map { it.id } - unchecked
     AlertDialog(
         onDismissRequest = onPostpone,
         title = { Text(stringResource(R.string.recover_title)) },
@@ -346,9 +346,7 @@ fun RecoverNotesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(recovered, rejected) }) {
-                Text(stringResource(if (recovered.isEmpty()) R.string.recover_none else R.string.recover_confirm))
-            }
+            TextButton(onClick = { onConfirm(checked) }, enabled = checked.isNotEmpty()) { Text(stringResource(R.string.recover_confirm)) }
         },
         dismissButton = { TextButton(onClick = onPostpone) { Text(stringResource(R.string.action_not_now)) } },
     )
