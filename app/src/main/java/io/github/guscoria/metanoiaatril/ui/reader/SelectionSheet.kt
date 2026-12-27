@@ -24,19 +24,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -248,7 +244,6 @@ private class SheetAction(
 )
 
 /** No es modal: los tiradores de la selección siguen funcionando por encima. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @Composable () -> Unit) {
     val corners = if (onTop) RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -262,7 +257,7 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
         shadowElevation = 12.dp,
         border = sheetEdge(),
     ) {
-        val bars = if (onTop) WindowInsets.statusBarsIgnoringVisibility else WindowInsets.navigationBarsIgnoringVisibility
+        val bars = if (onTop) fixedStatusBars() else fixedNavigationBars()
         Column(Modifier.windowInsetsPadding(bars).padding(horizontal = 16.dp, vertical = 8.dp)) {
             actions.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
@@ -331,7 +326,6 @@ internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = 
 }
 
 /** El halcón se lleva la nota (docs/diseno/DISENO.md). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderNoticeBar(
     notice: ReaderNotice,
@@ -368,7 +362,7 @@ private fun ReaderNoticeBar(
             else -> Unit
         }
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = footerHeight())) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(fixedNavigationBars()).padding(bottom = footerHeight())) {
         SnackbarHost(host, Modifier.align(Alignment.BottomCenter)) { data ->
             ReaderSnackbar(data, bird = R.drawable.ave_halcon.takeIf { notice is ReaderNotice.NoteSaved })
         }

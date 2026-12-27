@@ -591,7 +591,7 @@ Cada etapa se entrega con sus pruebas de teléfono y no empieza la siguiente has
 - `StorageLocation.PRIVATE` se queda en la base: lo usan los libros que no se muevan y los que vienen de una copia sin su archivo.
 
 **Riesgos:**
-- Crear la carpeta con el nombre ya puesto solo se ha probado en Android 17 (API 37), el único emulador instalado; Atril admite desde Android 10. Si falla, se crea a mano en el selector.
+- Crear la carpeta con el nombre ya puesto funciona en los emuladores de Android 10 y 17 (2026-12-27), pero Android no lo documenta. Si en algún teléfono falla, se crea a mano en el selector.
 - Un archivo a la vista lo puede borrar o cambiar otra app o el propio usuario. El libro sale entonces como «Falta el archivo».
 
 ### Resultado de la etapa 1 (0.3.28, 2026-12-24)

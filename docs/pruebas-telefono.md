@@ -261,7 +261,7 @@ Textos de importar y falta de espacio (`12`, «Cambios de la 0.3.26»). No hace 
 Mover un libro sin espacio (`11`, etapa 5b, «Falta de espacio»). Incluye la 0.3.26: las pruebas 119 y 120 valen con este APK. Sin espacio ya se comprobó en el emulador; aquí basta ver que mover sigue igual.
 121. En un libro que ya tengas empezado: mantenerlo pulsado › «Cambiar la ubicación del archivo», moverlo a otro sitio (a la app, o a una carpeta) y después devolverlo. Las dos veces sale «Archivo movido.», y el libro se abre donde ibas.
 
-## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130 sigue pendiente: no tiene tarjeta SD)
+## Cambios del APK 0.3.28 (122 a 129 pasaron, usuario, 2026-12-24; la 130, sin tarjeta SD en el teléfono, se probó en el emulador de Android 10, 2026-12-27)
 La carpeta de Atril (`11`, última sección, etapa 1). Se instala encima de la 0.3.27, sin borrar nada. Los libros y las copias que ya tienes se quedan donde están: moverlos llega en la 0.3.34.
 122. Abrir Atril: sale «Una carpeta para tus libros». «Crear carpeta» abre el selector de Android con el nombre `metanoia-atril` puesto. Pulsar «Guardar», «Usar esta carpeta» y «Permitir»: entra en la biblioteca, con todos tus libros. En el gestor de archivos están `metanoia-atril/libros` y `metanoia-atril/respaldos`.
 123. Importar un libro nuevo: el EPUB aparece en `libros` y se abre bien. Abrir también uno de los que ya tenías.
@@ -394,3 +394,25 @@ En la 0.3.39 el tirador aún salía un instante junto al guion y saltaba a su si
 205. En la misma página, mantener pulsado «Iván» varias veces: el tirador sale directamente en su sitio, sin aparecer antes al final de la línea.
 206. Lo mismo después de pasar a otro capítulo, después de girar el teléfono y en modo continuo.
 207. Tocar, pasar página, resaltar y arrastrar los tiradores funcionan como antes y el texto no se mueve.
+
+## Cambios del APK 0.3.41 (pasaron, usuario, 2026-12-27)
+Corrige la selección de texto en Android 10 (`10`, S-11). En versiones más nuevas no debería notarse nada: solo hay que comprobar que todo sigue igual. Se instala encima, sin borrar nada.
+208. Seleccionar una palabra, arrastrar los tiradores y resaltar: el texto no se mueve y la hoja de acciones queda donde siempre.
+209. Lo mismo en horizontal y con «Modo sin distracciones» encendido. Mostrar y ocultar los controles tampoco mueve el texto.
+
+## Android 10 en el emulador (2026-12-27)
+Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
+- Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
+- Lector: pasar página, tamaño de letra, guionado, temas, continuo, giro y sin distracciones. Seleccionar, resaltar, nota con cita, editor y «¿Salir sin guardar?».
+- Voz (con un libro en inglés: esa imagen no trae voz en español): segundo plano, notificación, pantalla apagada y temporizador.
+- Copias: manual con libros, automática y con contraseña; restaurar en una instalación limpia, con la contraseña mal y bien.
+- La carpeta de Atril en la tarjeta SD (prueba 130): crea `libros` y `respaldos`, y guarda ahí un libro y una copia. No se probó volver a la de antes.
+
+Encontrado y sin corregir, de menor importancia:
+- Cambiar «Espacio entre párrafos» varias veces seguidas puede retroceder hasta una página cada vez. Pasa también en Android 17.
+- En continuo, con los controles a la vista, la cabecera tapa la frase que lee la voz.
+- En horizontal con los tres botones de Android, la barra tapa el nombre del capítulo de la cabecera.
+- Solo Android 10: el botón del selector dice «Permitir el acceso a…» y Atril anuncia «Usar esta carpeta»; y si se elige la tarjeta SD entera, en Ajustes sale una dirección interna en vez de su nombre.
+- Una vez, con la compilación de depuración recién instalada, la pantalla de inicio se quedó fija hasta cerrar y abrir Atril. No se repitió en dos instalaciones limpias del APK firmado.
+
+Sin probar en Android 10: exportar notas, mover varios libros, compartir copias y la voz en español.

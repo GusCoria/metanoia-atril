@@ -183,10 +183,18 @@ class MigrationTest {
 }
 
 /**
- * La deja como una anterior a la 20, sin las columnas que se añadieron a las notas.
- * shortcut: DROP COLUMN pide SQLite 3.35 (Android 14); rehacer la tabla el día que se prueben versiones anteriores.
+ * La deja como una anterior a la 20, sin las columnas que se añadieron a las notas. Rehace la tabla, porque el SQLite
+ * anterior a Android 14 no sabe quitar columnas; los índices se van con ella y se vuelven a crear.
  */
 internal fun SQLiteDatabase.toVersion(version: Int) {
-    listOf("saved_title", "saved_content", "saved_modified_at").forEach { execSQL("ALTER TABLE notes DROP COLUMN $it") }
+    fun strings(sql: String) = rawQuery(sql, null).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+    val table = strings("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notes'").single()
+    val indexes = strings("SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = 'notes' AND sql IS NOT NULL")
+    val columns = strings("SELECT name FROM pragma_table_info('notes')").filterNot { it.startsWith("saved_") }.joinToString { "`$it`" }
+    execSQL(table.replaceFirst("`notes`", "`notes_19`").replace(Regex(", `saved_\\w+` (TEXT|INTEGER)( DEFAULT NULL)?"), ""))
+    execSQL("INSERT INTO notes_19 ($columns) SELECT $columns FROM notes")
+    execSQL("DROP TABLE notes")
+    execSQL("ALTER TABLE notes_19 RENAME TO notes")
+    indexes.forEach(::execSQL)
     this.version = version
 }

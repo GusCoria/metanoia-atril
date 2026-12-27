@@ -17,7 +17,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,12 +26,9 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -170,7 +166,6 @@ fun ReaderScreen(
 }
 
 /** Aviso con Deshacer tras marcar el libro como terminado (docs/03, §1.1). */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
     val snackbar = remember { SnackbarHostState() }
@@ -181,7 +176,7 @@ private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
     }
     // En horizontal no hay sitio para el ave sin tapar el texto.
     val showBird = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 480.dp
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility).padding(bottom = footerHeight())) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(fixedNavigationBars()).padding(bottom = footerHeight())) {
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             if (showBird) {
                 Image(
@@ -199,7 +194,6 @@ private fun FinishedNotice(onClosed: (undo: Boolean) -> Unit) {
 /** Hoja abierta sobre el libro: solo una a la vez. */
 private enum class ReaderPanel { SETTINGS, TOC, SLEEP, MARK }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderContent(
     state: ReaderUiState.Ready,
@@ -253,7 +247,7 @@ private fun ReaderContent(
     Box(Modifier.fillMaxSize().background(Color(palette.background))) {
         // Márgenes en los cuatro lados (D-LEC-3, RF-LECT-007) sumados a las barras del sistema. Se usan los insets
         // "ignorando visibilidad" para que ocultar las barras no cambie el área de texto ni repagine el libro.
-        val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
+        val insets = fixedSystemBars().union(WindowInsets.displayCutout)
         val textHeight = Modifier
             .fillMaxSize()
             .windowInsetsPadding(insets.only(WindowInsetsSides.Vertical))
@@ -297,7 +291,7 @@ private fun ReaderContent(
         }
         val bottomOverlay = Modifier
             .align(Alignment.BottomCenter)
-            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+            .windowInsetsPadding(fixedNavigationBars())
         AnimatedVisibility(
             controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null,
             enter = slideInVertically { it } + fadeIn(),
@@ -377,7 +371,6 @@ private fun ReaderContent(
  * Pie del lector: "Pág. 18 de 714 · Capítulo 12/18", porcentaje y barra de progreso del libro. Con [positions], la barra
  * se puede mover manteniéndola pulsada; al soltarla se va a la página elegida.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderFooter(
     progress: ReadingProgress,
@@ -439,7 +432,7 @@ private fun ReaderFooter(
             .fillMaxWidth()
             .then(scrubbing)
             .background(background)
-            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+            .windowInsetsPadding(fixedNavigationBars())
             .height(footerHeight())
             .padding(horizontal = FOOTER_PADDING),
         verticalArrangement = Arrangement.Center,
@@ -658,7 +651,6 @@ private fun WindowBehavior(settings: ReaderSettings, systemBarsVisible: Boolean)
 }
 
 /** Cabecera del lector: título y, debajo, autor y [section] en cursiva sobre un filete. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderTopBar(
     title: String,
@@ -668,7 +660,7 @@ private fun ReaderTopBar(
     content: Color,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)) {
+    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(fixedStatusBars())) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), tint = content)

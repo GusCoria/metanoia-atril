@@ -9,17 +9,12 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
-import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -52,7 +47,6 @@ import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
  * lateral de toda la altura, para horizontal (S-6). Con [expandable], arrastrar el asa la sube hasta arriba.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderSheet(
     onDismiss: () -> Unit,
@@ -65,7 +59,7 @@ internal fun ReaderSheet(
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val base = windowHeight * maxHeightFraction
-    val full = if (expandable && !side) windowHeight - WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat() else base
+    val full = if (expandable && !side) windowHeight - fixedStatusBars().getTop(density).toFloat() else base
     val threshold = with(density) { DRAG_THRESHOLD.toPx() }
     var expanded by remember { mutableStateOf(false) }
     var dragged by remember { mutableFloatStateOf(0f) }
@@ -78,7 +72,7 @@ internal fun ReaderSheet(
     Surface(
         modifier = if (side) {
             Modifier
-                .windowInsetsPadding(WindowInsets.systemBarsIgnoringVisibility)
+                .windowInsetsPadding(fixedSystemBars())
                 .padding(12.dp)
                 .fillMaxHeight()
                 .fillMaxWidth(SIDE_PANEL_WIDTH_FRACTION)
@@ -91,7 +85,7 @@ internal fun ReaderSheet(
         shadowElevation = 12.dp,
         border = sheetEdge(),
     ) {
-        Column(if (side) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)) {
+        Column(if (side) Modifier else Modifier.windowInsetsPadding(fixedNavigationBars())) {
             DragHandle(
                 onDismiss = onDismiss,
                 onDrag = { dragged += it },

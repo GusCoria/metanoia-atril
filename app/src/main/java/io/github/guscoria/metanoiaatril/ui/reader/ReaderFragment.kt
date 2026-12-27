@@ -712,7 +712,8 @@ class ReaderFragment : Fragment() {
 }
 
 /** De las coordenadas del navegador a las de la ventana, que son las que usa Compose. */
-private fun RectF.inWindow(navigator: Fragment): RectF {
-    val origin = IntArray(2).also { navigator.requireView().getLocationInWindow(it) }
+private fun RectF.inWindow(navigator: Fragment): RectF? {
+    // El WebView puede contestar cuando su lector ya se cerró.
+    val origin = IntArray(2).also { (navigator.view ?: return null).getLocationInWindow(it) }
     return RectF(this).apply { offset(origin[0].toFloat(), origin[1].toFloat()) }
 }
