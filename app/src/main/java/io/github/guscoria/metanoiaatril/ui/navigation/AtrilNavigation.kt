@@ -75,6 +75,8 @@ import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppFontScreen
+import io.github.guscoria.metanoiaatril.ui.settings.BackupReportScreen
+import io.github.guscoria.metanoiaatril.ui.settings.BackupReportViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.BackupScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
@@ -118,6 +120,9 @@ sealed interface Route {
     /** Ajustes > Copias de seguridad > Restaurar una copia (docs/12, etapa 3). */
     data object Restore : Route
 
+    /** Ajustes > Copias de seguridad > Informe de actividad. */
+    data object BackupReport : Route
+
     data object Trash : Route
 
     data object Collections : Route
@@ -157,6 +162,7 @@ internal fun Route.key(): String = when (this) {
     Route.AppSettings -> "app"
     Route.Backups -> "backups"
     Route.Restore -> "restore"
+    Route.BackupReport -> "backup-report"
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
@@ -177,6 +183,7 @@ internal fun routeOf(key: String): Route {
         "app" -> Route.AppSettings
         "backups" -> Route.Backups
         "restore" -> Route.Restore
+        "backup-report" -> Route.BackupReport
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
@@ -394,8 +401,12 @@ private fun Screens(
                 BackupScreen(
                     hiltViewModel<BackupViewModel>(),
                     onRestore = dropUnlessResumed { open(Route.Restore) },
+                    onReport = dropUnlessResumed { open(Route.BackupReport) },
                     onBack = dropUnlessResumed { back() },
                 )
+            }
+            entry<Route.BackupReport> {
+                BackupReportScreen(hiltViewModel<BackupReportViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.Restore> {
                 RestoreScreen(hiltViewModel<RestoreViewModel>(), onBack = dropUnlessResumed { back() })

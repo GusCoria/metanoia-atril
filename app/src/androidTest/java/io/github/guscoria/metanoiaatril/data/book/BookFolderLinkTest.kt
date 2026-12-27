@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupArchive
+import io.github.guscoria.metanoiaatril.data.backup.BackupLog
 import io.github.guscoria.metanoiaatril.data.backup.BackupStore
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
@@ -93,7 +94,7 @@ class BookFolderLinkTest {
             BookMover(dao, files),
             folder,
             settings,
-            BackupStore(context, BackupArchive(context, database, store, files), files, settings, dao, settingsScope),
+            BackupStore(context, BackupArchive(context, database, store, files), files, settings, dao, BackupLog(context), settingsScope),
         )
     }
 

@@ -17,6 +17,13 @@ class BackupNameTest {
     }
 
     @Test
+    fun `una manual y una automática no se confunden`() {
+        assertEquals(date, automaticDate(automaticName(date)))
+        assertNull(backupDate(automaticName(date)))
+        assertNull(automaticDate(backupName(date)))
+    }
+
+    @Test
     fun `lo que no es una copia terminada no sale en la lista`() {
         listOf(
             "Atril 2026-12-03 09.05.zip.parcial",

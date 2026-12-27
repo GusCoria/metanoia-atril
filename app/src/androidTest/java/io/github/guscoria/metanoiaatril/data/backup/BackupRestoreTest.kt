@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.net.Uri
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -35,7 +37,9 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
 import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
+import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.time.LocalDateTime
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -87,12 +91,14 @@ class BackupRestoreTest {
         val archive = BackupArchive(context, database, store, files)
         val storage = StorageSettings(store)
         val books = database.bookDao()
-        val backups = BackupStore(context, archive, files, storage, books, scope)
+        val log = BackupLog(context)
+        val backups = BackupStore(context, archive, files, storage, books, log, scope)
+        val automatic = AutomaticBackups(archive, database, backups, storage, log, scope)
         private val opener = EpubOpener(context, FontStore(context, files))
         private val folder = BookFolder(context, storage, books, database.folderFileDao(), files, opener)
         private val importer = BookImporter(books, files, opener, storage)
         val restore = BackupRestore(
-            context, archive, database, store, reader, files, FontStore(context, files), backups, storage, folder, BookMover(books, files), importer, scope,
+            context, archive, database, store, reader, files, FontStore(context, files), backups, storage, folder, BookMover(books, files), importer, log, scope,
         )
 
         suspend fun useFolder() = assertTrue(AtrilFolder(storage, files).use(provider.tree))
@@ -115,6 +121,9 @@ class BackupRestoreTest {
             File(shared, "respaldos").listFiles().orEmpty().singleOrNull()?.copyTo(zip, overwrite = true)
             return backups.notice.value.also { backups.dismissNotice() }
         }
+
+        /** Las automáticas de `respaldos`: el mes y cuántos libros lleva cada una. */
+        fun automaticInFolder() = backups.automaticIn(Uri.parse(provider.uri("respaldos").toString())).map { it.createdAt.monthValue to it.books }
 
         suspend fun titlesWithFile() = books.getAll().filter { it.hasFile && files.isReadable(Uri.parse(it.fileUri)) }.map { it.title }.sorted()
 
@@ -391,7 +400,7 @@ class BackupRestoreTest {
         old.books.insert(book("sin-archivo", "La Regenta", 0.2).copy(fileUri = "", coverPath = null))
         assertEquals(BooksToBackUp(3, File(old.shared, "libros").listFiles().orEmpty().sumOf { it.length() }), old.backups.books.first())
 
-        assertEquals(BackupNotice.Created(withoutFile = 1), old.backUpBooks())
+        assertEquals(BackupNotice.Created(books = 3, withoutFile = 1), old.backUpBooks())
         assertEquals(3, old.backups.folder.first().copies?.single()?.books)
 
         new.useFolder()
@@ -451,17 +460,116 @@ class BackupRestoreTest {
         // La app se cerró a la mitad: al mirar la carpeta otra vez, se borra lo que quedó y nada más.
         File(old.shared, "respaldos/Atril 2026-12-01 09.10.zip.parcial").writeText("a medias")
         File(old.shared, "respaldos/mío.parcial").writeText("del usuario")
-        BackupStore(old.context, old.archive, old.files, old.storage, old.books, scope).folder.first()
+        BackupStore(old.context, old.archive, old.files, old.storage, old.books, old.log, scope).folder.first()
         assertEquals(listOf("mío.parcial"), old.shared("respaldos"))
         File(old.shared, "respaldos/mío.parcial").delete()
 
         // Editado con otro programa: ya no es el que se importó. Va sin archivo y los demás, bien.
         File(old.shared, "libros/Marianela.epub").appendText("cambiado")
-        assertEquals(BackupNotice.Created(withoutFile = 1), old.backUpBooks())
+        assertEquals(BackupNotice.Created(books = 1, withoutFile = 1), old.backUpBooks())
         assertEquals(1, old.shared("respaldos").size)
         new.useFolder()
         assertEquals(RestoreNotice.Restored(unavailable = 1, books = 1), new.apply(requireNotNull(new.open())))
         assertEquals(listOf("Niebla"), new.titlesWithFile())
+    }
+
+    @Test
+    fun unaAutomaticaAlMesConLosLibrosSoloEnLaUltima() = runBlocking {
+        old.useFolder()
+        old.backups.setIncludeBooks(true)
+        val start = LocalDateTime.of(2026, 8, 5, 9, 10)
+        // Vacío no hay nada que guardar.
+        old.automatic.run(start)
+        assertEquals(emptyList<BackupFile>(), old.backups.automaticInside())
+
+        old.addBook("Marianela")
+        File(old.shared, "respaldos/Atril 2020-01-01 09.10.zip").writeText("manual")
+        (0L..4L).forEach { month ->
+            old.automatic.run(start.plusMonths(month))
+            old.automatic.run(start.plusMonths(month).plusDays(3))
+        }
+        assertEquals(listOf(12, 11, 10, 9), old.backups.automaticInside().map { it.createdAt.monthValue })
+        assertEquals(listOf(12 to 1, 11 to 0, 10 to 0, 9 to 0), old.automaticInFolder())
+        val folder = old.backups.folder.first()
+        assertEquals(listOf(1, 0, 0, 0), folder.automatic.map { it.books })
+        assertEquals("Atril 2020-01-01 09.10.zip", folder.copies?.single()?.name)
+        assertEquals(LogEvent.OLDEST_DELETED, old.log.entries.first().first().event)
+
+        // La anterior, ya sin sus libros, sigue sirviendo. Una de dentro no se guarda otra vez en la carpeta.
+        new.useFolder()
+        val november = old.backups.automaticIn(Uri.parse(old.provider.uri("respaldos").toString())).first { it.createdAt.monthValue == 11 }
+        old.provider.file(november.uri).copyTo(zip)
+        assertEquals("Marianela", requireNotNull(new.open()).data.books.single().title)
+        val before = old.shared("respaldos")
+        assertEquals(RestoreNotice.Restored(unavailable = 0), old.apply(requireNotNull(old.restore.open(old.backups.automaticInside().first().uri))))
+        assertEquals(before, old.shared("respaldos"))
+
+        // Borrada por el usuario, no vuelve este mes.
+        old.provider.file(old.backups.automaticIn(Uri.parse(old.provider.uri("respaldos").toString())).first().uri).delete()
+        old.automatic.run(start.plusMonths(4).plusDays(9))
+        assertEquals(listOf(11, 10, 9), old.automaticInFolder().map { it.first })
+    }
+
+    @Test
+    fun lasAutomaticasConservanSuContrasena() = runBlocking {
+        old.useFolder()
+        old.addBook("Marianela")
+        old.backups.setIncludeBooks(true)
+        old.backups.setPassword("primera")
+        old.automatic.run(LocalDateTime.of(2026, 10, 1, 9, 10))
+        old.automatic.run(LocalDateTime.of(2026, 11, 1, 9, 10))
+        val october = old.backups.automaticIn(Uri.parse(old.provider.uri("respaldos").toString())).last()
+        assertEquals(0 to true, october.books to october.encrypted)
+        old.provider.file(october.uri).copyTo(zip)
+        assertNull(new.open())
+        assertEquals("Marianela", requireNotNull(new.open(password = "primera")).data.books.single().title)
+
+        // Con otra contraseña no se puede rehacer la de noviembre: se queda como está, con sus libros.
+        old.backups.setPassword("segunda")
+        old.automatic.run(LocalDateTime.of(2026, 12, 1, 9, 10))
+        assertEquals(listOf(12 to 1, 11 to 1, 10 to 0), old.automaticInFolder())
+    }
+
+    @Test
+    fun losLibrosNuncaDejanElMesSinCopia() = runBlocking {
+        File(old.shared, "libros").mkdirs()
+        old.addBook("Marianela")
+        old.backups.setIncludeBooks(true)
+        val december = LocalDateTime.of(2026, 12, 1, 9, 10)
+        // Sin carpeta, solo la de dentro, y el informe dice que va sin los libros.
+        old.automatic.run(december)
+        assertEquals(LogEvent.AUTOMATIC to LogReason.ONLY_IN_FOLDER, old.log.entries.first().single().run { event to reason })
+
+        // Con carpeta y sin espacio para los libros: solo los datos.
+        old.useFolder()
+        var full = 2
+        old.provider.onOpen = {
+            if (it.endsWith(".parcial") && full-- > 0) throw FileNotFoundException("write failed").apply { initCause(ErrnoException("write", OsConstants.ENOSPC)) }
+        }
+        old.automatic.run(december.plusDays(1))
+        assertEquals(listOf(12 to 0), old.automaticInFolder())
+        assertEquals(Triple(LogEvent.AUTOMATIC_IN_FOLDER, false, LogReason.NO_SPACE), old.log.entries.first().first().run { Triple(event, failed, reason) })
+
+        // Si la carpeta no está, queda pendiente; no se repite el mismo día.
+        old.provider.onOpen = {}
+        val away = File(old.dir, "fuera")
+        assertTrue(old.shared.renameTo(away))
+        repeat(2) { old.automatic.run(december.plusMonths(1)) }
+        assertEquals(1, old.log.entries.first().count { it.failed && it.reason == LogReason.FOLDER_UNAVAILABLE })
+        assertTrue(away.renameTo(old.shared))
+        old.automatic.run(december.plusMonths(1).plusDays(1))
+        assertEquals(listOf(1 to 1, 12 to 0), old.automaticInFolder())
+        assertEquals(2, old.backups.automaticInside().size)
+    }
+
+    @Test
+    fun elInformeSobreviveAUnaLineaDanada() = runBlocking {
+        old.log.add(LogEntry(LogEvent.CREATED, copy = LocalDateTime.of(2026, 12, 1, 9, 10), books = 3))
+        old.file("backup-log.jsonl").appendText("\n{\"event\":\"FUTURO\"}\nno es json")
+        old.log.add(LogEntry(LogEvent.OPENED, failed = true, LogReason.NOT_VALID))
+        val entries = BackupLog(old.context).entries.first()
+        assertEquals(listOf(LogEvent.OPENED, LogEvent.CREATED), entries.map { it.event })
+        assertEquals(LocalDateTime.of(2026, 12, 1, 9, 10) to 3, entries.last().run { copy to books })
     }
 
     @Test
@@ -496,7 +604,7 @@ class BackupRestoreTest {
         old.useFolder()
         old.addBook("Marianela")
         old.backups.setPassword("mi contraseña")
-        assertEquals(BackupNotice.Created(), old.backUpBooks())
+        assertEquals(BackupNotice.Created(books = 1), old.backUpBooks())
         val copy = requireNotNull(old.backups.folder.first().copies).single()
         assertEquals(1 to true, copy.books to copy.encrypted)
         // Por fuera, ni el título ni los nombres de lo que lleva.

@@ -89,18 +89,19 @@ class BackupArchive @Inject constructor(
                 content.covers.forEach { put("$COVERS/${it.name}", it) }
                 fonts.forEach { put("$FONTS/${it.name}", it) }
             }
+            val createdAt = Instant.now().toString()
             val manifest = JSONObject()
                 .put("format", if (books.isEmpty()) FORMAT else FORMAT_WITH_BOOKS)
                 .put("app", appVersion())
                 .put("schema", content.schema)
-                .put("createdAt", Instant.now().toString())
+                .put("createdAt", createdAt)
                 .put("counts", JSONObject(content.counts + ("fonts" to fonts.size)))
                 .put("files", JSONObject(entries.mapValues { (_, file) -> file.inputStream().use(ContentHasher::hash) }))
             if (books.isNotEmpty()) {
                 manifest.put(BOOKS, JSONArray(books.map { JSONObject().put("hash", it.hash).put("name", it.name).put("size", it.size) }))
             }
 
-            ZipOutputStream((if (key == null) output else sealed(output, key, books.size)).buffered(BUFFER)).use { zip ->
+            ZipOutputStream((if (key == null) output else sealed(output, key, books.size, createdAt)).buffered(BUFFER)).use { zip ->
                 // El primero, para poder leerlo sin recorrer el resto.
                 zip.putNextEntry(ZipEntry(MANIFEST))
                 zip.write(manifest.toString(2).toByteArray())
@@ -124,15 +125,31 @@ class BackupArchive @Inject constructor(
         }
     }
 
+    /** Pasa a [output] la copia de [input], sin sus libros. [key]: la suya, con la que se vuelve a cifrar; null si no tiene contraseña. */
+    fun withoutBooks(input: InputStream, output: OutputStream, key: BackupKey?) {
+        val source = ZipInputStream(content(input, key).buffered(BUFFER))
+        val manifest = manifest(source) ?: throw IOException("La copia no tiene manifiesto")
+        manifest.remove(BOOKS)
+        manifest.put("format", FORMAT)
+        ZipOutputStream((if (key == null) output else sealed(output, key, books = 0, manifest.getString("createdAt"))).buffered(BUFFER)).use { zip ->
+            zip.putNextEntry(ZipEntry(MANIFEST))
+            zip.write(manifest.toString(2).toByteArray())
+            generateSequence { source.nextEntry?.name }.takeWhile { !it.startsWith("$BOOKS/") }.forEach {
+                zip.putNextEntry(ZipEntry(it))
+                source.copyTo(zip)
+            }
+        }
+    }
+
     private fun appVersion() = context.packageManager.getPackageInfo(context.packageName, 0).versionName
 
     /** El ZIP de fuera de una copia con contraseña; lo que se escriba va cifrado dentro. */
-    private fun sealed(output: OutputStream, key: BackupKey, books: Int): OutputStream {
+    private fun sealed(output: OutputStream, key: BackupKey, books: Int, createdAt: String): OutputStream {
         val lock = BackupLock.of(key)
         val manifest = JSONObject()
             .put("format", FORMAT_ENCRYPTED)
             .put("app", appVersion())
-            .put("createdAt", Instant.now().toString())
+            .put("createdAt", createdAt)
             .put(BOOK_COUNT, books)
             .put(LOCK, lock.json())
         val zip = ZipOutputStream(output.buffered(BUFFER))

@@ -87,11 +87,22 @@ sealed interface RestoreNotice {
     /** La copia de [uri] tiene contraseña y no es la de este Atril. [wrong]: la que se escribió no la abre. */
     data class Locked(val uri: Uri, val wrong: Boolean) : RestoreNotice
 
-    enum class Failure : RestoreNotice { NOT_READ, NOT_VALID, NEWER, NO_SPACE, NOT_RESTORED }
+    enum class Failure(val reason: LogReason) : RestoreNotice {
+        NOT_READ(LogReason.NOT_READ),
+        NOT_VALID(LogReason.NOT_VALID),
+        NEWER(LogReason.NEWER),
+        NO_SPACE(LogReason.NO_SPACE),
+        NOT_RESTORED(LogReason.OTHER),
+    }
 }
 
 /** Por qué se dejaron de guardar los libros de una copia. Los datos ya estaban restaurados (docs/12, L-5). */
-enum class BooksStopped { CANCELLED, NO_SPACE, FOLDER_UNAVAILABLE, NOT_READ }
+enum class BooksStopped(val reason: LogReason) {
+    CANCELLED(LogReason.CANCELLED),
+    NO_SPACE(LogReason.NO_SPACE),
+    FOLDER_UNAVAILABLE(LogReason.FOLDER_UNAVAILABLE),
+    NOT_READ(LogReason.NOT_READ),
+}
 
 /**
  * Restaura una copia de seguridad (RF-BCK-008, docs/12): la combina con lo que hay, sin reemplazarlo. Antes guarda una
@@ -111,6 +122,7 @@ class BackupRestore @Inject constructor(
     private val folder: BookFolder,
     private val mover: BookMover,
     private val importer: BookImporter,
+    private val log: BackupLog,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val work = File(context.cacheDir, "restore")
@@ -149,8 +161,9 @@ class BackupRestore @Inject constructor(
      * si la copia tiene una distinta de la que recuerda Atril.
      */
     suspend fun open(uri: Uri, password: String? = null): OpenedBackup? = withContext(Dispatchers.IO) {
-        fun fail(reason: RestoreNotice): OpenedBackup? {
-            _notice.value = reason
+        suspend fun fail(notice: RestoreNotice): OpenedBackup? {
+            _notice.value = notice
+            if (notice is RestoreNotice.Failure) log.add(LogEntry(LogEvent.OPENED, failed = true, notice.reason))
             return null
         }
         if (_working.value) return@withContext null
@@ -188,7 +201,7 @@ class BackupRestore @Inject constructor(
      * 30 días. [fromCopy]: conflictos en los que gana la copia. Sigue aunque se salga de la pantalla. Después guarda los
      * libros que falten, uno a uno: si no se puede con todos, los datos y los ya guardados se quedan (L-5).
      */
-    fun restore(backup: OpenedBackup, recover: Boolean, withSettings: Boolean, fromCopy: Set<String>) = start {
+    fun restore(backup: OpenedBackup, recover: Boolean, withSettings: Boolean, fromCopy: Set<String>) = start(LogEvent.RESTORED, backup.createdAt) {
         val before = File(work, "before.zip")
         archive.write(before)
         check(BackupArchive.isIntact(before)) { "La copia protectora no está completa" }
@@ -214,7 +227,8 @@ class BackupRestore @Inject constructor(
         RestoreNotice.Restored(
             unavailable = database.backupDao().books().count { it.deletedAt == null && !it.hasFile },
             // Con libros no se guarda otra vez: ocuparía lo mismo que los que acaba de traer (L-7).
-            kept = backup.books.isNotEmpty() || backups.keep(opened(), backup.createdAt),
+            // Y una automática de dentro ya está guardada.
+            kept = backup.books.isNotEmpty() || backups.isInside(backup.uri) || backups.keep(opened(), backup.createdAt),
             books = returned,
             stopped = stopped,
         )
@@ -282,7 +296,7 @@ class BackupRestore @Inject constructor(
     }
 
     /** Deja todo como estaba antes de la última restauración (C-2); los libros importados después se quedan. */
-    fun undo() = start {
+    fun undo() = start(LogEvent.UNDONE) {
         val content = emptyWork()
         check(BackupArchive.isIntact(protective, content)) { "La copia protectora está dañada" }
         val before = readDatabase(content)
@@ -309,11 +323,11 @@ class BackupRestore @Inject constructor(
     /** La copia que se está restaurando, tal como se eligió. */
     private fun opened() = File(work, "copia.zip")
 
-    private fun start(action: suspend () -> RestoreNotice) {
+    private fun start(event: LogEvent, copy: LocalDateTime? = null, action: suspend () -> RestoreNotice) {
         if (!_working.compareAndSet(expect = false, update = true)) return
         booksCancelled = false
         scope.launch(Dispatchers.IO) {
-            _notice.value = try {
+            val result = try {
                 action()
             } catch (e: CancellationException) {
                 throw e
@@ -323,6 +337,10 @@ class BackupRestore @Inject constructor(
             } finally {
                 work.deleteRecursively()
             }
+            _notice.value = result
+            val restored = result as? RestoreNotice.Restored
+            val failure = result as? RestoreNotice.Failure
+            log.add(LogEntry(event, failure != null, failure?.reason ?: restored?.stopped?.reason, copy, restored?.books ?: 0))
         }.invokeOnCompletion { _working.value = false }
     }
 

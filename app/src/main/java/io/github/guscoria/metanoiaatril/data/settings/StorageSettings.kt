@@ -76,6 +76,27 @@ class StorageSettings @Inject constructor(
         dataStore.edit { if (key == null) it.remove(BACKUP_KEY) else it[BACKUP_KEY] = key.encoded() }
     }
 
+    /** Las automáticas se guardan también en `respaldos` (docs/12, C-7). */
+    val automaticInFolder: Flow<Boolean> = dataStore.data.map { it[AUTOMATIC_IN_FOLDER] ?: true }.distinctUntilChanged()
+
+    suspend fun setAutomaticInFolder(enabled: Boolean) {
+        dataStore.edit { it[AUTOMATIC_IN_FOLDER] = enabled }
+    }
+
+    /** El mes de la última automática dentro de la app, como `2026-12`; null si aún no hay ninguna. */
+    val automaticMonth: Flow<String?> = dataStore.data.map { it[AUTOMATIC_MONTH] }
+
+    suspend fun setAutomaticMonth(month: String) {
+        dataStore.edit { it[AUTOMATIC_MONTH] = month }
+    }
+
+    /** Igual, en `respaldos`. No se mira la carpeta: si el usuario borra la de este mes, no vuelve a aparecer. */
+    val automaticFolderMonth: Flow<String?> = dataStore.data.map { it[AUTOMATIC_FOLDER_MONTH] }
+
+    suspend fun setAutomaticFolderMonth(month: String) {
+        dataStore.edit { it[AUTOMATIC_FOLDER_MONTH] = month }
+    }
+
     internal companion object {
         private val BOOKS_FOLDER_URI = stringPreferencesKey("atril_books_folder_uri")
         private val BACKUPS_FOLDER_URI = stringPreferencesKey("atril_backups_folder_uri")
@@ -88,6 +109,10 @@ class StorageSettings @Inject constructor(
 
         /** Nunca puede salir en una copia: la abriría. */
         private val BACKUP_KEY = stringPreferencesKey("atril_backup_key")
+
+        private val AUTOMATIC_IN_FOLDER = booleanPreferencesKey("atril_automatic_in_folder")
+        private val AUTOMATIC_MONTH = stringPreferencesKey("atril_automatic_month")
+        private val AUTOMATIC_FOLDER_MONTH = stringPreferencesKey("atril_automatic_folder_month")
 
         /** Las carpetas de antes de la 0.3.28. La de copias solo sirve para ofrecer moverlas (K-5). */
         val OLD_BOOKS_TREE_URI = stringPreferencesKey("book_destination_tree_uri")
@@ -102,6 +127,9 @@ class StorageSettings @Inject constructor(
             LEFTOVERS_ASKED,
             BACKUP_BOOKS,
             BACKUP_KEY,
+            AUTOMATIC_IN_FOLDER,
+            AUTOMATIC_MONTH,
+            AUTOMATIC_FOLDER_MONTH,
             OLD_BOOKS_TREE_URI,
             OLD_BACKUP_TREE_URI,
         )

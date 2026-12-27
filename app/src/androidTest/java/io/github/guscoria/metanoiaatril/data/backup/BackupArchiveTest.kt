@@ -190,7 +190,7 @@ class BackupArchiveTest {
     @Test
     fun sinCarpetaOCanceladaNoDejaNada() = runBlocking {
         val storage = StorageSettings(settings)
-        val store = BackupStore(context, archive, BookFiles(context), storage, database.bookDao(), scope)
+        val store = BackupStore(context, archive, BookFiles(context), storage, database.bookDao(), BackupLog(context), scope)
         store.create()
         store.creating.first { !it }
         assertEquals(BackupNotice.Failure.FOLDER_UNAVAILABLE, store.notice.value)
@@ -222,7 +222,7 @@ class BackupArchiveTest {
         }
         val files = BookFiles(withFolder)
         val storage = StorageSettings(settings)
-        val store = BackupStore(withFolder, archive, files, storage, database.bookDao(), scope)
+        val store = BackupStore(withFolder, archive, files, storage, database.bookDao(), BackupLog(context), scope)
         archive.write(copy)
         val date = LocalDateTime.of(2026, 12, 1, 9, 10)
 

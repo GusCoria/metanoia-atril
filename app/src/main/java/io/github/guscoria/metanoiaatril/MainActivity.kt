@@ -26,6 +26,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.guscoria.metanoiaatril.data.backup.AutomaticBackups
 import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.ui.navigation.AtrilNavigation
@@ -48,6 +49,8 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
     @Inject lateinit var handledIntents: HandledIntents
 
     @Inject lateinit var readerSettings: ReaderSettingsRepository
+
+    @Inject lateinit var automaticBackups: AutomaticBackups
 
     private var themeReady = false
 
@@ -85,6 +88,12 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
                 )
             }
         }
+    }
+
+    /** También al volver a Atril: puede seguir abierta de un mes a otro. */
+    override fun onStart() {
+        super.onStart()
+        automaticBackups.makeIfDue()
     }
 
     /** Lo recibido puede seguir esperando a que se cree la carpeta de Atril. */

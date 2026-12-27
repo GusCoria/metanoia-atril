@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -99,7 +100,7 @@ fun RestoreScreen(viewModel: RestoreViewModel, onBack: () -> Unit) {
         when {
             working -> progress?.let { SavingBooks(it, viewModel::cancelBooks, modifier) } ?: Progress(R.string.restore_working, modifier)
             opening -> Progress(R.string.restore_checking, modifier)
-            current == null -> Copies(folder?.copies.orEmpty(), keeps = folder?.uri != null, undoable, onUndo = { undoing = true }, onOpen = { viewModel.open(it) }, modifier)
+            current == null -> Copies(folder?.copies.orEmpty(), folder?.automatic.orEmpty(), keeps = folder?.uri != null, undoable, onUndo = { undoing = true }, onOpen = { viewModel.open(it) }, modifier)
             conflict == null -> Preview(current, undoable != null, viewModel, modifier)
             // Cada conflicto empieza arriba y con su versión más reciente marcada.
             else -> key(conflict.id) { ConflictChoice(conflict, current, viewModel, modifier) }
@@ -210,7 +211,15 @@ private fun SavingBooks(progress: BookProgress, onCancel: () -> Unit, modifier: 
 
 /** [keeps]: hay carpeta de Atril donde guardar la copia que se elija de otro sitio. */
 @Composable
-private fun Copies(copies: List<BackupFile>, keeps: Boolean, undoable: LocalDateTime?, onUndo: () -> Unit, onOpen: (Uri) -> Unit, modifier: Modifier) {
+private fun Copies(
+    copies: List<BackupFile>,
+    automatic: List<BackupFile>,
+    keeps: Boolean,
+    undoable: LocalDateTime?,
+    onUndo: () -> Unit,
+    onOpen: (Uri) -> Unit,
+    modifier: Modifier,
+) {
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? -> uri?.let(onOpen) }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
         if (undoable != null) {
@@ -219,13 +228,8 @@ private fun Copies(copies: List<BackupFile>, keeps: Boolean, undoable: LocalDate
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
-        if (copies.isNotEmpty()) {
-            item { SectionLabel(R.string.restore_in_folder) }
-            items(copies, key = { it.uri.toString() }) { copy ->
-                CopyRow(copy, R.string.restore_action, R.drawable.ic_chevron_right, onClick = { onOpen(copy.uri) })
-            }
-            item { HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-        }
+        section(R.string.restore_in_folder, copies, onOpen)
+        section(R.string.backup_automatic, automatic, onOpen)
         item {
             SettingsEntry(R.drawable.ic_collections, R.string.restore_pick_file, stringResource(if (keeps) R.string.restore_pick_file_kept else R.string.restore_pick_file_detail)) {
                 // octet-stream: algunos proveedores no reconocen un ZIP; lo que no sea una copia se rechaza al leerlo.
@@ -233,6 +237,15 @@ private fun Copies(copies: List<BackupFile>, keeps: Boolean, undoable: LocalDate
             }
         }
     }
+}
+
+private fun LazyListScope.section(@StringRes title: Int, copies: List<BackupFile>, onOpen: (Uri) -> Unit) {
+    if (copies.isEmpty()) return
+    item { SectionLabel(title) }
+    items(copies, key = { it.uri.toString() }) { copy ->
+        CopyRow(copy, R.string.restore_action, R.drawable.ic_chevron_right, onClick = { onOpen(copy.uri) })
+    }
+    item { HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
 }
 
 @Composable

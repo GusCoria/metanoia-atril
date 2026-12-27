@@ -370,3 +370,15 @@ Contraseña opcional para las copias de seguridad (`12`, «Contraseña»). Se in
 190. Restaurar una copia de antes, sin contraseña: funciona como siempre.
 191. Tocar una copia con contraseña › «Compartir»: debajo dice «Para abrirla hará falta su contraseña». Al abrir el archivo en la computadora no se ven tus notas ni tus libros.
 192. Si tienes otro teléfono con la 0.3.37: restaurar ahí la copia con «Elegir un archivo». Pide la contraseña y, al escribirla, llega todo.
+
+## Cambios del APK 0.3.38 (pasaron, usuario, 2026-12-27; la 201 espera a enero)
+Copias automáticas, informe de actividad y botón para ver la contraseña (`12`, «Etapa 6»). Se instala encima, sin borrar nada.
+193. Abrir Atril y esperar unos segundos (con muchos libros, un par de minutos). En Ajustes › Copias de seguridad, en «Automáticas», sale la fecha de hoy.
+194. En la carpeta «respaldos», con la app de archivos: hay un archivo «Atril auto» con la fecha de hoy.
+195. Cerrar Atril y abrirlo otra vez: no se hace otra. Sigue habiendo una sola fecha.
+196. Tus copias manuales siguen en la lista de abajo, y «Crear copia ahora» funciona como siempre.
+197. «Restaurar una copia»: hay un apartado «Automáticas». Tocar la de hoy: sale su vista previa. Se puede volver sin restaurar.
+198. «Informe de actividad»: sale la automática. Crear una copia manual, compartirla y eliminarla: sale cada cosa. Probar los filtros.
+199. «Contraseña»: al escribirla, el ojo del campo de arriba la enseña y la vuelve a ocultar.
+200. Mientras se hace la automática se puede leer sin que Atril se trabe. Se nota mejor con muchos libros y «Incluir los libros» encendido.
+201. El mes que viene, al abrir Atril: hay dos fechas y, si incluyes los libros, solo la nueva los lleva («Restaurar una copia» lo dice). Esta queda pendiente hasta enero.

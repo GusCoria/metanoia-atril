@@ -1,7 +1,7 @@
 # Fase 7: copias de seguridad
 
 Base: RF-BCK-001 a 012 y RF-UPD-002 (`01`), con el diseño simplificado de `03`, §5. Este documento manda donde difieran.
-**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26. Etapa 4 hecha en la 0.3.36. Etapa 5 hecha en la 0.3.37.
+**Estado:** decisiones C-1 a C-8, contraseña y etapas aprobadas (usuario, 2026-12-23). Cómo se combina al restaurar, aprobado el mismo día. Etapa 1 hecha en la 0.3.22, etapa 2 en la 0.3.23 y etapa 3 en la 0.3.24, con arreglos en la 0.3.25 y la 0.3.26. Etapa 4 hecha en la 0.3.36. Etapa 5 hecha en la 0.3.37. Etapa 6, la última, hecha en la 0.3.38 y probada en el teléfono (falta ver el cambio de mes, en enero).
 
 ## Decisiones confirmadas (usuario, 2026-12-23)
 
@@ -65,7 +65,7 @@ Todo en una sola transacción: o se combina entero, o no cambia nada. El archivo
 | 3 | **Restaurar:** vista previa, copia protectora, conflictos, libros no disponibles y deshacer. **Hecha en la 0.3.24.** |
 | 4 | **Copias con los libros.** Plan aprobado el 2026-12-24, al final de este documento. **Hecha en la 0.3.36** para las manuales; pruebas del teléfono 176 a 184 pasadas (usuario, 2026-12-24). |
 | 5 | **Contraseña opcional.** **Hecha en la 0.3.37;** pruebas del teléfono 185 a 192 pasadas (usuario, 2026-12-24). |
-| 6 | **Automáticas** e informe de actividad (RF-BCK-012). También con los libros, si el interruptor está encendido (L-3). |
+| 6 | **Automáticas** e informe de actividad (RF-BCK-012). También con los libros, si el interruptor está encendido (L-3). **Hecha en la 0.3.38;** pruebas del teléfono 193 a 200 pasadas (usuario, 2026-12-27); la 201 espera a enero. |
 
 La maqueta ya recoge las seis (`diseno/atril-aves.html`, «Ajustes y copias»). «Marcadores» no sale hasta la Fase 6.
 
@@ -164,6 +164,20 @@ Los dos primeros los encontró el usuario en el teléfono. Se reprodujeron con u
 
 **Verificación:** el cierre se reprodujo antes de corregirlo con una prueba instrumentada, con el disco del emulador lleno y sin poder crear más archivos.
 
+## Etapa 6: automáticas e informe (0.3.38, 2026-12-24)
+
+- **Cuándo** (`AutomaticBackups`): cada vez que Atril pasa a primer plano mira si falta la del mes; así también vale si se queda abierto de un mes a otro. Si Atril está vacío no la hace: en un teléfono nuevo gastaría la del mes antes de restaurar.
+- **Dos copias:** dentro de la app, solo datos y sin contraseña; y en `respaldos`, con los libros y la contraseña que haya. Cada una recuerda su mes: si la carpeta falla, solo se repite esa parte. Si el usuario borra la de la carpeta, no vuelve ese mes.
+- **Nombre:** «Atril auto 2026-12-24 22.24.zip». Es lo que las distingue de las manuales, que nunca se borran solas. Una versión anterior no las enseña en la lista, pero las abre con «Elegir un archivo».
+- **Los libros, solo en la última (L-9):** la anterior se rehace sin ellos, con su misma contraseña, y se comprueba antes de borrar la grande. Android le añade «(1)» al nombre. Si la nueva no lleva libros, la anterior conserva los suyos. Si se cambió la contraseña, la anterior no se puede rehacer y se queda con sus libros hasta que le toque borrarse. Mientras se hace la nueva, hace falta espacio para las dos.
+- **Tras un fallo** se vuelve a intentar al día siguiente, o al cerrar y abrir Atril.
+- **Restaurar:** salen en su apartado. De las que están en los dos sitios se enseña una sola: la que lleve libros o, si no, la de dentro, que no pide contraseña. Restaurar una de dentro no la guarda otra vez en `respaldos`.
+- **Informe** (`BackupLog`): las 200 últimas anotaciones, en un archivo de la app, fuera de la base de datos y de las copias. Filtros: con problemas, creadas, restauradas, traídas, compartidas y eliminadas. La validación (RF-BCK-012) no tiene filtro propio: va con lo que se creó o se intentó abrir. «Compartidas» dice que se abrió el menú de Compartir; Android no cuenta si se llegó a enviar.
+- **Contraseña:** un botón enseña u oculta la de arriba al ponerla o cambiarla (usuario, 2026-12-24).
+- Sin bibliotecas, permisos ni cambios en la base de datos.
+
+**Verificación:** 127 pruebas unitarias y 97 instrumentadas (4 nuevas); lint sin errores. APK firmado, en el emulador (API 37): actualizar desde la 0.3.37, cuatro meses seguidos cambiando la fecha, con libros y contraseña, y letra al 200 %. Con 300 libros y 1 GB: cerrada a la mitad, borró lo que quedó, la repitió en 1 minuto y Atril se podía usar mientras. **Sin probar:** tarjeta SD, Android 10 a 16, falta de espacio real (solo simulada) y un teléfono real.
+
 ## Cuánto ocupan
 
 Medido en el emulador con textos inventados y el código real, sin letras ni portadas:
@@ -179,7 +193,7 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 
 ## Plan: copias con los libros (0.3.36)
 
-**Aprobado (usuario, 2026-12-24),** con un cambio: si el interruptor está encendido, las automáticas también llevan los libros (L-3), así que se recuerda (L-1). Cambia «solo datos» (`03`, §1.1). Va después de mover y de eliminar varios, porque entonces los libros ya estarán juntos en `libros`, y antes de la contraseña, para que esta sirva también para las copias con libros. De ese cambio nacen L-9, aprobada, y **L-10, por aprobar:** hace falta para la etapa 6, no para la 4.
+**Aprobado (usuario, 2026-12-24),** con un cambio: si el interruptor está encendido, las automáticas también llevan los libros (L-3), así que se recuerda (L-1). Cambia «solo datos» (`03`, §1.1). Va después de mover y de eliminar varios, porque entonces los libros ya estarán juntos en `libros`, y antes de la contraseña, para que esta sirva también para las copias con libros. De ese cambio nacen L-9, aprobada, y L-10, para la etapa 6.
 
 ### Decisiones
 
@@ -194,7 +208,7 @@ Se suma cada letra importada, de 0,1 a 0,8 MB ya comprimida (seis letras de Wind
 | L-7 | **Restaurar una de otro sitio** | No se guarda además en `respaldos` (excepción a K-4): ocuparía otra vez lo mismo que los libros que acaba de traer. |
 | L-8 | **En la lista** | «Con 42 libros · 312 MB», para distinguirlas y saber cuál borrar. |
 | L-9 | **Cuánto guardan las automáticas** (aprobado por el usuario, 2026-12-24) | Los libros van solo en la más reciente. Se conservan cuatro, dentro de Atril y en `respaldos` (C-7): con 312 MB de libros en todas serían unos 2,5 GB. Las de dentro de Atril llevan solo los datos; en `respaldos`, los libros van solo en la más reciente. Cuando la nueva está comprobada, la anterior se queda con sus datos. Total: 312 MB. A cambio, un libro que eliminaste hace más de un mes ya no está en ninguna automática. |
-| L-10 | **Si una automática no puede llevarlos** (propuesta, sin aprobar) | Sin espacio, o con «Guardarlas también en la carpeta» apagado, se hace solo con los datos y el informe lo dice. Nunca se queda el mes sin copia por culpa de los libros. |
+| L-10 | **Si una automática no puede llevarlos** (propuesto el 2026-12-24; aplicado en la 0.3.38 porque el usuario pidió seguir con las automáticas, sin responder a la pregunta) | Sin espacio, o con «Guardarlas también en la carpeta» apagado, se hace solo con los datos y el informe lo dice. Nunca se queda el mes sin copia por culpa de los libros. |
 
 ### Cómo se hará
 

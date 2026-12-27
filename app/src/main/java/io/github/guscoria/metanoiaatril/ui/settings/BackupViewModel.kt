@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.guscoria.metanoiaatril.data.backup.AutomaticBackups
 import io.github.guscoria.metanoiaatril.data.backup.BackupFile
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.backup.BackupNotice
@@ -22,7 +23,7 @@ enum class PasswordStep { NONE, ASKING, SAVING }
 
 /** Ajustes > Copias de seguridad (docs/12). */
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val backups: BackupStore) : ViewModel() {
+class BackupViewModel @Inject constructor(private val backups: BackupStore, private val automatic: AutomaticBackups) : ViewModel() {
 
     /** null hasta leer la carpeta. */
     val folder: StateFlow<BackupFolder?> = backups.folder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
@@ -33,6 +34,13 @@ class BackupViewModel @Inject constructor(private val backups: BackupStore) : Vi
 
     /** «Incluir los libros»; null hasta leerlo. */
     val includeBooks: StateFlow<Boolean?> = backups.includeBooks.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
+    /** «Guardarlas también en la carpeta»; null hasta leerlo. */
+    val automaticInFolder: StateFlow<Boolean?> = automatic.inFolder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
+
+    fun setAutomaticInFolder(enabled: Boolean) {
+        viewModelScope.launch { automatic.setInFolder(enabled) }
+    }
 
     /** null hasta calcularlo. */
     val books: StateFlow<BooksToBackUp?> = backups.books.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
@@ -77,6 +85,10 @@ class BackupViewModel @Inject constructor(private val backups: BackupStore) : Vi
     }
 
     suspend fun read(copy: BackupFile, target: File): Boolean = backups.read(copy, target)
+
+    fun shared(copy: BackupFile) {
+        viewModelScope.launch { backups.shared(copy) }
+    }
 
     fun dismissNotice() = backups.dismissNotice()
 }

@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -49,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
@@ -72,15 +76,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-/** Ajustes > Copias de seguridad: las manuales, en `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
+/** Ajustes > Copias de seguridad: las automáticas y las manuales (RF-BCK-002, docs/12). */
 @Composable
-fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -> Unit) {
+fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onReport: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val loaded by viewModel.folder.collectAsStateWithLifecycle()
     val creating by viewModel.creating.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val includeBooks by viewModel.includeBooks.collectAsStateWithLifecycle()
+    val automaticInFolder by viewModel.automaticInFolder.collectAsStateWithLifecycle()
     val books by viewModel.books.collectAsStateWithLifecycle()
     val hasPassword by viewModel.hasPassword.collectAsStateWithLifecycle()
     val passwordStep by viewModel.password.collectAsStateWithLifecycle()
@@ -113,8 +118,23 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Detail(R.string.backup_content)
-                    Label(R.string.backup_manual)
                 }
+                includeBooks?.let { include ->
+                    val detail = books?.let {
+                        pluralStringResource(R.plurals.backup_books_detail, it.count, it.count, Formatter.formatShortFileSize(context, it.size))
+                    }
+                    SwitchEntry(R.drawable.ic_book, R.string.backup_books, detail ?: stringResource(R.string.backup_books_counting), include, viewModel::setIncludeBooks)
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Label(R.string.backup_automatic)
+                    Detail(R.string.backup_automatic_detail)
+                    if (folder.automatic.isEmpty()) Detail(R.string.backup_empty) else AutomaticDates(folder.automatic)
+                    if (folder.uri == null) Detail(R.string.backup_automatic_no_folder)
+                }
+                automaticInFolder?.takeIf { folder.uri != null }?.let {
+                    SwitchEntry(R.drawable.ic_collections, R.string.backup_automatic_folder, stringResource(R.string.backup_automatic_folder_detail), it, viewModel::setAutomaticInFolder)
+                }
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Label(R.string.backup_manual) }
                 SettingsEntry(
                     R.drawable.ic_collections,
                     R.string.backup_folder,
@@ -125,12 +145,6 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                     },
                     onClick = null,
                 )
-                includeBooks?.let { include ->
-                    val detail = books?.let {
-                        pluralStringResource(R.plurals.backup_books_detail, it.count, it.count, Formatter.formatShortFileSize(context, it.size))
-                    }
-                    SwitchEntry(R.drawable.ic_book, R.string.backup_books, detail ?: stringResource(R.string.backup_books_counting), include, viewModel::setIncludeBooks)
-                }
                 hasPassword?.let { has ->
                     SettingsEntry(R.drawable.ic_settings, R.string.backup_password, stringResource(if (has) R.string.backup_password_on else R.string.backup_not_encrypted)) {
                         if (has) passwordOptions = true else viewModel.askPassword(true)
@@ -147,6 +161,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                 }
                 HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
                 SettingsEntry(R.drawable.ic_undo, R.string.restore_title, stringResource(R.string.restore_detail), onRestore)
+                SettingsEntry(R.drawable.ic_list, R.string.report_title, stringResource(R.string.report_detail), onReport)
             }
             if (copies.isEmpty()) {
                 item {
@@ -156,7 +171,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Bird(R.drawable.ave_nido, 112.dp)
-                        if (folder.copies != null) Detail(R.string.backup_empty)
+                        if (folder.copies != null) Detail(R.string.backup_empty_manual)
                     }
                 }
             } else {
@@ -208,10 +223,14 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
             onShare = {
                 if (copy.books > 0) {
                     context.shareFile(copy.uri, copy.name, "application/zip", R.string.backup_share)
+                    viewModel.shared(copy)
                 } else {
                     scope.launch {
                         val file = context.newSharedFile(copy.name)
-                        if (viewModel.read(copy, file)) context.shareFile(file, "application/zip", R.string.backup_share)
+                        if (viewModel.read(copy, file)) {
+                            context.shareFile(file, "application/zip", R.string.backup_share)
+                            viewModel.shared(copy)
+                        }
                     }
                 }
             },
@@ -245,6 +264,24 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onBack: () -
     }
 }
 
+/** Las fechas, de dos en dos. */
+@Composable
+private fun AutomaticDates(copies: List<BackupFile>) {
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        copies.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { copy ->
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_check), stringResource(R.string.backup_automatic_made), Modifier.size(16.dp))
+                        Text(backupDay(copy.createdAt), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun Creating(onCancel: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,7 +305,7 @@ private fun NewPasswordDialog(changing: Boolean, saving: Boolean, onSave: (Strin
         title = { Text(stringResource(if (changing) R.string.backup_password_change_title else R.string.backup_password_new_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PasswordField(password, { password = it }, R.string.backup_password, enabled = !saving)
+                PasswordField(password, { password = it }, R.string.backup_password, enabled = !saving, canShow = true)
                 PasswordField(repeated, { repeated = it }, R.string.backup_password_repeat, enabled = !saving, error = if (different) R.string.backup_password_different else null)
                 Text(stringResource(R.string.backup_password_warning))
                 if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -283,8 +320,17 @@ private fun NewPasswordDialog(changing: Boolean, saving: Boolean, onSave: (Strin
     )
 }
 
+/** [canShow]: con un botón para verla. */
 @Composable
-internal fun PasswordField(value: String, onChange: (String) -> Unit, @StringRes label: Int, enabled: Boolean = true, @StringRes error: Int? = null) {
+internal fun PasswordField(
+    value: String,
+    onChange: (String) -> Unit,
+    @StringRes label: Int,
+    enabled: Boolean = true,
+    @StringRes error: Int? = null,
+    canShow: Boolean = false,
+) {
+    var shown by remember { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -293,7 +339,17 @@ internal fun PasswordField(value: String, onChange: (String) -> Unit, @StringRes
         singleLine = true,
         isError = error != null,
         supportingText = error?.let { { Text(stringResource(it)) } },
-        visualTransformation = PasswordVisualTransformation(),
+        trailingIcon = if (!canShow) null else {
+            {
+                IconButton(onClick = { shown = !shown }) {
+                    Icon(
+                        painterResource(if (shown) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
+                        stringResource(if (shown) R.string.backup_password_hide else R.string.backup_password_show),
+                    )
+                }
+            }
+        },
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
     )
 }

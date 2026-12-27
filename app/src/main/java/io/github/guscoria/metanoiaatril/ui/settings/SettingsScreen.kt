@@ -236,6 +236,6 @@ private fun BackupFolder.folderSummary(): String = when {
 @Composable
 private fun BackupFolder.summary(): String = when {
     uri != null && copies == null -> stringResource(R.string.folder_unavailable)
-    copies.isNullOrEmpty() -> stringResource(R.string.backup_empty)
-    else -> stringResource(R.string.backup_last, backupDay(copies.first().createdAt))
+    else -> (copies.orEmpty() + automatic).maxOfOrNull { it.createdAt }?.let { stringResource(R.string.backup_last, backupDay(it)) }
+        ?: stringResource(R.string.backup_empty)
 }

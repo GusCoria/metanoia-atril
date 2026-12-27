@@ -23,6 +23,7 @@ import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import java.io.File
 import java.io.FilterOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
@@ -58,15 +59,25 @@ import org.json.JSONException
 /** Una copia de la carpeta. [createdAt] sale del nombre: la fecha del archivo cambia al moverlo. [books]: los que lleva con su archivo. [encrypted]: tiene contraseña. */
 data class BackupFile(val uri: Uri, val name: String, val createdAt: LocalDateTime, val size: Long, val books: Int, val encrypted: Boolean)
 
-/** `respaldos`, en la carpeta de Atril, si ya existe. [copies]: de la más reciente a la más antigua; null si no se puede leer. */
-data class BackupFolder(val uri: Uri?, val copies: List<BackupFile>?)
+/**
+ * `respaldos`, en la carpeta de Atril, si ya existe. [copies]: las manuales, de la más reciente a la más antigua; null si no se
+ * puede leer. [automatic]: las de dentro de la app y las de la carpeta; de las que están en los dos sitios, la que lleve libros.
+ */
+data class BackupFolder(val uri: Uri?, val copies: List<BackupFile>?, val automatic: List<BackupFile>)
 
 /** Lo último que pasó y el usuario aún no ha visto. */
 sealed interface BackupNotice {
-    /** [withoutFile]: si se incluyen los libros, los que van sin su archivo porque aquí tampoco está (docs/12, L-2). */
-    data class Created(val withoutFile: Int = 0) : BackupNotice
+    /** [books]: los que lleva. [withoutFile]: si se incluyen, los que van sin su archivo porque aquí tampoco está (docs/12, L-2). */
+    data class Created(val books: Int = 0, val withoutFile: Int = 0) : BackupNotice
 
-    enum class Failure : BackupNotice { NO_SPACE, TOO_BIG, FOLDER_UNAVAILABLE, NOT_CREATED, NOT_DELETED, NOT_READ }
+    enum class Failure(val reason: LogReason) : BackupNotice {
+        NO_SPACE(LogReason.NO_SPACE),
+        TOO_BIG(LogReason.TOO_BIG),
+        FOLDER_UNAVAILABLE(LogReason.FOLDER_UNAVAILABLE),
+        NOT_CREATED(LogReason.OTHER),
+        NOT_DELETED(LogReason.FOLDER_UNAVAILABLE),
+        NOT_READ(LogReason.NOT_READ),
+    }
 }
 
 /** Por qué libro va; 0 mientras se mira cuáles hay. [checking]: ya están todos y se comprueba la copia. */
@@ -75,7 +86,7 @@ data class BookProgress(val current: Int, val total: Int, val checking: Boolean 
 /** Los libros que se pueden incluir en una copia y lo que ocupan. */
 data class BooksToBackUp(val count: Int, val size: Long)
 
-/** Copias manuales en `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
+/** Las copias de `respaldos`, dentro de la carpeta de Atril (RF-BCK-004, docs/12). */
 @Singleton
 class BackupStore @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -83,13 +94,18 @@ class BackupStore @Inject constructor(
     private val files: BookFiles,
     private val settings: StorageSettings,
     private val bookDao: BookDao,
+    private val log: BackupLog,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val changes = MutableStateFlow(0)
 
     val folder: Flow<BackupFolder> = combine(settings.folders, changes) { folders, _ ->
-        folders?.backups?.let(::removeUnfinished)
-        BackupFolder(folders?.backups, folders?.backups?.let(::list))
+        val folder = folders?.backups?.also { removeUnfinished(it) }
+        // Con la misma fecha, primero la de dentro: nunca pide contraseña.
+        val automatic = (automaticInside() + folder?.let(::automaticIn).orEmpty())
+            .sortedWith(compareByDescending<BackupFile> { it.createdAt }.thenByDescending { it.books })
+            .distinctBy { it.createdAt }
+        BackupFolder(folder, folder?.let { list(it, ::backupDate) }, automatic)
     }
         .flowOn(Dispatchers.IO)
 
@@ -131,7 +147,17 @@ class BackupStore @Inject constructor(
     /** En el ámbito de la app: salir de la pantalla no la interrumpe. */
     fun create() {
         if (!_creating.compareAndSet(expect = false, update = true)) return
-        job = scope.launch(Dispatchers.IO) { _notice.value = createNow() }.apply {
+        job = scope.launch(Dispatchers.IO) {
+            val now = LocalDateTime.now()
+            val result = try {
+                createNow(now)
+            } catch (e: CancellationException) {
+                log.add(LogEntry(LogEvent.CREATED, failed = true, LogReason.CANCELLED, now))
+                throw e
+            }
+            _notice.value = result
+            log.add(LogEntry(LogEvent.CREATED, result is Failure, (result as? Failure)?.reason, now, (result as? BackupNotice.Created)?.books ?: 0))
+        }.apply {
             invokeOnCompletion {
                 changes.update { it + 1 }
                 _progress.value = null
@@ -145,48 +171,93 @@ class BackupStore @Inject constructor(
     }
 
     suspend fun delete(copy: BackupFile) = withContext(Dispatchers.IO) {
-        if (!files.deleteDocument(copy.uri)) _notice.value = Failure.NOT_DELETED
+        val deleted = deleteFile(copy)
+        if (!deleted) _notice.value = Failure.NOT_DELETED
+        log.add(LogEntry(LogEvent.DELETED, !deleted, if (deleted) null else Failure.NOT_DELETED.reason, copy.createdAt, copy.books))
         changes.update { it + 1 }
     }
 
     /** Trae [copy] a [target], para compartirla. */
     suspend fun read(copy: BackupFile, target: File): Boolean = withContext(Dispatchers.IO) {
-        try {
-            (files.copyAndHash(copy.uri, target) != null).also { if (!it) _notice.value = Failure.NOT_READ }
+        val failure = try {
+            if (files.copyAndHash(copy.uri, target) == null) Failure.NOT_READ else null
         } catch (e: IOException) {
             Log.w(TAG, "Sin espacio para compartir la copia", e)
-            _notice.value = Failure.NO_SPACE
-            false
+            Failure.NO_SPACE
         }
+        if (failure != null) {
+            _notice.value = failure
+            log.add(LogEntry(LogEvent.SHARED, failed = true, failure.reason, copy.createdAt, copy.books))
+        }
+        failure == null
     }
 
-    private suspend fun createNow(): BackupNotice {
+    suspend fun shared(copy: BackupFile) = log.add(LogEntry(LogEvent.SHARED, copy = copy.createdAt, books = copy.books))
+
+    private suspend fun createNow(now: LocalDateTime): BackupNotice {
         val folder = settings.folders.first()?.backups ?: return Failure.FOLDER_UNAVAILABLE
-        return try {
-            val key = settings.backupKey.first()
-            if (!settings.backupBooks.first()) return create(folder, emptyList(), key, withoutFile = 0)
-            val all = bookDao.getAll().filter { it.deletedAt == null }
-            if (all.isNotEmpty()) _progress.value = BookProgress(0, all.size)
-            val books = all.mapNotNull(::epub)
-            if (books.sumOf { it.size } > MAX_BOOKS_BYTES) Failure.TOO_BIG else create(folder, books, key, withoutFile = all.size - books.size)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "No se pudo crear la copia", e)
-            if (e.isOutOfSpace()) Failure.NO_SPACE else Failure.NOT_CREATED
-        }
+        return write(folder, backupName(now), settings.backupBooks.first()) { _progress.value = it }
     }
 
-    private suspend fun create(folder: Uri, books: List<BookEpub>, key: BackupKey?, withoutFile: Int): BackupNotice = try {
+    /** Crea la copia [name] en [folder] y la comprueba. [onProgress]: solo si lleva libros. */
+    internal suspend fun write(folder: Uri, name: String, withBooks: Boolean, onProgress: (BookProgress?) -> Unit = {}): BackupNotice = try {
+        val all = if (withBooks) bookDao.getAll().filter { it.deletedAt == null } else emptyList()
+        if (all.isNotEmpty()) onProgress(BookProgress(0, all.size))
+        val books = all.mapNotNull(::epub)
+        if (books.sumOf { it.size } > MAX_BOOKS_BYTES) {
+            Failure.TOO_BIG
+        } else {
+            write(folder, name, books, settings.backupKey.first(), withoutFile = all.size - books.size, onProgress)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "No se pudo crear la copia", e)
+        if (e.isOutOfSpace()) Failure.NO_SPACE else Failure.NOT_CREATED
+    }
+
+    private suspend fun write(folder: Uri, name: String, books: List<BookEpub>, key: BackupKey?, withoutFile: Int, onProgress: (BookProgress?) -> Unit): BackupNotice = try {
         val progress = if (books.isEmpty()) null else BookProgress(1, books.size)
-        _progress.value = progress
-        save(folder, backupName(LocalDateTime.now()), books.sumOf { it.size }, onWritten = { _progress.value = progress?.copy(current = books.size, checking = true) }) {
-            archive.write(it, books, key) { current -> _progress.value = progress?.copy(current = current) }
-        } ?: BackupNotice.Created(withoutFile)
+        onProgress(progress)
+        save(folder, name, books.sumOf { it.size }, onWritten = { onProgress(progress?.copy(current = books.size, checking = true)) }) {
+            archive.write(it, books, key) { current -> onProgress(progress?.copy(current = current)) }
+        } ?: BackupNotice.Created(books.size, withoutFile)
     } catch (e: BookUnreadable) {
         // Se movió o cambió por el camino. El manifiesto va al principio: hay que empezar otra vez, y de este van solo los datos.
         Log.w(TAG, "Un libro no se puede incluir en la copia", e)
-        create(folder, books - e.book, key, withoutFile + 1)
+        write(folder, name, books - e.book, key, withoutFile + 1, onProgress)
+    }
+
+    /** Las automáticas de dentro de la app: solo datos y sin contraseña, porque Android ya las aísla. */
+    internal val inside = File(context.filesDir, "automatic-backups")
+
+    internal fun automaticInside(): List<BackupFile> = inside.listFiles().orEmpty()
+        .mapNotNull { file -> automaticDate(file.name)?.let { BackupFile(Uri.fromFile(file), file.name, it, file.length(), books = 0, encrypted = false) } }
+        .sortedByDescending { it.createdAt }
+
+    internal fun isInside(copy: Uri): Boolean = automaticInside().any { it.uri == copy }
+
+    internal fun automaticIn(folder: Uri): List<BackupFile> = list(folder, ::automaticDate).orEmpty()
+
+    internal fun deleteFile(copy: BackupFile): Boolean = files.deleteDocument(copy.uri)
+
+    internal fun refresh() = changes.update { it + 1 }
+
+    /** Deja [copy], de [folder], solo con sus datos (docs/12, L-9). Si algo falla, o su contraseña ya no es la de Atril, se queda como está. */
+    internal suspend fun dropBooks(folder: Uri, copy: BackupFile) {
+        try {
+            val lock = files.open(copy.uri)?.use(BackupArchive::manifest)?.let(BackupArchive::lock)
+            val key = settings.backupKey.first().takeIf { lock != null }
+            if (lock != null && (key == null || !lock.opens(key))) return
+            fun <T> read(action: (InputStream) -> T): T = files.open(copy.uri)?.use(action) ?: throw IOException("No se puede leer la copia")
+            if (!read { BackupArchive.isIntact(BackupArchive.content(it, key)) }) return
+            // Con el nombre ocupado, Android le añade un número: la anterior solo se borra con esta ya comprobada.
+            if (save(folder, copy.name) { output -> read { archive.withoutBooks(it, output, key) } } == null) deleteFile(copy)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "La automática anterior se queda con sus libros", e)
+        }
     }
 
     private fun epub(book: BookEntity): BookEpub? {
@@ -236,7 +307,7 @@ class BackupStore @Inject constructor(
      */
     suspend fun keep(copy: File, createdAt: LocalDateTime): Boolean = withContext(Dispatchers.IO) {
         val folder = settings.folders.first()?.backups ?: return@withContext true
-        try {
+        val kept = try {
             keepIn(folder, copy, createdAt)
         } catch (e: CancellationException) {
             throw e
@@ -246,12 +317,16 @@ class BackupStore @Inject constructor(
         } finally {
             changes.update { it + 1 }
         }
+        if (!kept) log.add(LogEntry(LogEvent.IMPORTED, failed = true, LogReason.FOLDER_UNAVAILABLE, createdAt))
+        kept
     }
 
     private suspend fun keepIn(folder: Uri, copy: File, createdAt: LocalDateTime): Boolean {
         val hash = copy.inputStream().use(ContentHasher::hash)
-        return list(folder).orEmpty().any { it.size == copy.length() && hash(it.uri) == hash } ||
-            save(folder, backupName(createdAt), copy.length()) { output -> copy.inputStream().use { it.copyTo(output) } } == null
+        if ((list(folder, ::backupDate).orEmpty() + automaticIn(folder)).any { it.size == copy.length() && hash(it.uri) == hash }) return true
+        val saved = save(folder, backupName(createdAt), copy.length()) { output -> copy.inputStream().use { it.copyTo(output) } } == null
+        if (saved) log.add(LogEntry(LogEvent.IMPORTED, copy = createdAt))
+        return saved
     }
 
     /** Las copias que se quedaron en la carpeta de antes de la 0.3.28 (docs/11, K-5). */
@@ -259,7 +334,7 @@ class BackupStore @Inject constructor(
         val old = settings.oldBackupsFolder.first() ?: return@withContext emptyList()
         val current = settings.folders.first()?.backups
         // Pudo elegirse la misma carpeta: ya están en su sitio.
-        if (old.authority == current?.authority && old.folderId() == current?.folderId()) emptyList() else list(old).orEmpty()
+        if (old.authority == current?.authority && old.folderId() == current?.folderId()) emptyList() else list(old, ::backupDate).orEmpty()
     }
 
     /** Pasa [copy] a `respaldos`. La anterior solo se borra con la nueva comprobada. */
@@ -294,12 +369,19 @@ class BackupStore @Inject constructor(
     private fun removeUnfinished(folder: Uri) {
         if (cleaned == folder) return
         cleaned = folder
-        files.children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach { files.deleteDocument(it.uri) }
+        files.children(folder)?.filter { it.name.startsWith(PREFIX) && it.name.endsWith(PARTIAL) }?.forEach {
+            files.deleteDocument(it.uri)
+            val name = it.name.removeSuffix(PARTIAL)
+            val automatic = automaticDate(name)
+            val event = if (automatic == null) LogEvent.CREATED else LogEvent.AUTOMATIC_IN_FOLDER
+            scope.launch { log.add(LogEntry(event, failed = true, LogReason.INTERRUPTED, automatic ?: backupDate(name))) }
+        }
     }
 
-    private fun list(folder: Uri): List<BackupFile>? = files.children(folder)
+    /** [dateOf]: la fecha según el nombre, o null si no es de las que se buscan. */
+    private fun list(folder: Uri, dateOf: (String) -> LocalDateTime?): List<BackupFile>? = files.children(folder)
         ?.mapNotNull { child ->
-            backupDate(child.name)?.let { date ->
+            dateOf(child.name)?.let { date ->
                 val (books, encrypted) = look(child)
                 BackupFile(child.uri, child.name, date, child.size, books, encrypted)
             }
@@ -329,12 +411,22 @@ private const val PREFIX = "Atril "
 
 // Sin dos puntos: las tarjetas SD no los admiten en los nombres.
 private val NAME_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm")
-private val NAME = Regex("""Atril (\d{4}-\d{2}-\d{2} \d{2}\.\d{2})( \(\d+\))?\.zip""")
+private const val NAME_END = """(\d{4}-\d{2}-\d{2} \d{2}\.\d{2})( \(\d+\))?\.zip"""
+private val NAME = Regex("Atril $NAME_END")
+private val AUTOMATIC_NAME = Regex("Atril auto $NAME_END")
 
 internal fun backupName(createdAt: LocalDateTime): String = "$PREFIX${NAME_DATE.format(createdAt)}.zip"
 
-/** null si [name] no es el de una copia de Atril: en la carpeta puede haber cualquier cosa. */
-internal fun backupDate(name: String): LocalDateTime? = NAME.matchEntire(name)?.let {
+/** Otro nombre: así las manuales nunca se borran solas (docs/12, C-7). */
+internal fun automaticName(createdAt: LocalDateTime): String = "${PREFIX}auto ${NAME_DATE.format(createdAt)}.zip"
+
+/** null si [name] no es el de una copia manual de Atril: en la carpeta puede haber cualquier cosa. */
+internal fun backupDate(name: String): LocalDateTime? = date(name, NAME)
+
+/** null si [name] no es el de una automática. */
+internal fun automaticDate(name: String): LocalDateTime? = date(name, AUTOMATIC_NAME)
+
+private fun date(name: String, pattern: Regex): LocalDateTime? = pattern.matchEntire(name)?.let {
     try {
         LocalDateTime.parse(it.groupValues[1], NAME_DATE)
     } catch (_: DateTimeParseException) {

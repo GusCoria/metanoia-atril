@@ -80,7 +80,10 @@ internal class FolderProvider(private val dir: File) : DocumentsProvider() {
     override fun deleteDocument(documentId: String) = check(existing(documentId).deleteRecursively())
 
     override fun renameDocument(documentId: String, displayName: String): String {
-        val renamed = File(existing(documentId).parentFile, displayName)
+        // Como Android: con el nombre ocupado, añade un número.
+        val parent = existing(documentId).parentFile
+        val name = File(displayName)
+        val renamed = generateSequence(0) { it + 1 }.map { File(parent, if (it == 0) displayName else "${name.nameWithoutExtension} ($it).${name.extension}") }.first { !it.exists() }
         check(existing(documentId).renameTo(renamed))
         return id(renamed)
     }
