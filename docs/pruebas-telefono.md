@@ -382,3 +382,15 @@ Copias automáticas, informe de actividad y botón para ver la contraseña (`12`
 199. «Contraseña»: al escribirla, el ojo del campo de arriba la enseña y la vuelve a ocultar.
 200. Mientras se hace la automática se puede leer sin que Atril se trabe. Se nota mejor con muchos libros y «Incluir los libros» encendido.
 201. El mes que viene, al abrir Atril: hay dos fechas y, si incluyes los libros, solo la nueva los lleva («Restaurar una copia» lo dice). Esta queda pendiente hasta enero.
+
+## Cambios del APK 0.3.39 (pasó la 204, usuario, 2026-12-27; la 202 y la 203 pasaron en la 0.3.40)
+El tirador de inicio ya no salta al final de la línea (`10`, S-10). Se instala encima, sin borrar nada; las pruebas 193 a 201 se pueden hacer con esta versión.
+202. En la página de «—Iván está pero no te puede aten-der», seleccionar desde la raya «—» y arrastrar hacia abajo: el tirador se queda junto a la raya.
+203. Lo mismo empezando en la primera letra de otros párrafos con palabras partidas, y en modo continuo.
+204. Al seleccionar y al quitar la selección, el texto no se mueve. Resaltar y «Crear nota» toman el texto completo.
+
+## Cambios del APK 0.3.40 (pasaron, usuario, 2026-12-27)
+En la 0.3.39 el tirador aún salía un instante junto al guion y saltaba a su sitio (video del usuario). Ahora se prepara antes, al apoyar el dedo (`10`, S-10). Se instala encima, sin borrar nada.
+205. En la misma página, mantener pulsado «Iván» varias veces: el tirador sale directamente en su sitio, sin aparecer antes al final de la línea.
+206. Lo mismo después de pasar a otro capítulo, después de girar el teléfono y en modo continuo.
+207. Tocar, pasar página, resaltar y arrastrar los tiradores funcionan como antes y el texto no se mueve.

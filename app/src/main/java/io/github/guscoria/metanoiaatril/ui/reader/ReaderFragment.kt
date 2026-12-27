@@ -33,11 +33,14 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -141,6 +144,10 @@ class ReaderFragment : Fragment() {
         initialLocator = book.lastLocator,
         initialPreferences = book.preferences,
         paginationListener = object : EpubNavigatorFragment.PaginationListener {
+            override fun onPageLoaded() {
+                chapterLoads.tryEmit(Unit)
+            }
+
             override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
                 val previous = book.progress.value
                 // Con otro total, es que se repaginó o cambió el capítulo: de eso se entera por la página del libro.
@@ -198,6 +205,9 @@ class ReaderFragment : Fragment() {
             selectionEndedAt = SystemClock.uptimeMillis()
         }
     }
+
+    /** Avisa de cada capítulo cargado, también si es el mismo que se vuelve a cargar. */
+    private val chapterLoads = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** Cuándo se quitó la última selección; ver el primer InputListener de [bind]. */
     private var selectionEndedAt = 0L
@@ -301,6 +311,11 @@ class ReaderFragment : Fragment() {
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { followSpeech(navigator, book) }
+                launch {
+                    // Readium carga también los capítulos vecinos, pero solo deja preparar el que se ve.
+                    merge(navigator.currentLocator.map { it.href }.distinctUntilChanged(), chapterLoads)
+                        .collect { launch { navigator.keepHandlesInPlace() } }
+                }
                 launch {
                     book.selecting.collectLatest { selecting ->
                         book.selectionArea.value = null

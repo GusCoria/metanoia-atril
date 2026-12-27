@@ -39,6 +39,11 @@ internal suspend fun EpubNavigatorFragment.allowScrollWhileSelecting() {
     evaluateJavascript(SCROLL_WHILE_SELECTING_JS)
 }
 
+/** Mantiene los tiradores en los extremos de la selección (ver [HANDLES_IN_PLACE_JS]). Una vez por capítulo cargado. */
+internal suspend fun EpubNavigatorFragment.keepHandlesInPlace() {
+    evaluateJavascript(HANDLES_IN_PLACE_JS)
+}
+
 /** Pulsación larga sobre la primera palabra visible; false si no la encontró. */
 internal suspend fun EpubNavigatorFragment.longPressFirstWord(): Boolean {
     val point = try {
@@ -171,6 +176,52 @@ private const val SCROLL_WHILE_SELECTING_JS = """
   };
   document.addEventListener('selectionchange', window.atrilFreeScroll);
   window.atrilFreeScroll();
+})()
+"""
+
+/**
+ * Fallo del WebView: si la selección empieza en una de las dos primeras letras de un párrafo con alguna palabra partida,
+ * confunde su posición con la del guion y dibuja el tirador al final de esa línea (S-10). Un ::before vacío y aislado,
+ * que no ocupa sitio, aparta esas posiciones. Tiene que estar antes de que el WebView dibuje los tiradores: al
+ * avisar de la selección ya es tarde y se ve el salto. Por eso se pone al apoyar el dedo, en el párrafo que hay debajo
+ * y en los vecinos, y después sigue a los extremos de la selección. Va en una hoja de estilos, sin tocar el texto ni
+ * los atributos, y sin prioridad: si el libro ya usa ese ::before, manda el suyo.
+ */
+private const val HANDLES_IN_PLACE_JS = """
+(function () {
+  if (window.atrilHandles) return;
+  window.atrilHandles = true;
+  var style = document.createElement('style');
+  document.head.prepend(style);
+  function paragraph(node) {
+    var e = node.nodeType === 1 ? node : node.parentElement;
+    while (e && e !== document.body && getComputedStyle(e).display === 'inline') e = e.parentElement;
+    if (!e || e === document.body || !/^(block|list-item|flow-root|table-cell)$/.test(getComputedStyle(e).display)) return null;
+    var path = [];
+    for (; e !== document.body; e = e.parentElement) {
+      path.unshift(':nth-child(' + (Array.from(e.parentElement.children).indexOf(e) + 1) + ')');
+    }
+    return ':where(' + ['body'].concat(path).join(' > ') + ')::before';
+  }
+  function prepare(nodes) {
+    var paragraphs = nodes.map(paragraph).filter(Boolean);
+    var css = paragraphs.length ? paragraphs.join(', ') + ' { content: ""; unicode-bidi: isolate; }' : '';
+    if (style.textContent !== css) style.textContent = css;
+  }
+  document.addEventListener('touchstart', function (event) {
+    if (!window.getSelection().isCollapsed) return;
+    var x = event.touches[0].clientX, y = event.touches[0].clientY;
+    prepare([y, y - 20, y + 20].map(function (at) {
+      var caret = document.caretRangeFromPoint(x, at);
+      return caret && caret.startContainer;
+    }).filter(Boolean));
+  }, { capture: true, passive: true });
+  document.addEventListener('selectionchange', function () {
+    var s = window.getSelection();
+    if (s.isCollapsed) return;
+    var r = s.getRangeAt(0);
+    prepare([r.startContainer, r.endContainer]);
+  });
 })()
 """
 
