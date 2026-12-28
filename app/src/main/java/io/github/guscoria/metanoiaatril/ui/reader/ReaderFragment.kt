@@ -377,8 +377,13 @@ class ReaderFragment : Fragment() {
                         val preferences = settings.toEpubPreferences()
                         val changed = preferences != book.preferences
                         // RF-LECT-009: el panel no hace perder la posición. Tras repaginar, Readium conserva la fracción
-                        // de la página, que apunta a otro texto; se ancla al primer elemento visible (su selector CSS).
-                        val anchor = if (changed) navigator.firstVisibleElementLocator() ?: book.lastLocator else null
+                        // de la página, que apunta a otro texto; se ancla al primer texto visible
+                        // o, si solo hay una imagen, a su elemento.
+                        val anchor = if (changed) {
+                            navigator.pageAnchor(book) ?: navigator.firstVisibleElementLocator() ?: book.lastLocator
+                        } else {
+                            null
+                        }
                         book.preferences = preferences
                         navigator.submitPreferences(preferences)
                         // Los scripts del WebView se ejecutan en orden: esto se aplica después de la repaginación.
@@ -511,6 +516,10 @@ class ReaderFragment : Fragment() {
     private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? =
         textLocator("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})")
 
+    /** Texto al que volver tras repaginar (ver [PAGE_ANCHOR_JS]). */
+    private suspend fun EpubNavigatorFragment.pageAnchor(book: OpenBook): Locator? =
+        textLocator("($PAGE_ANCHOR_JS)(${book.preferences.scroll == true})")
+
     /** Texto que devuelve [script] (ver [MARK_JS]), con el selector CSS de su párrafo, que Readium necesita para localizarlo. */
     private suspend fun EpubNavigatorFragment.textLocator(script: String): Locator? {
         val result = evaluateJavascript(script) ?: return null
@@ -558,10 +567,22 @@ class ReaderFragment : Fragment() {
                 .collect { locator -> 
                     if (locator != null && !jumping) {
                         followedAt = SystemClock.uptimeMillis()
-                        navigator.go(locator, false)
+                        if (!navigator.scrollBelowHeader(locator, book)) navigator.go(locator, false)
                     }
                 }
         }
+    }
+
+    /**
+     * En continuo, `go` pone la frase leída arriba del todo, donde la taparía la cabecera si está a la vista. Se salta con la
+     * misma función de Readium y se descuenta la cabecera en la misma orden: `go` desplaza más tarde y desharía el ajuste.
+     * False si no hace falta o si la frase no está en el capítulo a la vista: entonces, `go`.
+     */
+    private suspend fun EpubNavigatorFragment.scrollBelowHeader(locator: Locator, book: OpenBook): Boolean {
+        val top = IntArray(2).also { (view ?: return false).getLocationInWindow(it) }[1]
+        val covered = book.headerBottom - top
+        if (book.preferences.scroll != true || covered <= 0 || !currentLocator.value.href.isEquivalent(locator.href)) return false
+        return evaluateJavascript("($SCROLL_BELOW_JS)(${locator.toJSON()}, $covered / devicePixelRatio)") == "true"
     }
 
     /**
@@ -609,7 +630,7 @@ class ReaderFragment : Fragment() {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val NAVIGATOR_TAG = "EpubNavigatorFragment"
         const val SETTINGS_GESTURE_DP = 80
         const val GESTURE_DOMINANCE = 1.5f
@@ -629,6 +650,61 @@ class ReaderFragment : Fragment() {
         const val HIGHLIGHT_ALPHA = 0.45
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
 
+        /** Párrafo que contiene un nodo de texto, o null. */
+        const val PARAGRAPH_JS = """function(node) {
+            return node.parentElement.closest(
+                'p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,dt,dd,td,th,figcaption,div,section,article,aside');
+        }"""
+
+        /** Ruta CSS de un elemento. */
+        const val PATH_JS = """function(element) {
+            const path = [];
+            for (; element !== document.body; element = element.parentElement) {
+                path.unshift(':nth-child(' + (Array.from(element.parentElement.children).indexOf(element) + 1) + ')');
+            }
+            return ['body'].concat(path).join(' > ');
+        }"""
+
+        /**
+         * Primer texto visible, con la forma de [MARK_JS]. Volver al inicio de su párrafo retrocedía una página si empezaba
+         * en la anterior. Se conserva el mismo mientras el lector no se mueva (siga en la página o, en continuo, en la primera
+         * línea): tras repaginar puede quedar a mitad de la página o de la línea, y con cada ajuste se retrocedería otro poco.
+         */
+        const val PAGE_ANCHOR_JS = """function(scroll) {
+            const character = document.createRange();
+            let at = window.atrilAnchor;
+            if (at) {
+                character.setStart(at[0], at[1]);
+                character.setEnd(at[0], at[1] + 1);
+                const box = character.getBoundingClientRect();
+                if (scroll ? Math.abs(box.top) > box.height : box.right <= 0 || box.left >= innerWidth) at = null;
+            }
+            at = at || ($FIRST_CHARACTER_JS)();
+            const element = at && ($PARAGRAPH_JS)(at[0]);
+            if (!element) return null;
+            window.atrilAnchor = at;
+            character.setStart(element, 0);
+            character.setEnd(at[0], at[1]);
+            const start = character.toString().length;
+            const full = element.textContent;
+            return { selector: ($PATH_JS)(element), before: full.slice(Math.max(0, start - 50), start), text: full.slice(start, start + 50) };
+        }"""
+
+        /**
+         * Lleva el texto de un locator a covered píxeles del borde de arriba; false si no está. Al final del capítulo ya no
+         * se puede subir más y restarlos dejaría el texto fuera por abajo: el hueco de ese alto, solo mientras se calcula, lo evita.
+         */
+        const val SCROLL_BELOW_JS = """function(locator, covered) {
+            const style = document.body.style;
+            const padding = style.getPropertyValue('padding-bottom'), priority = style.getPropertyPriority('padding-bottom');
+            const room = parseFloat(getComputedStyle(document.body).paddingBottom) + covered;
+            style.setProperty('padding-bottom', room + 'px', 'important');
+            const found = readium.scrollToLocator(locator);
+            if (found) document.scrollingElement.scrollTop -= covered;
+            style.setProperty('padding-bottom', padding, priority);
+            return found;
+        }"""
+
         /**
          * Texto desde un punto (node, offset) y la ruta CSS de su párrafo, o null. Sin final, la frase entera que contiene
          * el punto; con final (endNode, endOffset), desde el punto hasta ahí sin pasar del final de esa frase: la marca
@@ -640,8 +716,7 @@ class ReaderFragment : Fragment() {
          */
         const val MARK_JS = """function(node, offset, endNode, endOffset) {
             if (!node || node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) return null;
-            let element = node.parentElement.closest(
-                'p,li,h1,h2,h3,h4,h5,h6,blockquote,pre,dt,dd,td,th,figcaption,div,section,article,aside');
+            const element = ($PARAGRAPH_JS)(node);
             if (!element) return null;
             const clean = text => text.replace(/\s+/g, ' ').trimStart();
             const upTo = (n, o) => {
@@ -662,12 +737,8 @@ class ReaderFragment : Fragment() {
             while (start < end && /\s/.test(full[start])) start++;
             while (end > start && /\s/.test(full[end - 1])) end--;
             if (start >= end) return null;
-            const path = [];
-            for (; element !== document.body; element = element.parentElement) {
-                path.unshift(':nth-child(' + (Array.from(element.parentElement.children).indexOf(element) + 1) + ')');
-            }
             return {
-                selector: ['body'].concat(path).join(' > '),
+                selector: ($PATH_JS)(element),
                 before: full.slice(Math.max(0, sentence.index - 50), start),
                 text: full.slice(start, end),
             };

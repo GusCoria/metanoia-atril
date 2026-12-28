@@ -416,6 +416,10 @@ class ReaderViewModel @AssistedInject constructor(
         openBook?.picking?.value = pick
     }
 
+    fun onHeader(bottom: Int) {
+        openBook?.headerBottom = bottom
+    }
+
     fun onMarginTap(x: Float) {
         openBook?.marginTaps?.tryEmit(x)
     }

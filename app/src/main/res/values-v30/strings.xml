@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Desde Android 11, el botón del selector de carpetas se llama «Usar esta carpeta». -->
+<resources>
+    <string name="folder_first_hint">Android te pedirá pulsar «Guardar», «Usar esta carpeta» y «Permitir».</string>
+    <string name="folder_permission_hint">Pulsa «Usar esta carpeta» y después «Permitir».</string>
+</resources>

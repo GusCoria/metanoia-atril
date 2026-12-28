@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -62,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -145,6 +147,7 @@ fun ReaderScreen(
                 listeningMeter = listeningMeter,
                 sleepTimerEnded = sleepTimerEnded,
                 onMarginTap = viewModel::onMarginTap,
+                onHeader = viewModel::onHeader,
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
                 onNewNote = { viewModel.createChapterNote(onNewNote) },
@@ -203,6 +206,7 @@ private fun ReaderContent(
     listeningMeter: SessionMeter?,
     sleepTimerEnded: Boolean,
     onMarginTap: (Float) -> Unit,
+    onHeader: (bottom: Int) -> Unit,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
     onNewNote: () -> Unit,
@@ -259,7 +263,15 @@ private fun ReaderContent(
                 .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
                 .absolutePadding(left = settings.marginLeftDp.dp, right = settings.marginRightDp.dp),
         )
-        AnimatedVisibility(controlsVisible && !selecting, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+        val headerVisible = controlsVisible && !selecting
+        var headerHeight by remember { mutableIntStateOf(0) }
+        LaunchedEffect(headerVisible, headerHeight) { onHeader(if (headerVisible) headerHeight else 0) }
+        AnimatedVisibility(
+            headerVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { if (it.height > 0) headerHeight = it.height },
+        ) {
             ReaderTopBar(
                 title = state.title,
                 authors = state.authors,
@@ -660,7 +672,9 @@ private fun ReaderTopBar(
     content: Color,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(fixedStatusBars())) {
+    // También a los lados: en horizontal, la barra de los tres botones de Android tapaba el capítulo.
+    val bars = fixedSystemBars().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(bars)) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), tint = content)

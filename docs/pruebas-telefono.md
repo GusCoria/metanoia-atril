@@ -400,6 +400,14 @@ Corrige la selección de texto en Android 10 (`10`, S-11). En versiones más nue
 208. Seleccionar una palabra, arrastrar los tiradores y resaltar: el texto no se mueve y la hoja de acciones queda donde siempre.
 209. Lo mismo en horizontal y con «Modo sin distracciones» encendido. Mostrar y ocultar los controles tampoco mueve el texto.
 
+## Cambios de los APK 0.3.42 y 0.3.43 (pasaron, usuario, 2026-12-27)
+Corrigen los cinco fallos menores encontrados al probar en Android 10: cuatro en la 0.3.42 y la pantalla de inicio en la 0.3.43. Basta con instalar la 0.3.43, encima y sin borrar nada.
+210. En paginado, a mitad de un capítulo y en una página que empiece a mitad de un párrafo: cambiar «Espacio entre párrafos» y «Tamaño del texto» cinco o seis veces. El texto que había arriba sigue siempre en la página; al volver a los valores de antes, la página es la misma.
+211. Lo mismo en modo continuo.
+212. En continuo, escuchar con los controles a la vista: la frase leída queda justo debajo de la cabecera, también al pasar de capítulo. Al ocultar los controles, vuelve arriba del todo. En las últimas frases del capítulo el texto ya no puede subir más: siguen dentro de la página, aunque el panel de botones puede taparlas.
+213. En horizontal, con los tres botones de Android si el teléfono los usa: el nombre del capítulo se lee entero en la cabecera, girando a un lado y al otro.
+214. Cerrar Atril del todo y abrirla tres o cuatro veces: la pantalla de inicio se quita sola, como siempre. El fallo corregido solo se ha visto en Android 10.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
@@ -408,11 +416,13 @@ Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de
 - Copias: manual con libros, automática y con contraseña; restaurar en una instalación limpia, con la contraseña mal y bien.
 - La carpeta de Atril en la tarjeta SD (prueba 130): crea `libros` y `respaldos`, y guarda ahí un libro y una copia. No se probó volver a la de antes.
 
-Encontrado y sin corregir, de menor importancia:
-- Cambiar «Espacio entre párrafos» varias veces seguidas puede retroceder hasta una página cada vez. Pasa también en Android 17.
-- En continuo, con los controles a la vista, la cabecera tapa la frase que lee la voz.
-- En horizontal con los tres botones de Android, la barra tapa el nombre del capítulo de la cabecera.
-- Solo Android 10: el botón del selector dice «Permitir el acceso a…» y Atril anuncia «Usar esta carpeta»; y si se elige la tarjeta SD entera, en Ajustes sale una dirección interna en vez de su nombre.
-- Una vez, con la compilación de depuración recién instalada, la pantalla de inicio se quedó fija hasta cerrar y abrir Atril. No se repitió en dos instalaciones limpias del APK firmado.
+Corregido en la 0.3.42 y comprobado en los emuladores (Android 10 y 17):
+- Cambiar «Espacio entre párrafos» varias veces seguidas podía retroceder hasta una página cada vez.
+- En continuo, con los controles a la vista, la cabecera tapaba la frase que lee la voz.
+- En horizontal con los tres botones de Android, la barra tapaba el nombre del capítulo de la cabecera.
+- Solo Android 10: el botón del selector dice «Permitir el acceso a…» y Atril anunciaba «Usar esta carpeta»; y si se elegía la tarjeta SD entera, en Ajustes salía una dirección interna en vez de su nombre.
+
+Corregido en la 0.3.43 y medido en Android 10:
+- Al abrir Atril nada más instalarla (en el primer segundo), la pantalla de inicio podía quedarse fija hasta cerrar y abrir: 5 de 22 arranques con el APK firmado, también en la 0.3.41. Android 10 recrea la pantalla al terminar de registrar la app, y `keepSplashUntilThemeIsReady` (`MainActivity`) seguía esperando a la anterior, ya destruida. Ahora deja de esperar si su pantalla se destruyó: 0 de 28, 15 de ellos con la pantalla recreada. Las 100 pruebas instrumentadas pasan en Android 10 y 17.
 
 Sin probar en Android 10: exportar notas, mover varios libros, compartir copias y la voz en español.

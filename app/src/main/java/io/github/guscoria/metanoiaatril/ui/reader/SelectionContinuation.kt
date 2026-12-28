@@ -225,9 +225,8 @@ private const val HANDLES_IN_PLACE_JS = """
 })()
 """
 
-/** Centro de la primera palabra visible, en coordenadas CSS, y la escala de la pantalla: [x, y, devicePixelRatio]. */
-private const val FIRST_WORD_JS = """
-(function () {
+/** Primer carácter visible: [nodo de texto, posición, rectángulo], o null. Un píxel de margen, por el redondeo. */
+internal const val FIRST_CHARACTER_JS = """function () {
   var w = window.innerWidth, h = window.innerHeight;
   var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   var n;
@@ -244,11 +243,16 @@ private const val FIRST_WORD_JS = """
       if (!/\S/.test(t[i])) continue;
       var c = document.createRange(); c.setStart(n, i); c.setEnd(n, i + 1);
       var b = c.getBoundingClientRect();
-      if (b.width > 0 && b.left >= 0 && b.right <= w && b.top >= 0 && b.bottom <= h) {
-        return [b.left + b.width / 2, b.top + b.height / 2, window.devicePixelRatio];
-      }
+      if (b.width > 0 && b.left >= -1 && b.right <= w + 1 && b.top >= -1 && b.bottom <= h + 1) return [n, i, b];
     }
   }
   return null;
+}"""
+
+/** Centro de la primera palabra visible, en coordenadas CSS, y la escala de la pantalla: [x, y, devicePixelRatio]. */
+private const val FIRST_WORD_JS = """
+(function () {
+  var first = ($FIRST_CHARACTER_JS)();
+  return first && [first[2].left + first[2].width / 2, first[2].top + first[2].height / 2, window.devicePixelRatio];
 })()
 """

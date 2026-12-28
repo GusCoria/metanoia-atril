@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui.folder
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -282,6 +283,18 @@ private object CreateFolder : ActivityResultContracts.CreateDocument(DocumentsCo
         .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(PHONE, PHONE_ROOT))
 }
 
-/** Nombre legible de la carpeta elegida, p. ej. "primary:Documentos/Libros" → "Documentos/Libros". */
-internal fun folderLabel(uri: Uri): String =
-    DocumentsContract.getTreeDocumentId(uri).substringAfter(':').ifBlank { uri.toString() }
+/**
+ * Nombre legible de la carpeta elegida, p. ej. "primary:Documentos/Libros" → "Documentos/Libros". Android 10 deja elegir
+ * también una tarjeta entera o todo el almacenamiento ("primary:"): sin carpeta, el nombre es el que les da Android.
+ */
+@Composable
+internal fun folderLabel(uri: Uri): String {
+    val id = DocumentsContract.getTreeDocumentId(uri)
+    val volume = id.substringBefore(':')
+    val context = LocalContext.current
+    return id.substringAfter(':').ifBlank {
+        context.getSystemService(StorageManager::class.java).storageVolumes
+            .find { if (it.isPrimary) "$volume:" == PHONE_ROOT else it.uuid == volume }
+            ?.getDescription(context) ?: volume
+    }
+}

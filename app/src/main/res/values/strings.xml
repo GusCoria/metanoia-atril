@@ -351,12 +351,13 @@
     <string name="folder_backups_detail">Tus copias de seguridad</string>
     <string name="folder_first_title">Una carpeta para tus libros</string>
     <string name="folder_first_text">Atril guarda tus libros y tus copias en una carpeta a la vista, en tu teléfono.</string>
-    <string name="folder_first_hint">Android te pedirá pulsar «Guardar», «Usar esta carpeta» y «Permitir».</string>
+    <!-- Los botones de Android 10; los de las versiones siguientes, en values-v30. -->
+    <string name="folder_first_hint">Android te pedirá pulsar «Guardar», «Permitir el acceso a…» y «Permitir».</string>
     <string name="folder_create">Crear carpeta</string>
     <string name="folder_have_it">Ya la tengo</string>
     <string name="folder_permission_title">Falta un paso</string>
     <string name="folder_permission_text">La carpeta ya está creada, pero Atril aún no puede usarla.</string>
-    <string name="folder_permission_hint">Pulsa «Usar esta carpeta» y después «Permitir».</string>
+    <string name="folder_permission_hint">Pulsa «Permitir el acceso a…» y después «Permitir».</string>
     <string name="folder_give_permission">Dar permiso</string>
     <string name="folder_lost_title">No encuentro tu carpeta</string>
     <string name="folder_lost_text">Quizá se borró, cambió de sitio o de nombre, o Atril perdió el permiso.</string>

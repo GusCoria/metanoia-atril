@@ -40,6 +40,10 @@ class OpenBook(
     /** Toques en los márgenes laterales, que están fuera del navegador: su x en la ventana. */
     val marginTaps = MutableSharedFlow<Float>(extraBufferCapacity = 1)
 
+    /** Hasta dónde baja la cabecera en la ventana, en píxeles; 0 si está oculta. */
+    @Volatile
+    var headerBottom = 0
+
     /** Botón Escuchar: el fragmento empieza la lectura en voz alta desde el primer elemento visible. */
     val listenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 

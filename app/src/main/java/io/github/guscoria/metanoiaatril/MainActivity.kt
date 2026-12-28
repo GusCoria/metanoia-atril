@@ -138,7 +138,8 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
             object : ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     if (themeReady) content.viewTreeObserver.removeOnPreDrawListener(this)
-                    return themeReady
+                    // Android 10 puede recrear la pantalla recién instalada: la destruida no llega a tener tema y bloqueaba a la nueva.
+                    return themeReady || isDestroyed
                 }
             },
         )
