@@ -16,11 +16,13 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
+import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.UUID
+import java.util.zip.DeflaterOutputStream
 import java.util.zip.ZipException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -84,8 +86,8 @@ class DictionaryStore @Inject constructor(
         }
     }
 
-    /** Instala [draft], o lo cambia por su versión anterior. [onWord] recibe cuántas palabras lleva. Al cancelar no deja nada. */
-    suspend fun install(draft: DictionaryDraft, from: String, to: String, onWord: (Int) -> Unit = {}) = working("instalar") {
+    /** Instala [draft], o lo cambia por su versión anterior, para buscar en los libros en [language]. [onWord] recibe cuántas palabras lleva. Al cancelar no deja nada. */
+    suspend fun install(draft: DictionaryDraft, language: String, onWord: (Int) -> Unit = {}) = working("instalar") {
         try {
             checkSpace(draft.size)
             val built = File(work, "instalado")
@@ -94,8 +96,8 @@ class DictionaryStore @Inject constructor(
             val new = Dictionary(
                 id = UUID.randomUUID().toString(),
                 name = draft.name,
-                from = from,
-                to = to,
+                from = language,
+                to = language,
                 date = source.date,
                 words = source.wordCount,
                 size = built.length(),
@@ -120,11 +122,11 @@ class DictionaryStore @Inject constructor(
 
     suspend fun discard() = working("descartar") { clean() }
 
-    /** El par que se eligió la última vez en el panel, por idioma de libro (docs/13, D-5): «fr» → «en-es». */
-    val lastPairs: Flow<Map<String, String>> = dataStore.data.map(::lastPairsOf).distinctUntilChanged()
+    /** El idioma que se eligió en el panel para un libro que lo dice mal, por la huella de su archivo (docs/13, D-10). */
+    val bookLanguages: Flow<Map<String, String>> = dataStore.data.map(::bookLanguagesOf).distinctUntilChanged()
 
-    suspend fun rememberPair(language: String, pair: String) {
-        dataStore.edit { it[LAST_PAIRS] = (lastPairsOf(it) + (language to pair)).map { (book, chosen) -> "$book>$chosen" }.toSet() }
+    suspend fun chooseLanguage(book: String, language: String) {
+        dataStore.edit { it[BOOK_LANGUAGES] = (bookLanguagesOf(it) + (book to language)).map { (hash, chosen) -> "$hash>$chosen" }.toSet() }
     }
 
     /** Las entradas de [text] en [dictionary]; null si su archivo no se puede leer. */
@@ -137,13 +139,17 @@ class DictionaryStore @Inject constructor(
             // Dañado ya no sirve: sin el archivo, en la lista sale «Falta el archivo» y se puede instalar otra vez (RF-DIC-005).
             if (e is SQLiteDatabaseCorruptException) file.delete()
             null
+        } catch (e: IOException) {
+            Log.w(TAG, "Un diccionario tiene un bloque dañado", e)
+            file.delete()
+            null
         }
     }
 
     suspend fun activate(id: String) = update { it.choosing(id) }
 
-    suspend fun delete(id: String) = working("eliminar") {
-        update { list -> list.filter { it.id != id }.oneActivePerPair() }
+    suspend fun delete(ids: Set<String>) = working("eliminar") {
+        update { list -> list.filter { it.id !in ids }.oneActivePerPair() }
         deleteUnlisted()
     }
 
@@ -198,10 +204,10 @@ class DictionaryStore @Inject constructor(
         private const val ABOUT_MAX_CHARS = 2000
 
         internal val DICTIONARIES = stringPreferencesKey("dictionaries")
-        private val LAST_PAIRS = stringSetPreferencesKey("dictionary_last_pairs")
+        private val BOOK_LANGUAGES = stringSetPreferencesKey("dictionary_book_languages")
 
-        internal fun lastPairsOf(settings: Preferences): Map<String, String> =
-            settings[LAST_PAIRS].orEmpty().associate { it.substringBefore('>') to it.substringAfter('>') }
+        internal fun bookLanguagesOf(settings: Preferences): Map<String, String> =
+            settings[BOOK_LANGUAGES].orEmpty().associate { it.substringBefore('>') to it.substringAfter('>') }
     }
 }
 
@@ -214,9 +220,13 @@ internal fun List<Dictionary>.withFiles(context: Context) = map { it.copy(missin
 /** Más que esto no se puede leer de una vez de SQLite en Android. Una entrada real ocupa unos kilobytes. */
 private const val MAX_ENTRY_BYTES = 1024 * 1024
 
+/** Muchas entradas juntas se comprimen a la cuarta parte; una a una, casi nada. Para leer una se descomprime su bloque. */
+private const val BLOCK_BYTES = 32 * 1024
+
 /**
- * Pasa [source] al archivo SQLite [target]: `entries`, cada entrada con su contenido tal como viene, y `words`, con lo que
- * se busca y a qué entrada lleva. Comprueba que estén todas las palabras y que sus entradas existan (RF-DIC-005).
+ * Pasa [source] al archivo SQLite [target]: `blocks`, el contenido de las entradas tal como viene, comprimido; `entries`,
+ * en qué bloque está cada una; y `words`, con lo que se busca y a qué entrada lleva. Comprueba que estén todas las palabras
+ * y que sus entradas existan (RF-DIC-005).
  */
 internal fun writeDictionary(source: StarDict, target: File, onWord: (Int) -> Unit) {
     SQLiteDatabase.openOrCreateDatabase(target, null).use { db ->
@@ -224,44 +234,77 @@ internal fun writeDictionary(source: StarDict, target: File, onWord: (Int) -> Un
         db.rawQuery("PRAGMA journal_mode = OFF", null).use { it.moveToFirst() }
         db.execSQL("PRAGMA synchronous = OFF")
         db.execSQL("CREATE TABLE format (types TEXT NOT NULL)")
-        db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY, word TEXT NOT NULL, body BLOB NOT NULL)")
+        db.execSQL("CREATE TABLE blocks (id INTEGER PRIMARY KEY, body BLOB NOT NULL)")
+        db.execSQL("CREATE TABLE entries (id INTEGER PRIMARY KEY, word TEXT NOT NULL, block INTEGER NOT NULL, start INTEGER NOT NULL, size INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE words (key TEXT NOT NULL, entry INTEGER NOT NULL, PRIMARY KEY (key, entry)) WITHOUT ROWID")
         db.beginTransaction()
         try {
             db.execSQL("INSERT INTO format VALUES (?)", arrayOf(source.types))
-            val addEntry = db.compileStatement("INSERT INTO entries VALUES (?, ?, ?)")
-            val addWord = db.compileStatement("INSERT OR IGNORE INTO words VALUES (?, ?)")
-            fun addWord(text: String, entry: Int) {
-                addWord.bindString(1, dictionaryKey(text))
-                addWord.bindLong(2, entry.toLong())
-                addWord.executeInsert()
+            val entryRows = RowWriter(db, "INSERT INTO entries", 5)
+            val wordRows = RowWriter(db, "INSERT OR IGNORE INTO words", 2)
+            val block = ByteArrayOutputStream()
+            var blocks = 0
+            fun closeBlock() {
+                val packed = ByteArrayOutputStream()
+                DeflaterOutputStream(packed).use(block::writeTo)
+                db.execSQL("INSERT INTO blocks VALUES (?, ?)", arrayOf(blocks++, packed.toByteArray()))
+                block.reset()
             }
             var count = 0
+            var forms = 0
             RandomAccessFile(source.entries, "r").use { entries ->
                 val length = entries.length()
-                source.forEachWord { word, offset, size ->
-                    if (offset < 0 || size !in 0..MAX_ENTRY_BYTES || offset + size > length) throw DictionaryException(DictionaryProblem.DAMAGED)
-                    val body = ByteArray(size)
-                    entries.seek(offset)
-                    entries.readFully(body)
-                    addEntry.bindLong(1, count.toLong())
-                    addEntry.bindString(2, word)
-                    addEntry.bindBlob(3, body)
-                    addEntry.executeInsert()
-                    addWord(word, count)
-                    count++
-                    if (count % PROGRESS_STEP == 0) onWord(count)
-                }
+                source.forEachKey(
+                    onWord = { key, word, offset, size ->
+                        if (offset < 0 || size !in 0..MAX_ENTRY_BYTES || offset + size > length) throw DictionaryException(DictionaryProblem.DAMAGED)
+                        val body = ByteArray(size)
+                        entries.seek(offset)
+                        entries.readFully(body)
+                        entryRows.add(count, word, blocks, block.size(), size)
+                        block.write(body)
+                        if (block.size() >= BLOCK_BYTES) closeBlock()
+                        wordRows.add(key, count)
+                        count++
+                        if (count % PROGRESS_STEP == 0) onWord(count)
+                    },
+                    onForm = { key, word ->
+                        if (word !in 0 until source.wordCount) throw DictionaryException(DictionaryProblem.DAMAGED)
+                        wordRows.add(key, word)
+                        // Pueden venir miles de formas seguidas: también entre ellas se puede cancelar.
+                        if (++forms % PROGRESS_STEP == 0) onWord(count)
+                    },
+                )
             }
             if (count == 0 || count != source.wordCount) throw DictionaryException(DictionaryProblem.DAMAGED)
-            source.forEachSynonym { form, word ->
-                if (word !in 0 until count) throw DictionaryException(DictionaryProblem.DAMAGED)
-                addWord(form, word)
-            }
+            closeBlock()
+            entryRows.flush()
+            wordRows.flush()
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+    }
+}
+
+/** Escribe muchas filas en cada orden: en Android, una orden cuesta bastante más que la fila que escribe. */
+private class RowWriter(private val db: SQLiteDatabase, private val insert: String, private val columns: Int) {
+    private val values = ArrayList<Any>(MAX_VALUES)
+    private val row = List(columns) { "?" }.joinToString(",", "(", ")")
+
+    fun add(vararg row: Any) {
+        values.addAll(row)
+        if (values.size + columns > MAX_VALUES) flush()
+    }
+
+    fun flush() {
+        if (values.isEmpty()) return
+        db.execSQL("$insert VALUES " + List(values.size / columns) { row }.joinToString(","), values.toTypedArray())
+        values.clear()
+    }
+
+    private companion object {
+        /** SQLite admite hasta 999 por orden. */
+        const val MAX_VALUES = 900
     }
 }
 

@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.dictionary
 
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
+import java.io.Closeable
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.File
@@ -37,41 +38,68 @@ internal class StarDict private constructor(private val dir: File) {
     val types = info["sametypesequence"].orEmpty()
     val entries = File(dir, DICT)
 
-    /** Lo que ocupará instalado, más o menos: las entradas tal cual y cada palabra dos veces, con su índice. */
-    val installedSize get() = entries.length() + 3 * (File(dir, IDX).length() + File(dir, SYN).length())
+    /** Lo que ocupará instalado, más o menos: las entradas comprimidas, dónde está cada una y el índice. Medido con los de reader.dict. */
+    val installedSize get() = entries.length() * 3 / 10 + wordCount * 25L + (File(dir, IDX).length() + File(dir, SYN).length()) * 14 / 10
 
     init {
         if (info["idxfilesize"]?.toLongOrNull() != File(dir, IDX).length()) throw DictionaryException(DictionaryProblem.DAMAGED)
     }
 
-    /** Cada palabra, en orden, con la posición y el tamaño de su entrada. */
-    fun forEachWord(action: (word: String, offset: Long, size: Int) -> Unit) {
+    /**
+     * Cada palabra, con la posición y el tamaño de su entrada, y cada forma de `syn`, con el número de la palabra a la que
+     * lleva. Los dos archivos vienen ordenados: se leen a la vez para que las claves salgan en orden, que es como el índice se
+     * escribe deprisa.
+     */
+    fun forEachKey(onWord: (key: String, word: String, offset: Long, size: Int) -> Unit, onForm: (key: String, word: Int) -> Unit) {
         val wide = info["idxoffsetbits"] == "64"
-        forEachRecord(File(dir, IDX)) { word, input ->
-            action(word, if (wide) input.readLong() else input.readInt().toLong() and 0xFFFFFFFFL, input.readInt())
+        val syn = File(dir, SYN).takeIf { it.exists() }
+        Records(File(dir, IDX).inputStream()).use { words ->
+            Records(syn?.inputStream() ?: ByteArrayInputStream(ByteArray(0))).use { forms ->
+                while (true) {
+                    val word = words.key
+                    val form = forms.key
+                    if (word != null && (form == null || word <= form)) {
+                        onWord(word, words.text, words.input.run { if (wide) readLong() else readInt().toLong() and 0xFFFFFFFFL }, words.input.readInt())
+                        words.next()
+                    } else {
+                        onForm(form ?: break, forms.input.readInt())
+                        forms.next()
+                    }
+                }
+            }
         }
     }
 
-    /** Cada forma de `syn`, con el número de la palabra a la que lleva. */
-    fun forEachSynonym(action: (form: String, word: Int) -> Unit) {
-        val file = File(dir, SYN)
-        if (file.exists()) forEachRecord(file) { form, input -> action(form, input.readInt()) }
-    }
+    /** Los registros de `idx` y `syn` empiezan igual: un texto que termina en un cero. Lo que sigue se lee de [input]. */
+    private class Records(file: InputStream) : Closeable by file {
+        val input = DataInputStream(file.buffered(BUFFER_BYTES))
+        var text = ""
+            private set
 
-    /** Los registros de `idx` y `syn` empiezan igual: un texto que termina en un cero. */
-    private fun forEachRecord(file: File, action: (String, DataInputStream) -> Unit) = DataInputStream(file.inputStream().buffered()).use { input ->
-        val text = ByteArrayOutputStream()
-        while (true) {
-            var byte = input.read()
-            if (byte < 0) break
-            while (byte > 0) {
-                text.write(byte)
-                if (text.size() > MAX_WORD_BYTES) throw DictionaryException(DictionaryProblem.DAMAGED)
-                byte = input.read()
+        /** null al terminar. */
+        var key: String? = null
+            private set
+        private val bytes = ByteArray(MAX_WORD_BYTES)
+
+        init {
+            next()
+        }
+
+        fun next() {
+            var size = 0
+            while (true) {
+                val byte = input.read()
+                if (byte == 0) break
+                if (byte < 0) {
+                    if (size > 0) throw EOFException()
+                    key = null
+                    return
+                }
+                if (size == bytes.size) throw DictionaryException(DictionaryProblem.DAMAGED)
+                bytes[size++] = byte.toByte()
             }
-            if (byte < 0) throw EOFException()
-            action(text.toByteArray().decodeToString(), input)
-            text.reset()
+            text = bytes.decodeToString(0, size)
+            key = dictionaryKey(text)
         }
     }
 
@@ -95,6 +123,7 @@ internal class StarDict private constructor(private val dir: File) {
         // El formato pide menos de 256 bytes por palabra; se deja margen.
         private const val MAX_WORD_BYTES = 1024
         private const val MAX_INFO_BYTES = 1024 * 1024L
+        private const val BUFFER_BYTES = 64 * 1024
 
         /**
          * Saca de un ZIP los archivos de un diccionario y los deja en [dir], con nombres fijos: los del ZIP no se usan como
@@ -123,7 +152,7 @@ internal class StarDict private constructor(private val dir: File) {
                 if (target.exists()) throw DictionaryException(DictionaryProblem.SEVERAL)
                 val data = if (plain == name) content else GZIPInputStream(content)
                 target.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
+                    val buffer = ByteArray(BUFFER_BYTES)
                     while (true) {
                         val read = data.read(buffer)
                         if (read < 0) break
@@ -154,6 +183,9 @@ private val TWO_LETTERS: Map<String, String> by lazy {
         }
     }
 }
+
+/** El código de dos letras de [code], que en un EPUB puede venir con tres («spa»); tal cual si no se conoce. */
+internal fun languageCode(code: String): String = code.lowercase(Locale.ROOT).let { TWO_LETTERS[it] ?: it }
 
 /** Los idiomas entre los que se puede elegir: los de dos letras de la norma ISO 639. */
 val LANGUAGE_CODES: List<String> = Locale.getISOLanguages().filter { it.length == 2 }

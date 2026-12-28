@@ -8,8 +8,9 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Un diccionario instalado. [from] y [to] son códigos de idioma. [active]: el que se usa en su par (docs/13, D-6). [missing]:
- * está en la lista, pero no su archivo; llegó con una copia de seguridad (D-7).
+ * Un diccionario instalado. [from] y [to] son códigos de idioma: iguales, si da definiciones; distintos, si traduce, y
+ * entonces ya no se consulta (docs/13, D-13). [active]: el que se usa en su idioma (D-9). [missing]: está en la lista, pero no
+ * su archivo; llegó con una copia de seguridad (D-7).
  */
 data class Dictionary(
     val id: String,
@@ -28,11 +29,12 @@ data class Dictionary(
 
     fun sharesPairWith(other: Dictionary) = pair == other.pair
 
-    /** «en-es». */
-    val pair get() = "$from-$to"
+    val givesDefinitions get() = from == to
+
+    private val pair get() = from to to
 }
 
-/** En cada par se usa uno de los que tienen archivo: el elegido o, si no hay, el último que se instaló (D-6). */
+/** En cada idioma se usa uno de los que tienen archivo: el elegido o, si no hay, el último que se instaló (D-9). */
 internal fun List<Dictionary>.oneActivePerPair(): List<Dictionary> {
     val active = filter { !it.missing }.groupBy { it.from to it.to }.values.map { pair -> pair.firstOrNull { it.active } ?: pair.last() }.toSet()
     // Uno sin archivo conserva su marca: al instalarlo otra vez vuelve a ser el que se usa.
@@ -44,18 +46,17 @@ internal fun List<Dictionary>.choosing(id: String): List<Dictionary> {
     return map { if (it.sharesPairWith(chosen)) it.copy(active = it.id == id) else it }
 }
 
-/** Con [new] al final, en lugar de su versión anterior si la había. Solo pasa a usarse si se usaba esa o no hay otro en su par. */
+/** Con [new] al final, en lugar de su versión anterior si la había. Solo pasa a usarse si se usaba esa o no hay otro en su idioma. */
 internal fun List<Dictionary>.installing(new: Dictionary): List<Dictionary> {
     val (old, rest) = partition { it.isSameAs(new.name, new.from, new.to) }
     val list = rest + new
     return (if (old.any { it.active }) list.choosing(new.id) else list).oneActivePerPair()
 }
 
-/** Los que se pueden consultar: el que se usa en cada par, primero los de [language], el idioma del libro (docs/13, D-5). */
-internal fun List<Dictionary>.offeredFor(language: String): List<Dictionary> =
-    filter { it.active && !it.missing }.sortedByDescending { it.from == language }
+/** Los que se pueden consultar: el de definiciones que se usa en cada idioma. */
+internal fun List<Dictionary>.inUse(): List<Dictionary> = filter { it.givesDefinitions && it.active && !it.missing }
 
-/** Con los de [others] que no estén ya. En los pares que ya hay aquí, se sigue usando el de aquí. */
+/** Con los de [others] que no estén ya. En los idiomas que ya hay aquí, se sigue usando el de aquí. */
 internal fun List<Dictionary>.union(others: List<Dictionary>): List<Dictionary> = this + others
     .filter { other -> none { it.id == other.id || it.isSameAs(other.name, other.from, other.to) } }
     .map { other -> if (any(other::sharesPairWith)) other.copy(active = false) else other }
@@ -99,4 +100,6 @@ private val SPACES = Regex("\\s+")
 
 /** Cómo se guarda y se busca una palabra: sin mayúsculas, con el mismo apóstrofo y sin guiones de división. Los acentos cuentan. */
 internal fun dictionaryKey(text: String): String =
-    Normalizer.normalize(text, Normalizer.Form.NFC).replace("\u00AD", "").replace('’', '\'').lowercase(Locale.ROOT).trim().replace(SPACES, " ")
+    Normalizer.normalize(text, Normalizer.Form.NFC).replace("\u00AD", "").replace('’', '\'').lowercase(Locale.ROOT).trim()
+        // Al instalar pasan por aquí millones de palabras, y casi ninguna tiene espacios.
+        .let { if (it.any(Char::isWhitespace)) it.replace(SPACES, " ") else it }

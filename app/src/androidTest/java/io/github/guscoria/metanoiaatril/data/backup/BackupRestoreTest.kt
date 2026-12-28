@@ -261,11 +261,11 @@ class BackupRestoreTest {
 
     @Test
     fun losDiccionariosDeLaCopiaSeAnadenALosDeAqui() = runBlocking {
-        fun dictionary(name: String, active: Boolean) = Dictionary(UUID.randomUUID().toString(), name, "en", "es", "", 1, 1, "", active)
+        fun dictionary(name: String, active: Boolean, from: String = "es") = Dictionary(UUID.randomUUID().toString(), name, from, "es", "", 1, 1, "", active)
         suspend fun Phone.has(vararg dictionaries: Dictionary) = store.edit { it[DICTIONARIES] = dictionaries.toList().toJson() }
         suspend fun Phone.list() = dictionariesOf(store.data.first()[DICTIONARIES]).map { it.name to it.active }
         old.fill()
-        old.has(dictionary("Mismo", active = false), dictionary("De la copia", active = true))
+        old.has(dictionary("Mismo", active = false), dictionary("De la copia", active = true), dictionary("Traducción", active = true, from = "en"))
         old.archive.write(zip)
         val mine = dictionary("Mismo", active = true)
         new.has(mine)
@@ -276,9 +276,12 @@ class BackupRestoreTest {
         // Uno instalado después de restaurar, con su archivo, se queda al deshacer; el que trajo la copia, no.
         val later = dictionary("Posterior", active = false)
         new.file("dictionaries/${later.id}").writeText("x")
-        new.has(mine, dictionary("De la copia", active = false), later)
+        // El de traducción que ya estaba tampoco se pierde: lo elimina el usuario.
+        val translation = dictionary("Mi traducción", active = true, from = "en")
+        new.file("dictionaries/${translation.id}").writeText("x")
+        new.has(mine, dictionary("De la copia", active = false), later, translation)
         assertEquals(RestoreNotice.Undone, new.undo())
-        assertEquals(listOf("Mismo" to true, "Posterior" to false), new.list())
+        assertEquals(listOf("Mismo" to true, "Posterior" to false, "Mi traducción" to true), new.list())
     }
 
     @Test

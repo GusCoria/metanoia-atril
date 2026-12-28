@@ -214,7 +214,8 @@ internal fun SelectionLayer(
     PanelWindow(dictionaryOpen, onDismiss = { dictionaryOpen = false }) { side ->
         DictionaryPanel(
             lookedUp,
-            state.language.language,
+            state.contentHash,
+            state.declaredLanguage,
             side,
             onOtherApp = { chooseApp(lookedUp) },
             onOpenDictionaries = onOpenDictionaries,

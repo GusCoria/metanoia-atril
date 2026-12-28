@@ -339,12 +339,13 @@
     <!-- Ajustes > Diccionarios -->
     <string name="dictionaries_title">Diccionarios</string>
     <string name="dictionaries_none">Ninguno instalado</string>
+    <string name="dictionaries_none_definitions">Ninguno de definiciones</string>
     <string name="dictionaries_empty_title">Aún no tienes diccionarios</string>
-    <string name="dictionaries_empty_body">Instala uno desde un archivo ZIP en formato StarDict. Después funciona sin conexión.</string>
+    <string name="dictionaries_empty_body">Instala uno de definiciones desde un archivo ZIP en formato StarDict. Después funciona sin conexión.</string>
     <string name="dictionaries_install">Instalar</string>
     <string name="dictionaries_get">Conseguir diccionarios</string>
-    <string name="dictionaries_get_detail">wikdict.com, en tu navegador</string>
-    <string name="dictionaries_no_browser">No hay ningún navegador para abrir wikdict.com</string>
+    <string name="dictionaries_get_detail">reader-dict.com, en tu navegador</string>
+    <string name="dictionaries_no_browser">No hay ningún navegador para abrir reader-dict.com</string>
     <string name="dictionaries_missing">Falta el archivo. Toca para instalarlo</string>
     <string name="dictionaries_options">Opciones de %1$s</string>
     <string name="dictionaries_delete">Eliminar</string>
@@ -359,12 +360,37 @@
         <item quantity="many">%1$s palabras</item>
         <item quantity="other">%1$s palabras</item>
     </plurals>
-    <string name="dictionaries_from">Del</string>
-    <string name="dictionaries_to">Al</string>
+    <string name="dictionaries_language">Idioma</string>
     <string name="dictionaries_choose">Elegir</string>
     <string name="dictionaries_choose_language">Elige el idioma</string>
-    <string name="dictionaries_languages_check">Comprueba los idiomas antes de seguir.</string>
-    <string name="dictionaries_languages_missing">El archivo no dice los idiomas. Elígelos para seguir.</string>
+    <string name="dictionaries_language_check">Comprueba el idioma antes de seguir.</string>
+    <string name="dictionaries_language_missing">El archivo no dice el idioma. Elígelo y comprueba que el diccionario sea de definiciones.</string>
+    <string name="dictionaries_translation_title">Parece de traducción</string>
+    <string name="dictionaries_translation">Su nombre dice que es de %1$s a %2$s. Atril solo da definiciones en el idioma del libro.</string>
+    <string name="dictionaries_translation_other_app">Para traducir una palabra, usa «Otra app» en el lector.</string>
+    <string name="dictionaries_translation_go_on">Sí da definiciones</string>
+    <string name="dictionaries_translation_cancel">No instalar</string>
+    <string name="dictionaries_old">Ya no se usan</string>
+    <plurals name="dictionaries_old_detail">
+        <item quantity="one">Es de traducción, y Atril solo da definiciones. Ocupa %1$s.</item>
+        <item quantity="many">Son de traducción, y Atril solo da definiciones. Ocupan %1$s.</item>
+        <item quantity="other">Son de traducción, y Atril solo da definiciones. Ocupan %1$s.</item>
+    </plurals>
+    <plurals name="dictionaries_delete_old">
+        <item quantity="one">Eliminarlo</item>
+        <item quantity="many">Eliminar los %1$d</item>
+        <item quantity="other">Eliminar los %1$d</item>
+    </plurals>
+    <plurals name="dictionaries_delete_old_title">
+        <item quantity="one">¿Eliminar el de traducción?</item>
+        <item quantity="many">¿Eliminar los %1$d de traducción?</item>
+        <item quantity="other">¿Eliminar los %1$d de traducción?</item>
+    </plurals>
+    <plurals name="dictionaries_delete_old_body">
+        <item quantity="one">Se borra de Atril y quedan libres %1$s. El archivo ZIP de tu teléfono no se toca.</item>
+        <item quantity="many">Se borran de Atril y quedan libres %1$s. Los archivos ZIP de tu teléfono no se tocan.</item>
+        <item quantity="other">Se borran de Atril y quedan libres %1$s. Los archivos ZIP de tu teléfono no se tocan.</item>
+    </plurals>
     <string name="dictionaries_installing">Instalando</string>
     <string name="dictionaries_progress">%1$s de %2$s palabras</string>
     <string name="dictionaries_replace_title">Ya tienes este diccionario</string>
@@ -383,13 +409,21 @@
     <string name="selection_dictionary">Diccionario</string>
     <string name="dictionary_searched">Buscaste «%1$s»</string>
     <string name="dictionary_not_found">No está en este diccionario.</string>
+    <string name="dictionary_search_in">Buscar en %1$s</string>
+    <string name="dictionary_only_translation_title">Falta un diccionario de definiciones</string>
+    <string name="dictionary_only_translation">Los que tienes son de traducción y ya no se usan aquí.</string>
+    <string name="dictionary_no_language">El libro dice que está en %1$s y no tienes un diccionario de ese idioma.</string>
+    <string name="dictionary_no_language_undeclared">El libro no dice su idioma, y no tienes un diccionario de %1$s, el idioma de tu teléfono.</string>
+    <string name="dictionary_use_in_book">Usar el de %1$s en este libro</string>
+    <string name="dictionary_in_this_book">En este libro, buscar en</string>
+    <string name="dictionary_declared">El idioma que dice el libro</string>
     <string name="dictionary_too_long_title">Hasta tres palabras</string>
     <plurals name="dictionary_too_long">
         <item quantity="one">Seleccionaste %1$d palabra. Para una frase, usa «Otra app».</item>
         <item quantity="many">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
         <item quantity="other">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
     </plurals>
-    <string name="dictionary_none_body">Instala uno desde un archivo y podrás buscar palabras sin conexión.</string>
+    <string name="dictionary_none_body">Instala uno de definiciones desde un archivo y podrás buscar palabras sin conexión.</string>
     <string name="dictionary_install_one">Instalar uno</string>
     <string name="dictionary_file_missing">Falta el archivo del diccionario</string>
     <string name="dictionary_unreadable">No se pudo leer este diccionario. Instálalo otra vez desde su archivo.</string>

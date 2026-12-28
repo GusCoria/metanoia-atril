@@ -17,6 +17,17 @@ class DictionaryEntryTest {
     }
 
     @Test
+    fun `primero la palabra del libro y luego aquellas de las que es una forma`() {
+        fun order(text: String, vararg words: String) = words.map { DictionaryEntry(it, emptyList()) }.closestFirst(text).map { it.word }
+        assertEquals(listOf("left", "leave", "Left"), order("«left»", "leave", "Left", "left"))
+        assertEquals(listOf("was", "be", "Was", "WA"), order("was", "WA", "Was", "be", "was"))
+        assertEquals(listOf("house", "House"), order("houses", "House", "house"))
+        // Con mayúscula puede ser un nombre o el principio de una frase: no se apartan.
+        assertEquals(listOf("Left", "left", "leave"), order("Left", "leave", "Left", "left"))
+        assertEquals(listOf("ir", "irse", "ser"), order("fue", "ir", "irse", "ser"))
+    }
+
+    @Test
     fun `una entrada mal hecha no falla`() {
         assertEquals(emptyList<String>(), parts("", "m"))
         assertEquals(listOf("t:pip"), parts("pip", "tm"))

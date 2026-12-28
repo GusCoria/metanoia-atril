@@ -23,11 +23,11 @@ import kotlinx.coroutines.launch
 sealed interface DictionaryStep {
     data object Reading : DictionaryStep
 
-    /** Leído: falta que el usuario confirme los idiomas. */
+    /** Leído: falta que el usuario confirme el idioma. */
     data class Confirm(val draft: DictionaryDraft) : DictionaryStep
 
-    /** Ya está instalado [old], con el mismo nombre e idiomas. */
-    data class Replace(val draft: DictionaryDraft, val from: String, val to: String, val old: Dictionary) : DictionaryStep
+    /** Ya está instalado [old], con el mismo nombre e idioma. */
+    data class Replace(val draft: DictionaryDraft, val language: String, val old: Dictionary) : DictionaryStep
 
     data class Installing(val draft: DictionaryDraft, val words: Int) : DictionaryStep
 
@@ -51,15 +51,15 @@ class DictionariesViewModel @Inject constructor(private val store: DictionarySto
 
     fun pick(uri: Uri) = run(DictionaryStep.Reading) { _step.value = DictionaryStep.Confirm(store.draft(uri)) }
 
-    fun confirm(draft: DictionaryDraft, from: String, to: String) {
+    fun confirm(draft: DictionaryDraft, language: String) {
         viewModelScope.launch {
-            val old = store.dictionaries.first().firstOrNull { it.isSameAs(draft.name, from, to) && !it.missing }
-            if (old == null) install(draft, from, to) else _step.value = DictionaryStep.Replace(draft, from, to, old)
+            val old = store.dictionaries.first().firstOrNull { it.isSameAs(draft.name, language, language) && !it.missing }
+            if (old == null) install(draft, language) else _step.value = DictionaryStep.Replace(draft, language, old)
         }
     }
 
-    fun install(draft: DictionaryDraft, from: String, to: String) = run(DictionaryStep.Installing(draft, 0)) {
-        store.install(draft, from, to) { _step.value = DictionaryStep.Installing(draft, it) }
+    fun install(draft: DictionaryDraft, language: String) = run(DictionaryStep.Installing(draft, 0)) {
+        store.install(draft, language) { _step.value = DictionaryStep.Installing(draft, it) }
         _step.value = null
     }
 
@@ -78,8 +78,8 @@ class DictionariesViewModel @Inject constructor(private val store: DictionarySto
         viewModelScope.launch { store.activate(id) }
     }
 
-    fun delete(id: String) {
-        viewModelScope.launch { store.delete(id) }
+    fun delete(ids: Set<String>) {
+        viewModelScope.launch { store.delete(ids) }
     }
 
     private fun run(first: DictionaryStep, action: suspend () -> Unit) {

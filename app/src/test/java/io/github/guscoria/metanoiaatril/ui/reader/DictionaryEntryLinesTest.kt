@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.ui.reader
 
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
 import io.github.guscoria.metanoiaatril.data.dictionary.EntryPart
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -12,24 +13,26 @@ class DictionaryEntryLinesTest {
     private fun List<EntryLine>.texts() = map { listOfNotNull(it.marker?.ifEmpty { "-" }, it.text.text).joinToString(" ") }
 
     @Test
-    fun `WikDict, la traduccion y debajo su aclaracion`() {
+    fun `reader dict, como en la maqueta`() {
         val entry = lines(
-            "<div>/<font color=\"gray\">haws</font>/, /<font color=\"gray\">haʊ̯s</font>/<br>\n" +
-                "<div><font class=\"grammar\" color=\"green\">noun</font></div><ol>" +
-                "<li><ol><li>dynasty</li><li>an establishment</li></ol><div>casa</div></li>" +
-                "<li>human abode<ol><li><div>casa</div></li><li><div>casalicio</div></li></ol></li>" +
-                "<li><div>cámara</div></li></ol></div>",
+            "[ˈkasa]\n<p><b>Sustantivo</b> <i>f.</i></p><ol><li>Vivienda.</li><li>Domicilio.</li>" +
+                "<ol style=\"list-style-type:lower-alpha\"><li><b>Uso:</b> sin artículo.</li><li>En particular, el propio.</li><li><b>Sinónimos:</b> hogar, lar.</li></ol>" +
+                "<li>Linaje.</li></ol><p><b>Verbo</b></p><ol><li>Forma de <i>casar</i>.</li></ol>",
         )
-        assertEquals(listOf("/haws/, /haʊ̯s/", "noun", "1. casa", "- dynasty; an establishment", "2. casa, casalicio", "- human abode", "3. cámara"), entry.texts())
-        assertEquals(listOf(LineKind.PRONUNCIATION, LineKind.CATEGORY, LineKind.SENSE, LineKind.NOTE), entry.map { it.kind }.take(4))
+        assertEquals(
+            listOf("[ˈkasa]", "Sustantivo f.", "1. Vivienda.", "2. Domicilio.", "- Uso: sin artículo.", "a. En particular, el propio.", "- Sinónimos: hogar, lar.", "3. Linaje.", "Verbo", "1. Forma de casar."),
+            entry.texts(),
+        )
+        val (sound, category, sense, note) = LineKind.entries
+        assertEquals(listOf(sound, category, sense, sense, note, sense, note, sense, category, sense), entry.map { it.kind })
+        assertEquals(listOf(0, 0, 1, 1, 1, 2, 1, 1, 0, 1), entry.map { it.level })
     }
 
     @Test
-    fun `WikDict con un solo sentido no lleva numero`() {
-        val grammar = "<div><div><font class=\"grammar\">adverb</font></div>"
-        assertEquals(listOf("adverb", "nevertheless, though"), lines("$grammar<ol><li><div>nevertheless</div></li><li><div>though</div></li></ol></div>").texts())
-        assertEquals(listOf("adverb", "pío", "quiet sound"), lines("${grammar}quiet sound<div>pío</div></div>").texts())
-        assertEquals(listOf("adverb", "1. uno", "2. dos"), lines("$grammar<ol><li>uno</li><li>dos</li></ol></div>").texts())
+    fun `un numero elevado no se junta con el anterior`() {
+        val line = lines("<p><b>Noun</b></p><ol><li>Un millón, 10<sup>6</sup>.</li></ol>").last().text
+        assertEquals("Un millón, 106.", line.text)
+        assertEquals(BaselineShift.Superscript to "6", line.spanStyles.single().let { it.item.baselineShift to line.text.substring(it.start, it.end) })
     }
 
     @Test

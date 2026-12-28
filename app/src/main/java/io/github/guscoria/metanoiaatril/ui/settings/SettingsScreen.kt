@@ -44,11 +44,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.dictionary.Dictionary
+import io.github.guscoria.metanoiaatril.data.dictionary.inUse
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.folder.FolderDialog
 import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
 import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
+import io.github.guscoria.metanoiaatril.ui.library.languageName
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
@@ -89,10 +91,11 @@ fun SettingsScreen(
     backups?.uri?.takeIf { showFolder }?.let { FolderDialog(it, onDismiss = { showFolder = false }) }
 }
 
-/** Los pares de idiomas en los que se puede buscar. */
+/** Los idiomas en los que se puede buscar. */
 @Composable
 private fun List<Dictionary>.summary(): String =
-    filter { it.active && !it.missing }.map { it.pairName() }.sorted().joinToString(", ").ifEmpty { stringResource(R.string.dictionaries_none) }
+    inUse().map { languageName(it.from) }.sorted().joinToString(", ")
+        .ifEmpty { stringResource(if (isEmpty()) R.string.dictionaries_none else R.string.dictionaries_none_definitions) }
 
 /** Una fila de Ajustes. Sin [onClick] solo informa. */
 @Composable

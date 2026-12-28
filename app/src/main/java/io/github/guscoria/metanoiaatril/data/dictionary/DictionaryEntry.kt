@@ -1,6 +1,8 @@
 package io.github.guscoria.metanoiaatril.data.dictionary
 
 import android.database.sqlite.SQLiteDatabase
+import java.io.IOException
+import java.util.zip.InflaterInputStream
 
 /** Una entrada tal como viene en el diccionario. */
 data class DictionaryEntry(val word: String, val parts: List<EntryPart>)
@@ -11,16 +13,38 @@ data class EntryPart(val type: Char, val text: String)
 /** Más entradas para una palabra no las tiene un diccionario real: así uno mal hecho no llena la memoria. */
 private const val MAX_ENTRIES = 100
 
-/** Las entradas de [text], en el orden del diccionario; ninguna si no está. */
+/**
+ * Las entradas de [text]; ninguna si no está. Primero la palabra tal como está en el libro y después aquellas de las que es
+ * una forma (docs/13, D-16): en «left», «left» y luego «leave».
+ */
 internal fun SQLiteDatabase.search(text: String): List<DictionaryEntry> {
     val types = rawQuery("SELECT types FROM format", null).use { if (it.moveToFirst()) it.getString(0) else "" }
     return searchKeys(text).firstNotNullOfOrNull { key ->
-        val query = "SELECT word, body FROM words JOIN entries ON entries.id = entry WHERE key = ? ORDER BY entry LIMIT $MAX_ENTRIES"
+        val query = "SELECT word, start, size, body FROM words JOIN entries ON entries.id = entry JOIN blocks ON blocks.id = block " +
+            "WHERE key = ? ORDER BY entry LIMIT $MAX_ENTRIES"
         rawQuery(query, arrayOf(key)).use { cursor ->
-            buildList { while (cursor.moveToNext()) add(DictionaryEntry(cursor.getString(0), entryParts(cursor.getBlob(1), types))) }
+            buildList {
+                while (cursor.moveToNext()) add(DictionaryEntry(cursor.getString(0), entryParts(entryBody(cursor.getBlob(3), cursor.getInt(1), cursor.getInt(2)), types)))
+            }
         }.ifEmpty { null }
-    }.orEmpty()
+    }.orEmpty().closestFirst(text)
 }
+
+/** Lo que ocupa una entrada dentro de su bloque comprimido. */
+private fun entryBody(block: ByteArray, start: Int, size: Int): ByteArray {
+    val bytes = InflaterInputStream(block.inputStream()).use { it.readBytes() }
+    if (start < 0 || size < 0 || start + size > bytes.size) throw IOException("Entrada fuera de su bloque")
+    return bytes.copyOfRange(start, start + size)
+}
+
+/** Los nombres propios van al final si en el libro la palabra no lo es: con «children», «child» antes que el apellido «Children». */
+internal fun List<DictionaryEntry>.closestFirst(text: String): List<DictionaryEntry> {
+    val keys = searchKeys(text)
+    val capital = text.isCapitalized()
+    return sortedWith(compareBy({ !capital && it.word.isCapitalized() }, { dictionaryKey(it.word) !in keys }))
+}
+
+private fun String.isCapitalized() = firstOrNull { it.isLetter() }?.isUpperCase() == true
 
 /** Tal cual y, si no está, sin los signos de alrededor: «peeped,» → «peeped». */
 internal fun searchKeys(text: String): List<String> =

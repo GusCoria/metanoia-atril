@@ -22,6 +22,7 @@ import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.highlight.encloses
 import io.github.guscoria.metanoiaatril.data.highlight.joinedWith
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
+import io.github.guscoria.metanoiaatril.data.dictionary.languageCode
 import io.github.guscoria.metanoiaatril.data.note.NoteRepository
 import io.github.guscoria.metanoiaatril.data.note.QUOTE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
@@ -78,6 +79,9 @@ sealed interface ReaderUiState {
         val selectionArea: StateFlow<RectF?>,
         val toc: List<TocEntry>,
         val language: Locale,
+        /** El que dice el EPUB, para el diccionario; null si no lo dice. */
+        val declaredLanguage: String?,
+        val contentHash: String,
     ) : ReaderUiState
 
     data class Error(val reason: ReaderError) : ReaderUiState
@@ -509,6 +513,8 @@ class ReaderViewModel @AssistedInject constructor(
                     selectionArea = openBook.selectionArea,
                     toc = result.publication.tableOfContents.toTocEntries(),
                     language = result.publication.speechLocale,
+                    declaredLanguage = result.publication.metadata.language?.locale?.language?.ifEmpty { null }?.let(::languageCode),
+                    contentHash = book.contentHash,
                 )
                 if (openBook.savesPosition) viewModelScope.launch {
                     // Si ya estaba terminado, no se vuelve a avisar.

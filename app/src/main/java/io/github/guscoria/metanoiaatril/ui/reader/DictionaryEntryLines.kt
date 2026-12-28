@@ -4,14 +4,16 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import io.github.guscoria.metanoiaatril.data.dictionary.EntryPart
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
-/** [NOTE]: la aclaración de un sentido, debajo de su traducción. */
+/** [NOTE]: los sinónimos o el uso de un sentido, debajo de él. */
 internal enum class LineKind { PRONUNCIATION, CATEGORY, SENSE, NOTE }
 
 /** Un renglón de una entrada. [level]: cuántas listas lo contienen; [marker]: su número o su punto. */
@@ -35,82 +37,27 @@ internal fun entryLines(parts: List<EntryPart>): List<EntryLine> = parts.flatMap
 private fun plain(text: String, kind: LineKind) =
     text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { EntryLine(AnnotatedString(it), kind) }
 
-private fun html(text: String): List<EntryLine> {
-    val body = Jsoup.parseBodyFragment(text).body()
-    return freeDict(body) ?: HtmlLines().apply { walk(body) }.finish()
-}
+private fun html(text: String): List<EntryLine> = HtmlLines().apply { walk(Jsoup.parseBodyFragment(text).body()) }.finish()
+
+private val NOTE_LABEL = Regex("(Sinónimos?|Uso|Synonyms?):.*")
 
 /**
- * Las entradas de FreeDict y WikDict, que siempre tienen la misma forma: pronunciación, categoría y sentidos, cada uno con sus
- * aclaraciones sueltas y sus traducciones dentro de `div`. Se enseñan como en la maqueta: la traducción y, debajo, la
- * aclaración. Con cualquier otra cosa, null: se enseña tal como viene.
+ * El HTML, en su orden: cada bloque es un renglón y las listas llevan su número o su punto. Los de reader.dict tienen siempre
+ * la misma forma y salen como en la maqueta: la pronunciación suelta, cada categoría en un `p` y sus sentidos en un `ol`, con
+ * otro `ol` detrás de un sentido para lo que depende de él.
  */
-private fun freeDict(body: Element): List<EntryLine>? {
-    val root = body.children().singleOrNull() ?: return null
-    val category = root.children().firstOrNull { it.normalName() == "div" && it.child("font")?.hasClass("grammar") == true } ?: return null
-    val before = root.childNodes().takeWhile { it !== category }
-    if (before.isNotEmpty() && before.filterIsInstance<Element>().any { it.normalName() !in setOf("font", "br") }) return null
-    val pronunciation = before.joinToString("") { (it as? TextNode)?.text() ?: (it as? Element)?.text().orEmpty() }.trim()
-    val meaning = meaning(root.childNodes().dropWhile { it !== category }.drop(1)) ?: return null
-    val senses = when {
-        meaning.senses.isNotEmpty() -> meaning.senses
-        // Solo definiciones, sin traducción: cada una es un sentido.
-        meaning.translations.isEmpty() -> meaning.glosses.map { Meaning(listOf(it)) }
-        else -> listOf(meaning)
-    }
-    return buildList {
-        if (pronunciation.isNotEmpty()) add(EntryLine(AnnotatedString(pronunciation), LineKind.PRONUNCIATION))
-        add(EntryLine(AnnotatedString(category.text()), LineKind.CATEGORY))
-        senses.forEachIndexed { i, sense ->
-            val marker = if (senses.size > 1) "${i + 1}." else null
-            val main = sense.translations.ifEmpty { sense.glosses }.joinToString(if (sense.translations.isEmpty()) "; " else ", ")
-            add(EntryLine(AnnotatedString(main), LineKind.SENSE, marker))
-            if (sense.translations.isNotEmpty() && sense.glosses.isNotEmpty()) {
-                add(EntryLine(AnnotatedString(sense.glosses.joinToString("; ")), LineKind.NOTE, marker?.let { "" }))
-            }
-        }
-    }
-}
-
-private class Meaning(val glosses: List<String>, val translations: List<String> = emptyList(), val senses: List<Meaning> = emptyList())
-
-private fun meaning(nodes: List<Node>): Meaning? {
-    val glosses = mutableListOf<String>()
-    val translations = mutableListOf<String>()
-    var senses = emptyList<Meaning>()
-    for (node in nodes) {
-        val items = (node as? Element)?.takeIf { it.normalName() == "ol" }?.children()
-        when {
-            node is TextNode -> node.text().trim().ifEmpty { null }?.let(glosses::add)
-            node is Element && node.isPlain("div") -> translations += node.text()
-            items == null -> return null
-            items.all { it.isPlain("li") } -> glosses += items.map { it.text() }
-            items.all { it.normalName() == "li" && it.childNodeSize() == 1 && it.child("div")?.isPlain("div") == true } -> translations += items.map { it.text() }
-            senses.isEmpty() -> senses = items.map { item ->
-                if (item.normalName() != "li") return null
-                // Un sentido no puede tener otros dentro: así no hay dos niveles de números.
-                meaning(item.childNodes())?.takeIf { it.senses.isEmpty() } ?: return null
-            }
-            else -> return null
-        }
-    }
-    return Meaning(glosses, translations, senses).takeIf { senses.isEmpty() || (glosses.isEmpty() && translations.isEmpty()) }
-}
-
-private fun Element.child(name: String) = children().firstOrNull()?.takeIf { it.normalName() == name }
-
-/** Un [name] solo con texto. */
-private fun Element.isPlain(name: String) = normalName() == name && childrenSize() == 0 && hasText()
-
-/** Cualquier otro HTML, en su orden: cada bloque es un renglón y las listas llevan su número o su punto. */
 private class HtmlLines {
     private val lines = mutableListOf<EntryLine>()
     private var line = AnnotatedString.Builder()
     private var level = 0
+    private var kind = LineKind.SENSE
     private var marker: String? = null
 
     fun walk(node: Node) {
-        if (node is TextNode) return add(node.text())
+        if (node is TextNode) {
+            val sound = lines.isEmpty() && (node.nextSibling() as? Element)?.isCategory == true
+            return if (sound) lines += plain(node.text(), LineKind.PRONUNCIATION) else add(node.text())
+        }
         val element = node as? Element ?: return
         when (val name = element.normalName()) {
             "br" -> flush()
@@ -119,17 +66,42 @@ private class HtmlLines {
             "ol", "ul" -> {
                 flush()
                 level++
-                element.children().forEachIndexed { i, item ->
-                    marker = if (name == "ol") "${i + 1}." else "•"
+                var number = 0
+                element.children().forEach { item ->
+                    // Una lista directamente dentro de otra no es un punto: no cuenta.
+                    val isItem = item.normalName() == "li"
+                    val note = isItem && level > 1 && NOTE_LABEL.matches(item.text())
+                    marker = when {
+                        note -> ""
+                        !isItem -> null
+                        name == "ul" -> "•"
+                        "lower-alpha" in element.attr("style") -> "${letter(number++)}."
+                        else -> "${++number}."
+                    }
+                    if (note) {
+                        kind = LineKind.NOTE
+                        // Alineada con el texto de su sentido.
+                        level--
+                    }
                     walk(item)
                     flush()
+                    if (note) {
+                        kind = LineKind.SENSE
+                        level++
+                    }
                     marker = null
                 }
                 level--
             }
             "b", "strong" -> line.withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { children(element) }
+            // Sin esto, 10⁶ se leería 106.
+            "sup" -> line.withStyle(SpanStyle(fontSize = 0.7.em, baselineShift = BaselineShift.Superscript)) { children(element) }
+            "sub" -> line.withStyle(SpanStyle(fontSize = 0.7.em, baselineShift = BaselineShift.Subscript)) { children(element) }
             "i", "em" -> line.withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { children(element) }
-            else -> if (element.isBlock) {
+            else -> if (element.isCategory) {
+                flush()
+                lines += EntryLine(AnnotatedString(element.text()), LineKind.CATEGORY)
+            } else if (element.isBlock) {
                 flush()
                 children(element)
                 flush()
@@ -144,6 +116,16 @@ private class HtmlLines {
         return lines
     }
 
+    /** «<p><b>Sustantivo</b> <i>m.</i></p>», justo antes de su lista. */
+    private val Element.isCategory
+        get() = normalName() == "p" && child("b") != null && childNodes().none { it is TextNode && it.text().isNotBlank() } &&
+            nextElementSibling()?.normalName() == "ol"
+
+    private fun Element.child(name: String) = children().firstOrNull()?.takeIf { it.normalName() == name }
+
+    /** a, b… z, aa, ab… */
+    private fun letter(index: Int): String = (if (index >= 26) letter(index / 26 - 1) else "") + ('a' + index % 26)
+
     private fun children(element: Element) = element.childNodes().forEach(::walk)
 
     private fun add(text: String) {
@@ -155,7 +137,7 @@ private class HtmlLines {
         val text = line.toAnnotatedString()
         line = AnnotatedString.Builder()
         if (text.isBlank()) return
-        lines += EntryLine(text.subSequence(0, text.text.trimEnd().length), LineKind.SENSE, marker, level)
+        lines += EntryLine(text.subSequence(0, text.text.trimEnd().length), kind, marker, level)
         // Los demás renglones del mismo punto van alineados con él.
         marker = marker?.let { "" }
     }

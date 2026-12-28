@@ -21,7 +21,7 @@ import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
 import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.DICTIONARIES
-import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.lastPairsOf
+import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.bookLanguagesOf
 import io.github.guscoria.metanoiaatril.data.dictionary.dictionariesOf
 import io.github.guscoria.metanoiaatril.data.dictionary.toJson
 import io.github.guscoria.metanoiaatril.data.dictionary.union
@@ -227,7 +227,8 @@ class BackupRestore @Inject constructor(
                     dataStore.edit { now ->
                         val installed = dictionariesOf(now[DICTIONARIES])
                         now += backup.settings
-                        if (installed.isNotEmpty()) now[DICTIONARIES] = installed.union(dictionariesOf(backup.settings[DICTIONARIES])).toJson()
+                        // Los de traducción llegarían sin archivo, y ya no se usan (docs/13, D-15).
+                        now[DICTIONARIES] = installed.union(dictionariesOf(backup.settings[DICTIONARIES]).filter { it.givesDefinitions }).toJson()
                     }
                 }
                 readerSettings.update { restoredReaderSettings(here, backup.readerSettings, fontIds, withSettings) }
@@ -387,7 +388,7 @@ class BackupRestore @Inject constructor(
         LibrarySettings(store).run { grid.first(); sort.first() }
         HighlightRepository(database.highlightDao(), store).lastColor.first()
         dictionariesOf(settings[DICTIONARIES])
-        lastPairsOf(settings)
+        bookLanguagesOf(settings)
         val here = database.backupDao().read()
         return OpenedBackup(
             createdAt = createdAt,

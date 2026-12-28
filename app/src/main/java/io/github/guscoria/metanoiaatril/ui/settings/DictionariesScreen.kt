@@ -8,7 +8,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -52,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
@@ -64,7 +65,6 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.library.Option
 import io.github.guscoria.metanoiaatril.ui.library.languageName
 import io.github.guscoria.metanoiaatril.ui.reader.Label
-import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.text.Collator
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -78,6 +78,7 @@ fun DictionariesScreen(viewModel: DictionariesViewModel, onBack: () -> Unit) {
     val step by viewModel.step.collectAsStateWithLifecycle()
     var optionsFor by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingTranslations by rememberSaveable { mutableStateOf(false) }
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::pick) }
     // Sin filtrar por tipo: así se puede decir por qué no sirve el archivo elegido.
     val install = { pickFile.launch(arrayOf("*/*")) }
@@ -113,26 +114,27 @@ fun DictionariesScreen(viewModel: DictionariesViewModel, onBack: () -> Unit) {
                 }
             }
         } else {
-            DictionaryList(dictionaries, padding, viewModel::activate, onOptions = { optionsFor = it }, install, openWeb)
+            DictionaryList(dictionaries, padding, viewModel::activate, onOptions = { optionsFor = it }, install, openWeb, onDeleteTranslations = { deletingTranslations = true })
         }
 
         dictionaries.firstOrNull { it.id == optionsFor }?.let { dictionary ->
             DictionaryOptionsSheet(dictionary, onDelete = { deleting = dictionary.id }, onDismiss = { optionsFor = null })
         }
         dictionaries.firstOrNull { it.id == deleting }?.let { dictionary ->
-            AlertDialog(
-                onDismissRequest = { deleting = null },
-                title = { Text(stringResource(R.string.dictionaries_delete_title)) },
-                text = { Text(stringResource(R.string.dictionaries_delete_body, dictionary.name)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.delete(dictionary.id)
-                            deleting = null
-                        },
-                    ) { Text(stringResource(R.string.dictionaries_delete)) }
-                },
-                dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } },
+            DeleteDialog(
+                stringResource(R.string.dictionaries_delete_title),
+                stringResource(R.string.dictionaries_delete_body, dictionary.name),
+                onDelete = { viewModel.delete(setOf(dictionary.id)) },
+                onDismiss = { deleting = null },
+            )
+        }
+        val translations = dictionaries.filter { !it.givesDefinitions }
+        if (deletingTranslations && translations.isNotEmpty()) {
+            DeleteDialog(
+                pluralStringResource(R.plurals.dictionaries_delete_old_title, translations.size, translations.size),
+                pluralStringResource(R.plurals.dictionaries_delete_old_body, translations.size, size(translations.sizeOnDisk())),
+                onDelete = { viewModel.delete(translations.map { it.id }.toSet()) },
+                onDismiss = { deletingTranslations = false },
             )
         }
     }
@@ -142,8 +144,8 @@ fun DictionariesScreen(viewModel: DictionariesViewModel, onBack: () -> Unit) {
         DictionaryStep.Reading -> WorkingDialog(stringResource(R.string.dictionaries_reading), viewModel::cancel) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        is DictionaryStep.Confirm -> ConfirmDialog(now.draft, onInstall = { from, to -> viewModel.confirm(now.draft, from, to) }, viewModel::cancel)
-        is DictionaryStep.Replace -> ReplaceDialog(now, onReplace = { viewModel.install(now.draft, now.from, now.to) }, viewModel::cancel)
+        is DictionaryStep.Confirm -> ConfirmDialog(now.draft, onInstall = { viewModel.confirm(now.draft, it) }, viewModel::cancel)
+        is DictionaryStep.Replace -> ReplaceDialog(now, onReplace = { viewModel.install(now.draft, now.language) }, viewModel::cancel)
         is DictionaryStep.Installing -> WorkingDialog(stringResource(R.string.dictionaries_installing), viewModel::cancel) {
             Text(now.draft.name)
             Text(stringResource(R.string.dictionaries_progress, count(now.words), count(now.draft.words)), style = MaterialTheme.typography.bodyMedium)
@@ -159,7 +161,23 @@ fun DictionariesScreen(viewModel: DictionariesViewModel, onBack: () -> Unit) {
     }
 }
 
-/** Por pares de idiomas; en cada uno, el círculo marca el que se usa (docs/13, D-6). */
+@Composable
+private fun DeleteDialog(title: String, body: String, onDelete: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(body) },
+    confirmButton = {
+        TextButton(
+            onClick = {
+                onDelete()
+                onDismiss()
+            },
+        ) { Text(stringResource(R.string.dictionaries_delete)) }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+)
+
+/** Por idiomas; en cada uno, el círculo marca el que se usa (docs/13, D-9). Los de traducción, aparte (D-13). */
 @Composable
 private fun DictionaryList(
     dictionaries: List<Dictionary>,
@@ -168,13 +186,30 @@ private fun DictionaryList(
     onOptions: (String) -> Unit,
     onInstall: () -> Unit,
     onOpenWeb: () -> Unit,
+    onDeleteTranslations: () -> Unit,
 ) {
+    val (definitions, translations) = dictionaries.partition { it.givesDefinitions }
     // Abajo, sitio para que el botón flotante no tape la última fila.
     LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
-        dictionaries.groupBy { it.pairName() }.toSortedMap().forEach { (pair, inPair) ->
-            item(key = pair) { PairTitle(pair) }
-            items(inPair, key = { it.id }) { dictionary ->
+        definitions.groupBy { languageName(it.from) }.toSortedMap().forEach { (language, inLanguage) ->
+            item(key = language) { GroupTitle(language) }
+            items(inLanguage, key = { it.id }) { dictionary ->
                 DictionaryRow(dictionary, onClick = { if (dictionary.missing) onInstall() else onActivate(dictionary.id) }, onOptions = { onOptions(dictionary.id) })
+            }
+        }
+        if (translations.isNotEmpty()) {
+            item {
+                if (definitions.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                GroupTitle(stringResource(R.string.dictionaries_old))
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Secondary(pluralStringResource(R.plurals.dictionaries_old_detail, translations.size, size(translations.sizeOnDisk())))
+                }
+            }
+            items(translations, key = { it.id }) { TranslationRow(it, onOptions = { onOptions(it.id) }) }
+            item {
+                OutlinedButton(onClick = onDeleteTranslations, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(pluralStringResource(R.plurals.dictionaries_delete_old, translations.size, translations.size))
+                }
             }
         }
         item {
@@ -194,8 +229,8 @@ private fun DictionaryList(
 }
 
 @Composable
-private fun PairTitle(pair: String) = Text(
-    pair,
+private fun GroupTitle(text: String) = Text(
+    text,
     Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
     color = MaterialTheme.colorScheme.primary,
     style = MaterialTheme.typography.titleSmall,
@@ -231,11 +266,34 @@ private fun DictionaryRow(dictionary: Dictionary, onClick: () -> Unit, onOptions
                 }
             }
         }
-        IconButton(onClick = onOptions) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.dictionaries_options, dictionary.name))
-        }
+        OptionsButton(dictionary, onOptions)
     }
 }
+
+/** Sin círculo: el lector ya no lo consulta. */
+@Composable
+private fun TranslationRow(dictionary: Dictionary, onOptions: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).semantics(mergeDescendants = true) {}.padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_book), contentDescription = null)
+            Column(Modifier.padding(start = 16.dp)) {
+                Text(dictionary.name, style = MaterialTheme.typography.bodyLarge)
+                Secondary(listOfNotNull(dictionary.pairName(), size(dictionary.size).takeIf { !dictionary.missing }).joinToString(" · "))
+            }
+        }
+        OptionsButton(dictionary, onOptions)
+    }
+}
+
+@Composable
+private fun OptionsButton(dictionary: Dictionary, onClick: () -> Unit) = IconButton(onClick = onClick) {
+    Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.dictionaries_options, dictionary.name))
+}
+
+private fun List<Dictionary>.sizeOnDisk() = filter { !it.missing }.sumOf { it.size }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -244,7 +302,7 @@ private fun DictionaryOptionsSheet(dictionary: Dictionary, onDelete: () -> Unit,
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Column(Modifier.padding(horizontal = 24.dp)) {
                 Text(dictionary.name, style = MaterialTheme.typography.titleLarge)
-                Secondary(listOfNotNull(dictionary.pairName(), dictionaryDate(dictionary.date)?.capitalized()).joinToString(" · "))
+                Secondary(listOfNotNull(if (dictionary.givesDefinitions) languageName(dictionary.from) else dictionary.pairName(), dictionaryDate(dictionary.date)?.capitalized()).joinToString(" · "))
                 Secondary("${words(dictionary.words)} · ${size(dictionary.size)}")
             }
             if (dictionary.about.isNotEmpty()) {
@@ -260,12 +318,28 @@ private fun DictionaryOptionsSheet(dictionary: Dictionary, onDelete: () -> Unit,
     }
 }
 
-/** Sin los dos idiomas no se puede instalar (docs/13, D-2). */
+/** Sin el idioma no se puede instalar (docs/13, D-11). Si por su nombre es de traducción, antes avisa (D-12). */
 @Composable
-private fun ConfirmDialog(draft: DictionaryDraft, onInstall: (String, String) -> Unit, onCancel: () -> Unit) {
-    var from by rememberSaveable { mutableStateOf(draft.languages?.first) }
-    var to by rememberSaveable { mutableStateOf(draft.languages?.second) }
-    var choosing by rememberSaveable { mutableStateOf<Int?>(null) }
+private fun ConfirmDialog(draft: DictionaryDraft, onInstall: (String) -> Unit, onCancel: () -> Unit) {
+    var warned by rememberSaveable { mutableStateOf(false) }
+    var language by rememberSaveable { mutableStateOf(draft.languages?.first) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    draft.languages?.takeIf { (from, to) -> from != to && !warned }?.let { (from, to) ->
+        return AlertDialog(
+            onDismissRequest = {},
+            icon = { Bird(R.drawable.ave_urraca, 92.dp) },
+            title = { Text(stringResource(R.string.dictionaries_translation_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.dictionaries_translation, languageName(from).lowercase(SPANISH), languageName(to).lowercase(SPANISH)))
+                    Text(stringResource(R.string.dictionaries_translation_other_app))
+                }
+            },
+            confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.dictionaries_translation_cancel)) } },
+            // El nombre puede engañar: «pt-br» es portugués de Brasil, y no de portugués a bretón.
+            dismissButton = { TextButton(onClick = { warned = true }) { Text(stringResource(R.string.dictionaries_translation_go_on)) } },
+        )
+    }
     AlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.dictionaries_install_title)) },
@@ -274,37 +348,31 @@ private fun ConfirmDialog(draft: DictionaryDraft, onInstall: (String, String) ->
                 Text(draft.name, style = MaterialTheme.typography.bodyLarge)
                 Secondary(stringResource(R.string.dictionaries_install_size, words(draft.words), size(draft.size)))
                 Spacer(Modifier.height(12.dp))
-                // Con la letra grande, uno debajo de otro: a media anchura se partirían los nombres.
-                FlowRow(maxItemsInEachRow = if (textScale() > 1.3f) 1 else 2, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    LanguageField(R.string.dictionaries_from, from, Modifier.weight(1f)) { choosing = R.string.dictionaries_from }
-                    LanguageField(R.string.dictionaries_to, to, Modifier.weight(1f)) { choosing = R.string.dictionaries_to }
-                }
+                LanguageField(R.string.dictionaries_language, language) { choosing = true }
                 Spacer(Modifier.height(12.dp))
-                Secondary(stringResource(if (draft.languages == null) R.string.dictionaries_languages_missing else R.string.dictionaries_languages_check))
+                Secondary(stringResource(if (draft.languages == null) R.string.dictionaries_language_missing else R.string.dictionaries_language_check))
             }
         },
         confirmButton = {
-            val pair = from?.let { a -> to?.let { b -> a to b } }
-            TextButton(onClick = { pair?.let { onInstall(it.first, it.second) } }, enabled = pair != null) { Text(stringResource(R.string.dictionaries_install)) }
+            TextButton(onClick = { language?.let(onInstall) }, enabled = language != null) { Text(stringResource(R.string.dictionaries_install)) }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
     )
-    choosing?.let { field ->
-        val isFrom = field == R.string.dictionaries_from
+    if (choosing) {
         LanguageDialog(
-            selected = if (isFrom) from else to,
+            selected = language,
             onChoose = {
-                if (isFrom) from = it else to = it
-                choosing = null
+                language = it
+                choosing = false
             },
-            onDismiss = { choosing = null },
+            onDismiss = { choosing = false },
         )
     }
 }
 
 @Composable
-private fun LanguageField(@StringRes label: Int, code: String?, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clickable(role = Role.DropdownList, onClick = onClick).padding(vertical = 4.dp)) {
+private fun LanguageField(@StringRes label: Int, code: String?, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(role = Role.DropdownList, onClick = onClick).padding(vertical = 4.dp)) {
         Label(label)
         Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(code?.let(::languageName) ?: stringResource(R.string.dictionaries_choose), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -375,14 +443,14 @@ private fun WorkingDialog(title: String, onCancel: () -> Unit, content: @Composa
     )
 }
 
-/** Lo abre el navegador: Atril no se conecta ni descarga nada (docs/13, D-8). */
+/** Lo abre el navegador: Atril no se conecta ni descarga nada (docs/13, D-14). */
 @Composable
 private fun rememberOpenDictionariesWeb(): () -> Unit {
     val context = LocalContext.current
     val web = LocalUriHandler.current
     return {
         try {
-            web.openUri("https://www.wikdict.com/page/download")
+            web.openUri("https://www.reader-dict.com/es/list")
         } catch (e: IllegalArgumentException) {
             // Así avisa Compose de que no hay ningún navegador.
             Toast.makeText(context, R.string.dictionaries_no_browser, Toast.LENGTH_LONG).show()

@@ -431,6 +431,20 @@ Diccionario, etapa 2 (`13`): consultar desde el lector. Hacen falta los dicciona
 230. En horizontal, el panel sale a la derecha y se sigue leyendo el libro.
 231. Con un tema oscuro y con la letra del teléfono muy grande, el panel se lee bien.
 
+## Cambios del APK 0.3.46 (pasaron, usuario, 2026-12-28)
+Diccionario, etapa 3 (`13`): solo definiciones, en el idioma del libro. Hacen falta `dict-es-es-noetym.zip` y `dict-en-en-noetym.zip` en el teléfono. Se instala encima, sin borrar nada.
+232. Antes de instalar los nuevos, tocar «Diccionario» en un libro: dice que falta uno de definiciones. «Otra app» sigue abajo a la derecha.
+233. Ajustes > Diccionarios: los de traducción están en «Ya no se usan», con lo que ocupan y sin círculo.
+234. Instalar los dos nuevos: cada uno propone bien su idioma y queda en su apartado. Fijarse en cuánto tarda cada uno.
+235. En un libro en inglés, buscar «fearfully», «houses» o las palabras que antes fallaban: sale la definición en inglés. En uno en español, un verbo conjugado lleva a su infinitivo.
+236. Subir la hoja: se leen todos los sentidos, con los sinónimos debajo, y las demás entradas.
+237. En un libro en español, una palabra inglesa: «Buscar en inglés» la encuentra. La siguiente palabra vuelve a buscarse en español.
+238. Tocar el idioma, abajo a la izquierda, y elegir el otro: se queda así en ese libro al cerrarlo y abrirlo, y los demás libros no cambian. Dejarlo como estaba.
+239. Elegir el ZIP de un diccionario de traducción: avisa. «No instalar» no deja nada.
+240. «Eliminar los 2» (o «Eliminarlo»): pregunta, dice cuánto queda libre y el apartado desaparece. Los ZIP siguen en Descargas.
+241. «Conseguir diccionarios» abre reader-dict.com en el navegador.
+242. Con un tema oscuro, en horizontal y con la letra grande, el panel y el menú del idioma se leen bien.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
