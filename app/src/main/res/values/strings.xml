@@ -417,12 +417,6 @@
     <string name="dictionary_use_in_book">Usar el de %1$s en este libro</string>
     <string name="dictionary_in_this_book">En este libro, buscar en</string>
     <string name="dictionary_declared">El idioma que dice el libro</string>
-    <string name="dictionary_too_long_title">Hasta tres palabras</string>
-    <plurals name="dictionary_too_long">
-        <item quantity="one">Seleccionaste %1$d palabra. Para una frase, usa «Otra app».</item>
-        <item quantity="many">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
-        <item quantity="other">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
-    </plurals>
     <string name="dictionary_none_body">Instala uno de definiciones desde un archivo y podrás buscar palabras sin conexión.</string>
     <string name="dictionary_install_one">Instalar uno</string>
     <string name="dictionary_file_missing">Falta el archivo del diccionario</string>

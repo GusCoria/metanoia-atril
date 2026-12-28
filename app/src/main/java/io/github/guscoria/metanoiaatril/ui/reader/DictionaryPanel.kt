@@ -36,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,7 +47,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.dictionary.languageCode
 import io.github.guscoria.metanoiaatril.data.dictionary.searchKeys
-import io.github.guscoria.metanoiaatril.data.dictionary.wordCount
 import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.library.languageName
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
@@ -68,12 +66,11 @@ internal fun DictionaryPanel(
     onDismiss: () -> Unit,
 ) {
     val viewModel = hiltViewModel<DictionaryViewModel>()
-    val words = wordCount(text)
     val language = declaredLanguage ?: languageCode(LocalLocale.current.platformLocale.language)
     // «Buscar en inglés»: solo para esta palabra.
     var once by remember(text) { mutableStateOf<String?>(null) }
     val lookup by produceState<Lookup?>(null, text, book, language, once) {
-        if (words <= MAX_WORDS) viewModel.lookUp(text, book, language, once).collect { value = it }
+        viewModel.lookUp(text, book, language, once).collect { value = it }
     }
     fun choose(chosen: String) {
         once = null
@@ -81,7 +78,7 @@ internal fun DictionaryPanel(
     }
     // Un aviso ocupa lo que necesite, para que sus botones no queden escondidos. Las definiciones, media pantalla; más con
     // letra grande: si no, la palabra y el pie no les dejaban sitio.
-    val isMessage = words > MAX_WORDS || lookup?.entries?.isEmpty() ?: (lookup != null)
+    val isMessage = lookup?.entries?.isEmpty() ?: (lookup != null)
     val height = if (isMessage) PANEL_MAX_HEIGHT_FRACTION else (PANEL_HEIGHT_FRACTION * textScale()).coerceIn(PANEL_HEIGHT_FRACTION, PANEL_MAX_HEIGHT_FRACTION)
     // Al pasar de un aviso a las definiciones, sin que la hoja se quede alta un momento.
     key(height) {
@@ -89,9 +86,6 @@ internal fun DictionaryPanel(
             LazyColumn(Modifier.weight(1f, fill = tall).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
                 val found = lookup
                 when {
-                    words > MAX_WORDS -> message(R.string.dictionary_too_long_title) {
-                        Text(pluralStringResource(R.plurals.dictionary_too_long, words, words))
-                    }
                     found == null -> item { Title(text) }
                     found.dictionary == null -> missing(text, found, declaredLanguage != null, onOpenDictionaries, onChoose = ::choose)
                     else -> {
@@ -287,8 +281,6 @@ private val LineKind.space
         else -> 4.dp
     }
 
-/** docs/03, §4: para una frase está «Otra app». */
-private const val MAX_WORDS = 3
 private const val PANEL_HEIGHT_FRACTION = 0.45f
 private const val PANEL_MAX_HEIGHT_FRACTION = 0.8f
 private const val LEVEL_INDENT = 16

@@ -53,11 +53,11 @@ class DictionaryStoreTest {
     @Test
     fun instalaBuscaCambiaYElimina() = runBlocking {
         val draft = store.draft(dictionary(date = "2026-05-01"))
-        assertEquals(listOf("Prueba", "en" to "en", 3), draft.run { listOf(name, languages, words) })
+        assertEquals(listOf("Prueba", "en" to "en", 4), draft.run { listOf(name, languages, words) })
         store.install(draft, "en")
         val first = store.dictionaries.first().single()
         assertEquals(listOf(first.id), installed)
-        assertEquals(listOf("Prueba", "en", "en", 3, "Autora\nLicencia & más", true, false), first.run { listOf(name, from, to, words, about, active, missing) })
+        assertEquals(listOf("Prueba", "en", "en", 4, "Autora\nLicencia & más", true, false), first.run { listOf(name, from, to, words, about, active, missing) })
         assertTrue(File(context.cacheDir, "dictionary").list().orEmpty().isEmpty())
         // Las dos entradas de «Dog» y su plural llevan a su contenido, primero la que está escrita igual.
         assertEquals(listOf("Dog: perro", "dog: can"), search(first, "«DOG,»"))
@@ -80,7 +80,7 @@ class DictionaryStoreTest {
         val notIntact = mapOf(
             // Una entrada que apunta fuera del archivo, una palabra de menos y una forma sin palabra.
             dictionary(entrySize = 5000) to DictionaryProblem.DAMAGED,
-            dictionary(count = 4) to DictionaryProblem.DAMAGED,
+            dictionary(count = 5) to DictionaryProblem.DAMAGED,
             dictionary(formOf = 9) to DictionaryProblem.DAMAGED,
         )
         notIntact.forEach { (uri, problem) ->
@@ -147,6 +147,15 @@ class DictionaryStoreTest {
     }
 
     @Test
+    fun ofreceUnaPalabraOUnaExpresionQueEste() = runBlocking {
+        // Sin diccionario: con una palabra se ofrece instalarlo; con una expresión no se sabe si está.
+        assertEquals(listOf(true, false), listOf("dog", "cat out of the bag").map { store.offers(it) })
+        store.install(store.draft(dictionary()), "en")
+        val texts = listOf("dog", "nada", "Cat  out\nof the bag,", "the cat", "the cat out of the bag", "…", "")
+        assertEquals(listOf(true, true, true, false, false, false, false), texts.map { store.offers(it) })
+    }
+
+    @Test
     fun recuerdaElIdiomaDeCadaLibro() = runBlocking {
         store.chooseLanguage("h1", "es")
         store.chooseLanguage("h2", "en")
@@ -157,9 +166,9 @@ class DictionaryStoreTest {
     private suspend fun search(dictionary: Dictionary, text: String): List<String>? =
         store.search(dictionary, text)?.map { "${it.word}: ${it.parts.single().text}" }
 
-    /** «Dog», «dog» y «cat», con «dogs» como forma de la primera; o [words] palabras inventadas. */
+    /** «Dog», «dog», «cat» y «cat out of the bag», con «dogs» como forma de la primera; o [words] palabras inventadas. */
     private fun dictionary(date: String = "2026-11-26", entrySize: Int = 4, count: Int? = null, formOf: Int = 0, words: Int = 0): Uri {
-        val entries = listOf("Dog" to "perro", "dog" to "can", "cat" to "gato") + List(words) { "w$it" to "x$it" }
+        val entries = listOf("Dog" to "perro", "dog" to "can", "cat" to "gato", "cat out of the bag" to "varias") + List(words) { "w$it" to "x$it" }
         val dict = entries.joinToString("") { it.second }.toByteArray()
         var offset = 0
         val idx = data {

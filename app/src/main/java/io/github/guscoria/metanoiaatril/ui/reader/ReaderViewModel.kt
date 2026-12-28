@@ -77,6 +77,7 @@ sealed interface ReaderUiState {
         val highlights: StateFlow<List<HighlightEntity>>,
         val tappedHighlight: StateFlow<TappedHighlight?>,
         val selectionArea: StateFlow<RectF?>,
+        val selectionText: StateFlow<String?>,
         val toc: List<TocEntry>,
         val language: Locale,
         /** El que dice el EPUB, para el diccionario; null si no lo dice. */
@@ -511,6 +512,7 @@ class ReaderViewModel @AssistedInject constructor(
                     highlights = openBook.highlights,
                     tappedHighlight = openBook.tappedHighlight,
                     selectionArea = openBook.selectionArea,
+                    selectionText = openBook.selectionText,
                     toc = result.publication.tableOfContents.toTocEntries(),
                     language = result.publication.speechLocale,
                     declaredLanguage = result.publication.metadata.language?.locale?.language?.ifEmpty { null }?.let(::languageCode),

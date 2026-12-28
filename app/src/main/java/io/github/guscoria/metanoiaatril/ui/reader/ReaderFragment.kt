@@ -319,13 +319,16 @@ class ReaderFragment : Fragment() {
                 launch {
                     book.selecting.collectLatest { selecting ->
                         book.selectionArea.value = null
+                        if (!selecting) book.selectionText.value = null
                         if (selecting) {
                             if (book.preferences.scroll == true) navigator.allowScrollWhileSelecting() else navigator.lockPageWhileSelecting()
                         }
                         // shortcut: Readium no avisa cuando se arrastran los tiradores, así que se pregunta cada
                         // 300 ms mientras hay selección; si algún día lo avisa, usar ese aviso.
                         while (selecting) {
-                            book.selectionArea.value = navigator.currentSelection()?.rect?.inWindow(navigator)
+                            val selection = navigator.currentSelection()
+                            book.selectionText.value = selection?.locator?.text?.highlight.orEmpty()
+                            book.selectionArea.value = selection?.rect?.inWindow(navigator)
                             delay(SELECTION_POLL_MS)
                         }
                     }

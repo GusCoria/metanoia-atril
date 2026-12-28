@@ -47,6 +47,9 @@ internal class DictionaryViewModel @Inject constructor(private val store: Dictio
         lookup.copy(entries = entries?.map { ShownEntry(it.word, entryLines(it.parts)) })
     }.flowOn(Dispatchers.Default)
 
+    /** Si se ofrece buscar [text]. */
+    suspend fun offers(text: String): Boolean = store.offers(text)
+
     /** Desde ahora, en [book] se busca en [language] (docs/13, D-10). */
     fun choose(book: String, language: String) {
         viewModelScope.launch { store.chooseLanguage(book, language) }

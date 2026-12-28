@@ -129,6 +129,13 @@ class DictionaryStore @Inject constructor(
         dataStore.edit { it[BOOK_LANGUAGES] = (bookLanguagesOf(it) + (book to language)).map { (hash, chosen) -> "$hash>$chosen" }.toSet() }
     }
 
+    /**
+     * Si «Diccionario» sale al seleccionar [text] (docs/13, D-17): una palabra, siempre; más, si la expresión está en alguno
+     * de los que se usan. Para una frase está «Otra app».
+     */
+    suspend fun offers(text: String): Boolean =
+        wordCount(text) == 1 || dictionaries.first().inUse().any { !search(it, text).isNullOrEmpty() }
+
     /** Las entradas de [text] en [dictionary]; null si su archivo no se puede leer. */
     suspend fun search(dictionary: Dictionary, text: String): List<DictionaryEntry>? = withContext(Dispatchers.IO) {
         val file = dictionaryFile(context, dictionary.id)

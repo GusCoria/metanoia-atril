@@ -445,6 +445,13 @@ Diccionario, etapa 3 (`13`): solo definiciones, en el idioma del libro. Hacen fa
 241. «Conseguir diccionarios» abre reader-dict.com en el navegador.
 242. Con un tema oscuro, en horizontal y con la letra grande, el panel y el menú del idioma se leen bien.
 
+## Cambios de los APK 0.3.47 y 0.3.48 (pasaron, usuario, 2026-12-28)
+«Diccionario» solo sale cuando sirve (`13`, D-17). Hacen falta los diccionarios de la prueba 234. Probar con la 0.3.48, que quita el límite de tres palabras. Se instala encima, sin borrar nada.
+243. Seleccionar una palabra: «Diccionario» sale siempre, aunque la palabra no esté.
+244. En un libro en inglés, alargar la selección hasta una expresión de dos o más palabras («of course», «as well as», «once upon a time»): sale el botón, y el panel da el significado de la expresión entera. En español, igual con «sin embargo» o «a pesar de».
+245. Seleccionar varias palabras que no formen una expresión, y luego una frase: el botón no sale y los otros seis quedan en dos filas de tres.
+246. Alargar y acortar la selección varias veces, también con una expresión partida entre dos líneas: el botón aparece y desaparece como toca, y los demás funcionan.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

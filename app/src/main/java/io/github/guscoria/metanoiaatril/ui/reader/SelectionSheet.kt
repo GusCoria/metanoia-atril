@@ -105,6 +105,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
@@ -164,12 +165,16 @@ internal fun SelectionLayer(
     val enclosingColor by produceState<Int?>(null, selecting, selectionArea) {
         value = if (selecting) viewModel.selectionHighlightColor() else null
     }
+    val dictionaries = hiltViewModel<DictionaryViewModel>()
+    val selectionText by state.selectionText.collectAsStateWithLifecycle()
+    // Sin saberlo (null), la hoja espera: si no, al salir cambiaría de seis botones a siete.
+    val offersDictionary by produceState<Boolean?>(null, selectionText) { value = selectionText?.let { dictionaries.offers(it) } }
     val tapped by state.tappedHighlight.collectAsStateWithLifecycle()
     val highlights by state.highlights.collectAsStateWithLifecycle()
     val highlight = highlights.firstOrNull { it.id == tapped?.id }
     BackHandler(enabled = highlight != null, onBack = viewModel::closeHighlight)
     Box(Modifier.fillMaxSize()) {
-        if (selecting && !dictionaryOpen) {
+        if (selecting && !dictionaryOpen && offersDictionary != null) {
             AnchoredPanel(selectionArea, hideWhileMoving = true) { onTop ->
                 SelectionSheet(
                     listOfNotNull(
@@ -180,7 +185,7 @@ internal fun SelectionLayer(
                                 lookedUp = it
                                 dictionaryOpen = true
                             }
-                        },
+                        }.takeIf { offersDictionary == true },
                         // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
                         SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
                         SheetAction(R.drawable.ic_highlight, R.string.selection_highlight, tint = lastColor) { viewModel.highlight() },

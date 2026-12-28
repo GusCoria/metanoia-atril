@@ -90,6 +90,9 @@ class OpenBook(
     /** Zona del texto seleccionado, en píxeles de la ventana: la hoja se coloca donde no la tape. */
     val selectionArea = MutableStateFlow<RectF?>(null)
 
+    /** El texto seleccionado; null hasta que se lee. */
+    val selectionText = MutableStateFlow<String?>(null)
+
     /** Progreso que muestra el pie del lector. */
     val progress = MutableStateFlow(ReadingProgress(totalProgression = initialLocator?.locations?.totalProgression ?: 0.0))
 }

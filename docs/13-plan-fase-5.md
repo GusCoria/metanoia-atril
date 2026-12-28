@@ -12,7 +12,7 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 | Origen | Desde un archivo tuyo. Atril no trae ni descarga diccionarios y sigue sin permiso de Internet | `03`, §3 |
 | Dónde se guarda | Copia dentro de Atril, con un índice SQLite. Sustituye a la ubicación elegible de RF-DIC-004 | `03`, §3 |
 | Varios diccionarios | Varios por par de idiomas, uno activo por par; no se mezclan resultados. *Cambia: D-9* | RF-DIC-006 |
-| Qué se busca | Hasta tres palabras. Para una frase, «Otra app», que ya existe | `03`, §4 |
+| Qué se busca | Hasta tres palabras. Para una frase, «Otra app», que ya existe. *Cambia: D-17, sin límite* | `03`, §4 |
 | El botón | «Diccionario», la séptima acción al seleccionar: filas de 4 y 3. Sin «Poner marca», 3 y 3 | `08`, M-3 |
 | El panel | Hoja inferior que se puede ampliar, sin perder la página ni la selección. No inventa definiciones | RF-DIC-007 |
 
@@ -31,7 +31,7 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 | D-1 | **Qué archivo se elige** | Un ZIP con el diccionario dentro. Con otro tipo, un aviso dice por qué no sirve. | Aceptar también `.tar.xz`: una biblioteca más (XZ for Java) y un lector de TAR, para diccionarios que, por fechas e idiomas, parecen en buena parte los mismos de WikDict. |
 | D-2 | **Idiomas** *(cambia: D-11)* | Atril los lee del nombre y los enseña antes de instalar; puedes cambiarlos. Si no los encuentra, los eliges tú. | Preguntarlos siempre. |
 | D-3 | **Plurales y conjugaciones** | Solo las que traiga el diccionario. Si la palabra no está, el panel lo dice y queda «Otra app». Con los de WikDict pasa con una de cada cinco palabras. | Que Atril probara la forma básica con reglas de inglés: **descartado por el usuario**, porque para eso ya está «Otra app». |
-| D-4 | **Más de tres palabras** | El botón sigue en su sitio y el panel ofrece «Otra app». Si apareciera y desapareciera, los demás botones se moverían al arrastrar la selección. | Ocultarlo. |
+| D-4 | **Más de tres palabras** *(cambia: D-17)* | El botón sigue en su sitio y el panel ofrece «Otra app». Si apareciera y desapareciera, los demás botones se moverían al arrastrar la selección. | Ocultarlo. |
 | D-5 | **Cuál se consulta** *(cambia: D-10)* | El activo del idioma del libro. Si hay más de uno (al español y al francés, por ejemplo), se cambia con botones en el panel, y Atril recuerda el último para ese idioma. También salen los demás, porque muchos EPUB dicen mal su idioma. | Elegirlo en Ajustes. |
 | D-6 | **Activar** *(cambia: D-9)* | Un círculo para elegir uno por par, en lugar de los interruptores de la maqueta anterior: siempre hay uno activo. Al eliminar el activo, pasa a serlo el más reciente del par. | Interruptores. |
 | D-7 | **Copias de seguridad** *(cambia: D-15)* | Solo la lista: nombre, idiomas y cuál está activo. Al restaurar en otro teléfono salen con «Falta el archivo» y se instalan otra vez. No quita los que ya haya. | Incluir los archivos: copias más grandes para algo que se vuelve a conseguir. |
@@ -61,6 +61,7 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 | 1 | **Instalar y administrar:** Ajustes › Diccionarios, con instalar, activar, cambiar por uno más nuevo, eliminar y la lista en las copias. Con diccionarios reales se mide cuánto tarda y cuánto ocupa. APK. |
 | 2 | **Consultar en el lector:** el botón, el panel y sus casos (no está, más de tres palabras, sin diccionario). APK. |
 | 3 | **Solo definiciones (hecha en la 0.3.46):** ver el final. APK. |
+| 3 b | **Cuándo sale «Diccionario» (hecha en la 0.3.48; pruebas 243 a 246 pasadas en el teléfono, usuario, 2026-12-28):** D-17, al final. APK. |
 | 4 (antes 3) | **Cierre:** Android 10 y 17, letra al 200 %, TalkBack, documentación, commit y, si lo apruebas, subirlo. |
 
 ### Etapa 1, hecha (0.3.44; pruebas 215 a 221 pasadas en el teléfono, usuario, 2026-12-27)
@@ -189,6 +190,22 @@ Va antes de programar las pantallas, porque puede cambiar cómo se guardan.
 - **RF-DIC-006:** por idioma en lugar de por par. Queda sin uso «permitir ambas direcciones».
 - **RF-DIC-007:** ya no se muestran «traducciones y equivalencias». El resto sigue: todos los sentidos, la categoría y los ejemplos que traiga el diccionario.
 - **RF-DIC-003:** se consulta el idioma de cada uno, no el par.
+
+## Cuándo sale «Diccionario» (D-17, aprobada por el usuario el 2026-12-28; 0.3.48)
+
+| Selección | Botón |
+|---|---|
+| Una palabra | Siempre: si no está, el panel lo dice; sin diccionario, ofrece instalar uno |
+| Dos o más | Solo si la expresión, o una forma suya, está en un diccionario en uso, de cualquier idioma: «give up», «gave up», «a pesar de», «once upon a time» |
+
+- **Cambia D-4.** El botón se dejaba fijo para que los demás no se movieran al ajustar la selección, pero la hoja ya se esconde mientras se arrastra.
+- **Vale cualquier idioma instalado** para no perder «Buscar en inglés» con una expresión inglesa en un libro en español.
+- **La hoja espera a saberlo** antes de salir, y sigue el texto seleccionado, no solo la zona que ocupa: una expresión partida entre dos líneas puede cambiar sin que cambie la zona.
+- El aviso «Hasta tres palabras» ya no existe. Los verbos separados («put it off») no se encuentran, por D-3.
+- **Sin límite de palabras.** La 0.3.47 aún tenía el de tres (`03`, §4); el usuario lo quitó el mismo día. Como el botón solo sale si la expresión está, el límite ya no evitaba nada y dejaba fuera 12 222 entradas en inglés y 1638 en español («dar el brazo a torcer»).
+- **Límite del diccionario:** de las expresiones largas en español casi no trae formas: están como en el diccionario («dar»), no siempre conjugadas («dio»).
+
+**Descartado por el usuario (2026-12-28):** incluir los diccionarios en la app. La licencia lo permite citando la fuente ([reader.dict](https://www.reader-dict.com/en)), pero el APK pasaría de 8 a unos 74 MB.
 
 ## Fuera de esta fase
 
