@@ -15,6 +15,7 @@ class RouteKeyTest {
             Route.VoiceSettings,
             Route.FontSettings,
             Route.AppFont,
+            Route.Dictionaries,
             Route.Backups,
             Route.Restore,
             Route.Trash,

@@ -1,7 +1,7 @@
 # Fase 5: diccionario sin conexión
 
 Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. Maqueta: `diseno/atril-aves.html`, sección «Diccionario».
-**Estado:** pantallas y decisiones D-1 a D-8 aprobadas (usuario, 2026-12-27). **D-3 vuelve a estar pendiente:** se aprobó con un dato mío equivocado (ver abajo).
+**Estado:** pantallas y decisiones D-1 a D-8 aprobadas (usuario, 2026-12-27). La D-3 se aprobó con un dato mío equivocado; con el dato corregido, el usuario la mantuvo el mismo día.
 
 ## Ya decidido
 
@@ -23,13 +23,13 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 - **No traen ejemplos.** Traen pronunciación, categoría, género, traducciones y una aclaración por sentido. El panel enseñará lo que cada diccionario tenga.
 - **El par de idiomas suele ir en el nombre** («en-es»), pero el formato no tiene un campo para él.
 
-## Decisiones (aprobadas, usuario, 2026-12-27, salvo D-3)
+## Decisiones (aprobadas, usuario, 2026-12-27)
 
 | # | Tema | Propuesta | Alternativa |
 |---|---|---|---|
 | D-1 | **Qué archivo se elige** | Un ZIP con el diccionario dentro. Con otro tipo, un aviso dice por qué no sirve. | Aceptar también `.tar.xz`: una biblioteca más (XZ for Java) y un lector de TAR, para diccionarios que, por fechas e idiomas, parecen en buena parte los mismos de WikDict. |
 | D-2 | **Idiomas** | Atril los lee del nombre y los enseña antes de instalar; puedes cambiarlos. Si no los encuentra, los eliges tú. | Preguntarlos siempre. |
-| D-3 | **Plurales y conjugaciones** (pendiente) | Aprobado: solo las que traiga el diccionario. Con los de WikDict eso deja sin resultado una de cada cinco palabras. **Propuesta nueva:** si la palabra no está, Atril prueba su forma básica con reglas de inglés y una lista corta de irregulares; solo la enseña si está en el diccionario, y dice «Buscaste «peeped»». | Dejarlo como se aprobó. |
+| D-3 | **Plurales y conjugaciones** | Solo las que traiga el diccionario. Si la palabra no está, el panel lo dice y queda «Otra app». Con los de WikDict pasa con una de cada cinco palabras. | Que Atril probara la forma básica con reglas de inglés: **descartado por el usuario**, porque para eso ya está «Otra app». |
 | D-4 | **Más de tres palabras** | El botón sigue en su sitio y el panel ofrece «Otra app». Si apareciera y desapareciera, los demás botones se moverían al arrastrar la selección. | Ocultarlo. |
 | D-5 | **Cuál se consulta** | El activo del idioma del libro. Si hay más de uno (al español y al francés, por ejemplo), se cambia con botones en el panel, y Atril recuerda el último para ese idioma. También salen los demás, porque muchos EPUB dicen mal su idioma. | Elegirlo en Ajustes. |
 | D-6 | **Activar** | Un círculo para elegir uno por par, en lugar de los interruptores de la maqueta anterior: siempre hay uno activo. Al eliminar el activo, pasa a serlo el más reciente del par. | Interruptores. |
@@ -60,6 +60,15 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 | 1 | **Instalar y administrar:** Ajustes › Diccionarios, con instalar, activar, cambiar por uno más nuevo, eliminar y la lista en las copias. Con diccionarios reales se mide cuánto tarda y cuánto ocupa. APK. |
 | 2 | **Consultar en el lector:** el botón, el panel y sus casos (no está, más de tres palabras, sin diccionario). APK. |
 | 3 | **Cierre:** Android 10 y 17, letra al 200 %, TalkBack, documentación, commit y, si lo apruebas, subirlo. |
+
+### Etapa 1, hecha (0.3.44; pruebas 215 a 221 pasadas en el teléfono, usuario, 2026-12-27)
+
+- `data/dictionary/`: `StarDict.kt` (extrae y lee el formato), `Dictionary.kt` (la lista: uno en uso por par, cambiar, unir con la de una copia) y `DictionaryStore.kt` (instala, elige y elimina). Pantalla: `DictionariesScreen.kt`.
+- Medido en el emulador de Android 10: el de inglés → español (68 702 palabras) se instala en unos 7,5 s, con avance y «Cancelar», y ocupa 21 MB; el de español → inglés ocupa 4,7 MB.
+- El nombre es el que trae el archivo («English-español FreeDict+WikDict dictionary»), más largo que el de la maqueta.
+- Restaurar una copia añade los diccionarios que falten y no cambia cuál se usa aquí. Deshacerla conserva los instalados después.
+- El límite de tamaño es el espacio libre: siempre deja 50 MB.
+- Los que terminan en `.tar.xz` y los ZIP con varios diccionarios no se abren; el aviso dice por qué.
 
 ## Fuera de esta fase
 

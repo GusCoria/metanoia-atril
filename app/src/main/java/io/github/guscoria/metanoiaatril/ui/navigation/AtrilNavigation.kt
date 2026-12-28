@@ -79,6 +79,8 @@ import io.github.guscoria.metanoiaatril.ui.settings.BackupReportScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupReportViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.BackupScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupViewModel
+import io.github.guscoria.metanoiaatril.ui.settings.DictionariesScreen
+import io.github.guscoria.metanoiaatril.ui.settings.DictionariesViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.FontsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.ReadingSettingsScreen
@@ -107,6 +109,9 @@ sealed interface Route {
 
     /** Ajustes > Letra > Letra de la app (docs/08, M-25). */
     data object AppFont : Route
+
+    /** Ajustes > Diccionarios (docs/13). */
+    data object Dictionaries : Route
 
     /** Ajustes > Lectura. */
     data object ReadingSettings : Route
@@ -158,6 +163,7 @@ internal fun Route.key(): String = when (this) {
     Route.VoiceSettings -> "voice"
     Route.FontSettings -> "fonts"
     Route.AppFont -> "app-font"
+    Route.Dictionaries -> "dictionaries"
     Route.ReadingSettings -> "reading"
     Route.AppSettings -> "app"
     Route.Backups -> "backups"
@@ -179,6 +185,7 @@ internal fun routeOf(key: String): Route {
         "voice" -> Route.VoiceSettings
         "fonts" -> Route.FontSettings
         "app-font" -> Route.AppFont
+        "dictionaries" -> Route.Dictionaries
         "reading" -> Route.ReadingSettings
         "app" -> Route.AppSettings
         "backups" -> Route.Backups
@@ -374,6 +381,7 @@ private fun Screens(
                     onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
                     onOpenFonts = dropUnlessResumed { open(Route.FontSettings) },
                     onOpenReading = dropUnlessResumed { open(Route.ReadingSettings) },
+                    onOpenDictionaries = dropUnlessResumed { open(Route.Dictionaries) },
                     onOpenBackups = dropUnlessResumed { open(Route.Backups) },
                     onOpenApp = dropUnlessResumed { open(Route.AppSettings) },
                 )
@@ -390,6 +398,9 @@ private fun Screens(
             }
             entry<Route.AppFont> {
                 AppFontScreen(hiltViewModel<FontsViewModel>(), onBack = dropUnlessResumed { back() })
+            }
+            entry<Route.Dictionaries> {
+                DictionariesScreen(hiltViewModel<DictionariesViewModel>(), onBack = dropUnlessResumed { back() })
             }
             entry<Route.ReadingSettings> {
                 ReadingSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })

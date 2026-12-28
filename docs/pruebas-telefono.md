@@ -408,6 +408,16 @@ Corrigen los cinco fallos menores encontrados al probar en Android 10: cuatro en
 213. En horizontal, con los tres botones de Android si el teléfono los usa: el nombre del capítulo se lee entero en la cabecera, girando a un lado y al otro.
 214. Cerrar Atril del todo y abrirla tres o cuatro veces: la pantalla de inicio se quita sola, como siempre. El fallo corregido solo se ha visto en Android 10.
 
+## Cambios del APK 0.3.44 (pasaron, usuario, 2026-12-27)
+Diccionario, etapa 1 (`13`): instalar y administrar. Todavía no se consulta desde el lector: eso es la etapa 2. Se instala encima, sin borrar nada.
+215. Ajustes > Diccionarios > «Conseguir diccionarios»: abre wikdict.com en el navegador. Descargar en ZIP el StarDict de inglés → español y el de español → inglés.
+216. «Instalar» y elegir uno: propone bien los idiomas. Al terminar sale en su par con el círculo marcado, y en Ajustes se lee «Inglés → Español». Fijarse en cuánto tarda.
+217. Instalar el otro: cada par lleva su título. Tocar los tres puntos: autor, licencia, palabras y tamaño.
+218. Instalar otra vez uno de los dos: avisa de que ya lo tienes. Con «Cancelar» no cambia nada; con «Cambiar» sigue habiendo uno solo.
+219. Elegir un archivo que no sirva (un EPUB o una foto): dice por qué y no instala nada.
+220. Eliminar uno: pide confirmación y desaparece de la lista. El ZIP sigue en Descargas.
+221. Crear una copia, eliminar un diccionario y restaurar la copia con «Ajustes» encendido: vuelve a la lista con «Falta el archivo». Tocarlo e instalarlo otra vez.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

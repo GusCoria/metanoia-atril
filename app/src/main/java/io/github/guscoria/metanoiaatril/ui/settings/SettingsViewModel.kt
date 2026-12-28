@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.backup.BackupStore
+import io.github.guscoria.metanoiaatril.data.dictionary.Dictionary
+import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
@@ -21,6 +23,7 @@ class SettingsViewModel @Inject constructor(
     private val readerSettings: ReaderSettingsRepository,
     private val ttsController: TtsController,
     backupStore: BackupStore,
+    dictionaryStore: DictionaryStore,
 ) : ViewModel() {
 
     /** null hasta leer el guardado. */
@@ -70,6 +73,10 @@ class SettingsViewModel @Inject constructor(
 
     /** null hasta leer la carpeta. */
     val backups: StateFlow<BackupFolder?> = backupStore.folder
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** null hasta leer la lista. */
+    val dictionaries: StateFlow<List<Dictionary>?> = dictionaryStore.dictionaries
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     fun setTheme(theme: ReaderTheme) {

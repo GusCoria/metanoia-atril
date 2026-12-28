@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
+import io.github.guscoria.metanoiaatril.data.dictionary.Dictionary
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.folder.FolderDialog
@@ -54,7 +55,7 @@ import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto, voces, letras, cronómetro de lectura, carpeta de Atril (docs/11), copias de seguridad y app. Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, voces, letras, cronómetro de lectura, carpeta de Atril (docs/11), diccionarios (docs/13), copias de seguridad y app. Los de lectura siguen en el panel «Aa». */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -62,11 +63,13 @@ fun SettingsScreen(
     onOpenVoices: () -> Unit,
     onOpenFonts: () -> Unit,
     onOpenReading: () -> Unit,
+    onOpenDictionaries: () -> Unit,
     onOpenBackups: () -> Unit,
     onOpenApp: () -> Unit,
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val backups by viewModel.backups.collectAsStateWithLifecycle()
+    val dictionaries by viewModel.dictionaries.collectAsStateWithLifecycle()
     var showFolder by rememberSaveable { mutableStateOf(false) }
     val openFolder = rememberWithFolder { showFolder = true }
 
@@ -77,6 +80,7 @@ fun SettingsScreen(
             SettingsEntry(R.drawable.ic_font, R.string.settings_fonts, stringResource(R.string.settings_fonts_detail), onOpenFonts)
             SettingsEntry(R.drawable.ic_timer, R.string.settings_reading, stringResource(R.string.settings_reading_detail), onOpenReading)
             SettingsEntry(R.drawable.ic_collections, R.string.folder_title, backups?.folderSummary(), openFolder)
+            SettingsEntry(R.drawable.ic_book, R.string.dictionaries_title, dictionaries?.summary(), onOpenDictionaries)
             SettingsEntry(R.drawable.ic_backup, R.string.backup_title, backups?.summary(), onOpenBackups)
             SettingsEntry(R.drawable.ic_grid, R.string.settings_app, stringResource(R.string.settings_app_detail), onOpenApp)
         }
@@ -84,6 +88,11 @@ fun SettingsScreen(
 
     backups?.uri?.takeIf { showFolder }?.let { FolderDialog(it, onDismiss = { showFolder = false }) }
 }
+
+/** Los pares de idiomas en los que se puede buscar. */
+@Composable
+private fun List<Dictionary>.summary(): String =
+    filter { it.active && !it.missing }.map { it.pairName() }.sorted().joinToString(", ").ifEmpty { stringResource(R.string.dictionaries_none) }
 
 /** Una fila de Ajustes. Sin [onClick] solo informa. */
 @Composable

@@ -335,6 +335,51 @@
     <string name="settings_sum_listening">Sumar la voz al tiempo leído</string>
     <string name="settings_sum_listening_detail">Cuando está apagado se cuentan aparte</string>
     <string name="settings_clock_note">Lo que no se cuenta tampoco entra en las estadísticas ni en las metas.</string>
+
+    <!-- Ajustes > Diccionarios -->
+    <string name="dictionaries_title">Diccionarios</string>
+    <string name="dictionaries_none">Ninguno instalado</string>
+    <string name="dictionaries_empty_title">Aún no tienes diccionarios</string>
+    <string name="dictionaries_empty_body">Instala uno desde un archivo ZIP en formato StarDict. Después funciona sin conexión.</string>
+    <string name="dictionaries_install">Instalar</string>
+    <string name="dictionaries_get">Conseguir diccionarios</string>
+    <string name="dictionaries_get_detail">wikdict.com, en tu navegador</string>
+    <string name="dictionaries_no_browser">No hay ningún navegador para abrir wikdict.com</string>
+    <string name="dictionaries_missing">Falta el archivo. Toca para instalarlo</string>
+    <string name="dictionaries_options">Opciones de %1$s</string>
+    <string name="dictionaries_delete">Eliminar</string>
+    <string name="dictionaries_delete_detail">Se borra de Atril, no de tu teléfono</string>
+    <string name="dictionaries_delete_title">¿Eliminar el diccionario?</string>
+    <string name="dictionaries_delete_body">%1$s se borrará de Atril. Podrás instalarlo otra vez desde su archivo.</string>
+    <string name="dictionaries_reading">Leyendo el archivo</string>
+    <string name="dictionaries_install_title">Instalar diccionario</string>
+    <string name="dictionaries_install_size">%1$s · ocupará cerca de %2$s</string>
+    <plurals name="dictionaries_words">
+        <item quantity="one">%1$s palabra</item>
+        <item quantity="many">%1$s palabras</item>
+        <item quantity="other">%1$s palabras</item>
+    </plurals>
+    <string name="dictionaries_from">Del</string>
+    <string name="dictionaries_to">Al</string>
+    <string name="dictionaries_choose">Elegir</string>
+    <string name="dictionaries_choose_language">Elige el idioma</string>
+    <string name="dictionaries_languages_check">Comprueba los idiomas antes de seguir.</string>
+    <string name="dictionaries_languages_missing">El archivo no dice los idiomas. Elígelos para seguir.</string>
+    <string name="dictionaries_installing">Instalando</string>
+    <string name="dictionaries_progress">%1$s de %2$s palabras</string>
+    <string name="dictionaries_replace_title">Ya tienes este diccionario</string>
+    <string name="dictionaries_replace">%1$s se cambiará por el del archivo que elegiste.</string>
+    <string name="dictionaries_replace_dates">%1$s, de %2$s, se cambiará por el de %3$s.</string>
+    <string name="dictionaries_replace_confirm">Cambiar</string>
+    <string name="dictionaries_failed_title">No se pudo instalar</string>
+    <string name="dictionaries_failed_not_zip">El archivo no es un ZIP, y Atril solo abre diccionarios en ZIP. Busca el mismo en ese formato.</string>
+    <string name="dictionaries_failed_not_stardict">El archivo no trae un diccionario StarDict completo: debe llevar un archivo .ifo, un .idx y un .dict.</string>
+    <string name="dictionaries_failed_several">El ZIP trae varios diccionarios. Atril los instala de uno en uno, cada uno en su ZIP.</string>
+    <string name="dictionaries_failed_damaged">El archivo está dañado o incompleto. Consíguelo otra vez.</string>
+    <string name="dictionaries_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
+    <string name="dictionaries_failed_other">No se pudo leer el archivo. Comprueba que siga en su sitio y vuelve a intentarlo.</string>
+
+    <!-- Ajustes > App -->
     <string name="settings_app">App</string>
     <string name="settings_app_detail">Sonidos y marca de lectura</string>
     <string name="settings_touch_sounds">Sonidos al tocar</string>

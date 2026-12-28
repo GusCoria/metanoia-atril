@@ -31,6 +31,10 @@ import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
 import io.github.guscoria.metanoiaatril.data.db.toVersion
+import io.github.guscoria.metanoiaatril.data.dictionary.Dictionary
+import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.DICTIONARIES
+import io.github.guscoria.metanoiaatril.data.dictionary.dictionariesOf
+import io.github.guscoria.metanoiaatril.data.dictionary.toJson
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
@@ -40,6 +44,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
 import java.time.LocalDateTime
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -252,6 +257,28 @@ class BackupRestoreTest {
 
         assertEquals(RestoreNotice.Undone, new.undo())
         assertEquals(listOf(book("h1", "Niebla", 0.0).copy(id = restored.id)), new.dao.read().books)
+    }
+
+    @Test
+    fun losDiccionariosDeLaCopiaSeAnadenALosDeAqui() = runBlocking {
+        fun dictionary(name: String, active: Boolean) = Dictionary(UUID.randomUUID().toString(), name, "en", "es", "", 1, 1, "", active)
+        suspend fun Phone.has(vararg dictionaries: Dictionary) = store.edit { it[DICTIONARIES] = dictionaries.toList().toJson() }
+        suspend fun Phone.list() = dictionariesOf(store.data.first()[DICTIONARIES]).map { it.name to it.active }
+        old.fill()
+        old.has(dictionary("Mismo", active = false), dictionary("De la copia", active = true))
+        old.archive.write(zip)
+        val mine = dictionary("Mismo", active = true)
+        new.has(mine)
+
+        assertEquals(RestoreNotice.Restored(unavailable = 1), new.apply(requireNotNull(new.open()), settings = true))
+        assertEquals(listOf("Mismo" to true, "De la copia" to false), new.list())
+
+        // Uno instalado después de restaurar, con su archivo, se queda al deshacer; el que trajo la copia, no.
+        val later = dictionary("Posterior", active = false)
+        new.file("dictionaries/${later.id}").writeText("x")
+        new.has(mine, dictionary("De la copia", active = false), later)
+        assertEquals(RestoreNotice.Undone, new.undo())
+        assertEquals(listOf("Mismo" to true, "Posterior" to false), new.list())
     }
 
     @Test

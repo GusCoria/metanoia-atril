@@ -20,6 +20,11 @@ import io.github.guscoria.metanoiaatril.data.book.epubFileName
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
+import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.DICTIONARIES
+import io.github.guscoria.metanoiaatril.data.dictionary.dictionariesOf
+import io.github.guscoria.metanoiaatril.data.dictionary.toJson
+import io.github.guscoria.metanoiaatril.data.dictionary.union
+import io.github.guscoria.metanoiaatril.data.dictionary.withFiles
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.font.fontExtension
 import io.github.guscoria.metanoiaatril.data.font.fontsDir
@@ -217,7 +222,13 @@ class BackupRestore @Inject constructor(
                 merged.retagged.chunked(500).forEach { database.tagDao().clearNotes(it) }
                 val collections = merged.rows.collections.map { it.copy(coverPath = it.coverPath?.let { path -> addCover(File(path), added) }) }
                 dao.write(merged.rows.copy(collections = collections))
-                if (withSettings) dataStore.edit { it += backup.settings }
+                if (withSettings) {
+                    dataStore.edit { now ->
+                        val installed = dictionariesOf(now[DICTIONARIES])
+                        now += backup.settings
+                        if (installed.isNotEmpty()) now[DICTIONARIES] = installed.union(dictionariesOf(backup.settings[DICTIONARIES])).toJson()
+                    }
+                }
                 readerSettings.update { restoredReaderSettings(here, backup.readerSettings, fontIds, withSettings) }
             }
         }
@@ -309,8 +320,11 @@ class BackupRestore @Inject constructor(
                 val dao = database.backupDao()
                 dao.replaceWith(before.copy(books = booksAfterUndo(before.books, dao.books())))
                 dataStore.edit { now ->
+                    // Los diccionarios instalados después se quedan, como los libros.
+                    val installed = dictionariesOf(now[DICTIONARIES]).withFiles(context).filter { !it.missing }
                     now.asMap().keys.filter { it !in BackupArchive.DEVICE_ONLY }.forEach { now.remove(it) }
                     now += settings
+                    if (installed.isNotEmpty()) now[DICTIONARIES] = dictionariesOf(settings[DICTIONARIES]).union(installed).toJson()
                 }
             }
         }
@@ -371,6 +385,7 @@ class BackupRestore @Inject constructor(
         val store = Fixed(settings)
         LibrarySettings(store).run { grid.first(); sort.first() }
         HighlightRepository(database.highlightDao(), store).lastColor.first()
+        dictionariesOf(settings[DICTIONARIES])
         val here = database.backupDao().read()
         return OpenedBackup(
             createdAt = createdAt,

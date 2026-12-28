@@ -87,7 +87,7 @@ Con copias de **solo datos**, pesan poco: las cadenas incrementales dejan de jus
 | Segundo plano | WorkManager | Copias y limpieza de papelera |
 | TTS | `TextToSpeech` de Android vía Readium, sesión Media3 | Sin costo |
 | Editor de notas | compose-rich-editor, **detrás de una interfaz propia** | Aún en versión rc; sustituible sin tocar el resto |
-| Diccionarios | StarDict (biblioteca existente) + parser DSL propio | |
+| Diccionarios | StarDict + DSL, con lectores propios | La biblioteca encontrada es GPL-3 (`13`) |
 | DI | Hilt | |
 | Red | **Ninguna** (sin permiso INTERNET) | Se retiran Retrofit/OkHttp |
 
