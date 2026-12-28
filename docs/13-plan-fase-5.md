@@ -1,0 +1,70 @@
+# Fase 5: diccionario sin conexión
+
+Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. Maqueta: `diseno/atril-aves.html`, sección «Diccionario».
+**Estado:** pantallas y decisiones D-1 a D-8 aprobadas (usuario, 2026-12-27). **D-3 vuelve a estar pendiente:** se aprobó con un dato mío equivocado (ver abajo).
+
+## Ya decidido
+
+| Tema | Decisión | Dónde |
+|---|---|---|
+| Formato | StarDict ahora; DSL en la Fase 8 | `03`, §3 y §8 |
+| Origen | Desde un archivo tuyo. Atril no trae ni descarga diccionarios y sigue sin permiso de Internet | `03`, §3 |
+| Dónde se guarda | Copia dentro de Atril, con un índice SQLite. Sustituye a la ubicación elegible de RF-DIC-004 | `03`, §3 |
+| Varios diccionarios | Varios por par de idiomas, uno activo por par; no se mezclan resultados | RF-DIC-006 |
+| Qué se busca | Hasta tres palabras. Para una frase, «Otra app», que ya existe | `03`, §4 |
+| El botón | «Diccionario», la séptima acción al seleccionar: filas de 4 y 3. Sin «Poner marca», 3 y 3 | `08`, M-3 |
+| El panel | Hoja inferior que se puede ampliar, sin perder la página ni la selección. No inventa definiciones | RF-DIC-007 |
+
+## Lo que encontré al preparar el plan
+
+- **Hay diccionarios en ZIP listos para usar.** WikDict publica en su página StarDict en ZIP, gratis y con licencia CC BY-SA: inglés → español (4 MB), español → inglés (1 MB) y otros 41 con español en uno u otro sentido, renovados en noviembre de 2026.
+- **FreeDict los publica solo en `.tar.xz`**, que Android no sabe abrir por sí mismo. Inglés → español tiene 68 800 palabras.
+- **Los de WikDict no traen plurales ni conjugaciones** (comprobado con los archivos reales, 2026-12-27). Lo había leído en el código de su generador, pero el publicado no lleva archivo de sinónimos: «houses», «was» o «children» no están. En dos párrafos de *Alicia*, 28 de 134 palabras distintas se quedan sin resultado; unas reglas sencillas de inglés recuperan 15, y las otras son irregulares (was, had, took, feet) o compuestas.
+- **No traen ejemplos.** Traen pronunciación, categoría, género, traducciones y una aclaración por sentido. El panel enseñará lo que cada diccionario tenga.
+- **El par de idiomas suele ir en el nombre** («en-es»), pero el formato no tiene un campo para él.
+
+## Decisiones (aprobadas, usuario, 2026-12-27, salvo D-3)
+
+| # | Tema | Propuesta | Alternativa |
+|---|---|---|---|
+| D-1 | **Qué archivo se elige** | Un ZIP con el diccionario dentro. Con otro tipo, un aviso dice por qué no sirve. | Aceptar también `.tar.xz`: una biblioteca más (XZ for Java) y un lector de TAR, para diccionarios que, por fechas e idiomas, parecen en buena parte los mismos de WikDict. |
+| D-2 | **Idiomas** | Atril los lee del nombre y los enseña antes de instalar; puedes cambiarlos. Si no los encuentra, los eliges tú. | Preguntarlos siempre. |
+| D-3 | **Plurales y conjugaciones** (pendiente) | Aprobado: solo las que traiga el diccionario. Con los de WikDict eso deja sin resultado una de cada cinco palabras. **Propuesta nueva:** si la palabra no está, Atril prueba su forma básica con reglas de inglés y una lista corta de irregulares; solo la enseña si está en el diccionario, y dice «Buscaste «peeped»». | Dejarlo como se aprobó. |
+| D-4 | **Más de tres palabras** | El botón sigue en su sitio y el panel ofrece «Otra app». Si apareciera y desapareciera, los demás botones se moverían al arrastrar la selección. | Ocultarlo. |
+| D-5 | **Cuál se consulta** | El activo del idioma del libro. Si hay más de uno (al español y al francés, por ejemplo), se cambia con botones en el panel, y Atril recuerda el último para ese idioma. También salen los demás, porque muchos EPUB dicen mal su idioma. | Elegirlo en Ajustes. |
+| D-6 | **Activar** | Un círculo para elegir uno por par, en lugar de los interruptores de la maqueta anterior: siempre hay uno activo. Al eliminar el activo, pasa a serlo el más reciente del par. | Interruptores. |
+| D-7 | **Copias de seguridad** | Solo la lista: nombre, idiomas y cuál está activo. Al restaurar en otro teléfono salen con «Falta el archivo» y se instalan otra vez. No quita los que ya haya. | Incluir los archivos: copias más grandes para algo que se vuelve a conseguir. |
+| D-8 | **Dónde conseguirlos** | Una fila que abre wikdict.com en el navegador, como los enlaces de «Contacto». Atril sigue sin Internet. | No mencionar ninguna página. |
+
+**Para probar** se descargaron, con permiso del usuario (2026-12-27), los de WikDict inglés → español (68 702 entradas) y español → inglés (22 129). No entran en el repositorio ni en la app.
+
+## Diferencias con la especificación
+
+- **RF-DIC-006, «ambas direcciones»:** un archivo StarDict solo se busca en un sentido. Para inglés ↔ español se instalan dos.
+- **RF-DIC-003, «Actualizar»:** es instalar un archivo más nuevo. Si ya hay uno con el mismo nombre e idiomas, pregunta si lo cambia.
+- **RF-DIC-005, dañado:** se comprueba al instalar y, si más tarde no se puede leer, sale como «Falta el archivo», con su registro.
+
+## Cómo se hará
+
+- **Lector de StarDict propio,** sin biblioteca nueva. `03`, §6 contaba con una existente; la que encontré para Java, `stardict4j`, es GPL-3 y obligaría a publicar Atril con esa licencia. El formato son tres o cuatro archivos sencillos, y ZIP y gzip ya los trae Java.
+- **Un archivo SQLite por diccionario,** en `files/dictionaries/`, aparte de la base de Atril. Así no hay migración, las copias de seguridad no crecen y eliminar un diccionario es borrar un archivo. La lista y el activo van en los ajustes.
+- **Al instalar:** comprueba el espacio, copia, lee y verifica que el número de palabras y los tamaños sean los que declara. Se escribe en un archivo temporal y solo al final recibe su nombre: cancelar o fallar no deja nada a medias.
+- **El ZIP no es fiable:** no se usan sus rutas, se limita lo que puede ocupar y del contenido solo se conserva el formato básico (negrita, cursiva, listas). Sin imágenes, enlaces ni código.
+- **Al buscar:** sin distinguir mayúsculas, sin los signos de alrededor («peeped,») y con el mismo apóstrofo. Los acentos sí cuentan. Se enseñan todas las entradas con esa palabra.
+- **El panel** es la hoja que ya usa el lector (`ReaderSheet`), lateral en horizontal, con la garza.
+
+## Etapas
+
+| Etapa | Contenido |
+|---|---|
+| 1 | **Instalar y administrar:** Ajustes › Diccionarios, con instalar, activar, cambiar por uno más nuevo, eliminar y la lista en las copias. Con diccionarios reales se mide cuánto tarda y cuánto ocupa. APK. |
+| 2 | **Consultar en el lector:** el botón, el panel y sus casos (no está, más de tres palabras, sin diccionario). APK. |
+| 3 | **Cierre:** Android 10 y 17, letra al 200 %, TalkBack, documentación, commit y, si lo apruebas, subirlo. |
+
+## Fuera de esta fase
+
+DSL (Fase 8), sonidos e imágenes de un diccionario, buscar una palabra a mano desde Ajustes, guardar palabras y crear una nota con la definición. Nada de esto está pedido.
+
+## Fuentes
+
+[Formato StarDict](https://stardict-4.sourceforge.net/StarDictFileFormat) · [Descargas de WikDict](https://www.wikdict.com/page/download) y [su generador](https://github.com/karlb/wikdict-gen) · [Descargas de FreeDict](https://freedict.org/downloads/) · [stardict4j](https://github.com/eb4j/stardict4j)
