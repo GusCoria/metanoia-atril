@@ -4,7 +4,7 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), etapa 1 de 3.** APK actual: 0.3.44. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), etapas 1 y 2 de 3.** APK actual: 0.3.45. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
@@ -74,7 +74,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 | AGP / Gradle | 9.2.1 / 9.4.1 | Mínimos documentados: Gradle 9.4.1, JDK 17, Build Tools 36.0.0. 9.2.1 corrige un fallo de R8 de la 9.2.0. |
 | Kotlin | Integrado en AGP 9 (2.3.10) | No se aplica `kotlin-android`. La versión del plugin Compose en el catálogo debe coincidir. |
 | KSP / Hilt | 2.3.9 / 2.61 | AGP 9 exige KSP ≥ 2.3.6 y Hilt ≥ 2.59.2. Hilt 2.61 porque Readium 3.4.0 está compilado con Kotlin 2.4 y el procesador de Hilt 2.59.2 solo lee metadatos hasta 2.3. |
-| Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator, navigator-media-tts), Room, DataStore, lifecycle, Navigation 3, fragment-compose, Media3 (session) y desugaring | Aprobadas en su fase (`docs/05`, `docs/07`). Versiones: `gradle/libs.versions.toml`. WorkManager, en su fase. |
+| Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator, navigator-media-tts), Room, DataStore, lifecycle, Navigation 3, fragment-compose, Media3 (session), jsoup (la versión que ya trae Readium) y desugaring | Aprobadas en su fase (`docs/05`, `docs/07`, `docs/13`). Versiones: `gradle/libs.versions.toml`. WorkManager, en su fase. |
 | Permisos | Solo los de leer en voz alta en segundo plano: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` y `POST_NOTIFICATIONS` (`docs/07`). Sin `INTERNET` ni acceso global a los archivos | Privacidad y funcionamiento local. `ACCESS_NETWORK_STATE`, que añade Media3 vía Readium, se elimina en el manifiesto con `tools:node="remove"`. |
 | `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
 | Icono | Cuervo sobre un libro | Diseño aprobado (`docs/08-diseno.md`). |

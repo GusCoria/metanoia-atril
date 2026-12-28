@@ -16,11 +16,15 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,10 +79,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -90,7 +98,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
@@ -98,6 +112,7 @@ import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
+import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -109,11 +124,16 @@ internal fun SelectionLayer(
     selecting: Boolean,
     showMark: Boolean,
     onOpenNote: (String) -> Unit,
+    onOpenDictionaries: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val lastColor by viewModel.lastHighlightColor.collectAsStateWithLifecycle()
+    // El texto que se consulta en el diccionario. Al cerrar el panel, la selección sigue con sus acciones.
+    var lookedUp by remember { mutableStateOf("") }
+    var dictionaryOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(selecting) { if (!selecting) dictionaryOpen = false }
     BackHandler(enabled = selecting, onBack = viewModel::clearSelection)
 
     fun withText(asQuote: Boolean, action: (String) -> Unit) {
@@ -130,7 +150,13 @@ internal fun SelectionLayer(
     var choosing by remember { mutableStateOf<Pair<String, List<ResolveInfo>>?>(null) }
     fun chooseApp(text: String) {
         val apps = context.processTextApps()
-        if (apps.isEmpty()) viewModel.showNotice(ReaderNotice.NoOtherApp) else choosing = text to apps
+        if (apps.isEmpty()) {
+            // El panel del diccionario taparía el aviso.
+            dictionaryOpen = false
+            viewModel.showNotice(ReaderNotice.NoOtherApp)
+        } else {
+            choosing = text to apps
+        }
     }
 
     val selectionArea by state.selectionArea.collectAsStateWithLifecycle()
@@ -143,12 +169,18 @@ internal fun SelectionLayer(
     val highlight = highlights.firstOrNull { it.id == tapped?.id }
     BackHandler(enabled = highlight != null, onBack = viewModel::closeHighlight)
     Box(Modifier.fillMaxSize()) {
-        if (selecting) {
+        if (selecting && !dictionaryOpen) {
             AnchoredPanel(selectionArea, hideWhileMoving = true) { onTop ->
                 SelectionSheet(
                     listOfNotNull(
                         SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
                         SheetAction(R.drawable.ic_quote, R.string.selection_copy_quote) { withText(asQuote = true, ::copy) },
+                        SheetAction(R.drawable.ic_book, R.string.selection_dictionary) {
+                            withText(asQuote = false) {
+                                lookedUp = it
+                                dictionaryOpen = true
+                            }
+                        },
                         // La selección se conserva: al volver de la otra app sigue marcada (RF-SEL-001).
                         SheetAction(R.drawable.ic_share, R.string.selection_other_app) { withText(asQuote = false, ::chooseApp) },
                         SheetAction(R.drawable.ic_highlight, R.string.selection_highlight, tint = lastColor) { viewModel.highlight() },
@@ -179,6 +211,16 @@ internal fun SelectionLayer(
     }
     val pendingNote by viewModel.pendingNote.collectAsStateWithLifecycle()
     pendingNote?.let { NoteTitleDialog(it.suggestedTitle, onSave = viewModel::saveNote, onDismiss = viewModel::cancelNote) }
+    PanelWindow(dictionaryOpen, onDismiss = { dictionaryOpen = false }) { side ->
+        DictionaryPanel(
+            lookedUp,
+            state.language.language,
+            side,
+            onOtherApp = { chooseApp(lookedUp) },
+            onOpenDictionaries = onOpenDictionaries,
+            onDismiss = { dictionaryOpen = false },
+        )
+    }
     choosing?.let { (text, apps) ->
         AppChooser(apps, onChosen = { app -> choosing = null; context.sendToApp(app, text) }, onDismiss = { choosing = null })
     }
@@ -247,9 +289,12 @@ private class SheetAction(
 @Composable
 private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @Composable () -> Unit) {
     val corners = if (onTop) RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    // En dos filas, como en la maqueta; en horizontal taparía media página.
+    // En dos filas, como en la maqueta (siete acciones: cuatro y tres); en horizontal taparía media página.
     val window = LocalWindowInfo.current.containerSize
-    val columns = if (window.width > window.height) actions.size else minOf(actions.size, 3)
+    val wanted = if (window.width > window.height) actions.size else if (actions.size > 6) 4 else minOf(actions.size, 3)
+    // Con letra grande, menos columnas: las etiquetas de una palabra se partían.
+    val fitting = with(LocalDensity.current) { window.width.toDp() } / (ACTION_MIN_WIDTH * textScale())
+    val columns = wanted.coerceAtMost(fitting.toInt().coerceAtLeast(2))
     Surface(
         Modifier.fillMaxWidth(),
         shape = corners,
@@ -261,7 +306,7 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
         Column(Modifier.windowInsetsPadding(bars).padding(horizontal = 16.dp, vertical = 8.dp)) {
             actions.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
-                    row.forEach { action -> SheetButton(action, Modifier.weight(1f)) }
+                    row.forEach { action -> SheetButton(action, beside = columns == 2, Modifier.weight(1f)) }
                     // Para que la última fila conserve las columnas.
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -273,30 +318,38 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
 }
 
 @Composable
-private fun SheetButton(action: SheetAction, modifier: Modifier) {
-    Column(
-        modifier.clickable(role = Role.Button, onClick = action.onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            Icon(painterResource(action.icon), contentDescription = null)
-            action.tint?.let { color ->
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 4.dp, y = 2.dp)
-                        .size(10.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                        .background(Color(color), CircleShape),
-                )
-            }
+private fun SheetButton(action: SheetAction, beside: Boolean, modifier: Modifier) {
+    val button = modifier.clickable(role = Role.Button, onClick = action.onClick).padding(vertical = 12.dp, horizontal = 4.dp)
+    val label = stringResource(action.label)
+    val style = MaterialTheme.typography.bodyMedium
+    if (beside) {
+        // Con letra grande: debajo del icono, la hoja crecía hasta tapar la selección.
+        Row(button, verticalAlignment = Alignment.CenterVertically) {
+            SheetIcon(action)
+            Text(label, Modifier.padding(start = 8.dp), style = style)
         }
-        Text(
-            stringResource(action.label),
-            Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
+    } else {
+        Column(button, horizontalAlignment = Alignment.CenterHorizontally) {
+            SheetIcon(action)
+            Text(label, Modifier.padding(top = 8.dp), style = style, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun SheetIcon(action: SheetAction) {
+    Box {
+        Icon(painterResource(action.icon), contentDescription = null)
+        action.tint?.let { color ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 4.dp, y = 2.dp)
+                    .size(10.dp)
+                    .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape)
+                    .background(Color(color), CircleShape),
+            )
+        }
     }
 }
 
@@ -462,6 +515,45 @@ private fun AnchoredPanel(area: RectF?, hideWhileMoving: Boolean = false, conten
 }
 
 private const val SETTLE_MS = 500L
+
+/** Lo que ocupa «Diccionario», la palabra más larga, con letra normal. */
+private val ACTION_MIN_WIDTH = 86.dp
+
+/**
+ * Un panel del lector en su propia ventana, para que quede por encima de los tiradores de la selección, que Android dibuja en
+ * las suyas. Como en los demás, un toque fuera lo cierra; la página y la selección no se mueven.
+ */
+@Composable
+private fun PanelWindow(open: Boolean, onDismiss: () -> Unit, content: @Composable (side: Boolean) -> Unit) {
+    val shown = remember { MutableTransitionState(false) }.apply { targetState = open }
+    if (!shown.currentState && !shown.targetState) return
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                window.setDimAmount(0f)
+                // Siguen ocultas, como en el libro mientras se selecciona (S-8).
+                WindowCompat.getInsetsController(window, view).run {
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    hide(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+            onDispose {}
+        }
+        // En horizontal, a la derecha y con toda la altura (S-6).
+        val size = LocalWindowInfo.current.containerSize
+        val side = size.width > size.height
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } })
+            AnimatedVisibility(
+                shown,
+                enter = if (side) slideInHorizontally { it } else slideInVertically { it },
+                exit = if (side) slideOutHorizontally { it } else slideOutVertically { it },
+                modifier = Modifier.align(if (side) Alignment.CenterEnd else Alignment.BottomCenter),
+            ) { content(side) }
+        }
+    }
+}
 
 /** true: la hoja va arriba porque abajo taparía más el texto entre [top] y [bottom] de una capa de [height]. */
 internal fun panelOnTop(top: Float, bottom: Float, height: Float, panel: Float): Boolean {

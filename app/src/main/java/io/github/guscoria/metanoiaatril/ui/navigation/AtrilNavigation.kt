@@ -449,6 +449,7 @@ private fun Screens(
                     onNewNote = { id -> open(Route.Note(id, isNew = true)) },
                     onOpenVoices = dropUnlessResumed { open(Route.VoiceSettings) },
                     onOpenFonts = dropUnlessResumed { open(Route.FontSettings) },
+                    onOpenDictionaries = dropUnlessResumed { open(Route.Dictionaries) },
                 )
             }
         },

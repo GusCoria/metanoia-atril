@@ -21,6 +21,7 @@ import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.Snapshot
 import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.DICTIONARIES
+import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companion.lastPairsOf
 import io.github.guscoria.metanoiaatril.data.dictionary.dictionariesOf
 import io.github.guscoria.metanoiaatril.data.dictionary.toJson
 import io.github.guscoria.metanoiaatril.data.dictionary.union
@@ -386,6 +387,7 @@ class BackupRestore @Inject constructor(
         LibrarySettings(store).run { grid.first(); sort.first() }
         HighlightRepository(database.highlightDao(), store).lastColor.first()
         dictionariesOf(settings[DICTIONARIES])
+        lastPairsOf(settings)
         val here = database.backupDao().read()
         return OpenedBackup(
             createdAt = createdAt,

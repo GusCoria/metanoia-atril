@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.data.dictionary
 import android.content.Context
 import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import android.net.Uri
 import android.os.StatFs
 import android.text.Html
@@ -11,6 +12,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.book.isOutOfSpace
@@ -118,6 +120,26 @@ class DictionaryStore @Inject constructor(
 
     suspend fun discard() = working("descartar") { clean() }
 
+    /** El par que se eligió la última vez en el panel, por idioma de libro (docs/13, D-5): «fr» → «en-es». */
+    val lastPairs: Flow<Map<String, String>> = dataStore.data.map(::lastPairsOf).distinctUntilChanged()
+
+    suspend fun rememberPair(language: String, pair: String) {
+        dataStore.edit { it[LAST_PAIRS] = (lastPairsOf(it) + (language to pair)).map { (book, chosen) -> "$book>$chosen" }.toSet() }
+    }
+
+    /** Las entradas de [text] en [dictionary]; null si su archivo no se puede leer. */
+    suspend fun search(dictionary: Dictionary, text: String): List<DictionaryEntry>? = withContext(Dispatchers.IO) {
+        val file = dictionaryFile(context, dictionary.id)
+        try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { it.search(text) }
+        } catch (e: SQLException) {
+            Log.w(TAG, "No se pudo leer un diccionario", e)
+            // Dañado ya no sirve: sin el archivo, en la lista sale «Falta el archivo» y se puede instalar otra vez (RF-DIC-005).
+            if (e is SQLiteDatabaseCorruptException) file.delete()
+            null
+        }
+    }
+
     suspend fun activate(id: String) = update { it.choosing(id) }
 
     suspend fun delete(id: String) = working("eliminar") {
@@ -176,6 +198,10 @@ class DictionaryStore @Inject constructor(
         private const val ABOUT_MAX_CHARS = 2000
 
         internal val DICTIONARIES = stringPreferencesKey("dictionaries")
+        private val LAST_PAIRS = stringSetPreferencesKey("dictionary_last_pairs")
+
+        internal fun lastPairsOf(settings: Preferences): Map<String, String> =
+            settings[LAST_PAIRS].orEmpty().associate { it.substringBefore('>') to it.substringAfter('>') }
     }
 }
 

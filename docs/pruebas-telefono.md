@@ -418,6 +418,19 @@ Diccionario, etapa 1 (`13`): instalar y administrar. Todavía no se consulta des
 220. Eliminar uno: pide confirmación y desaparece de la lista. El ZIP sigue en Descargas.
 221. Crear una copia, eliminar un diccionario y restaurar la copia con «Ajustes» encendido: vuelve a la lista con «Falta el archivo». Tocarlo e instalarlo otra vez.
 
+## Cambios del APK 0.3.45 (pasaron, usuario, 2026-12-27)
+Diccionario, etapa 2 (`13`): consultar desde el lector. Hacen falta los diccionarios de las pruebas 215 a 217. Se instala encima, sin borrar nada.
+222. Seleccionar una palabra: hay siete acciones, en filas de cuatro y tres, y ninguna etiqueta sale partida. Con «Poner la marca al seleccionar texto» apagado, son tres y tres.
+223. En un libro en inglés, seleccionar una palabra y tocar «Diccionario»: sale la traducción sin salir de la página. Probar varias, también con una coma o comillas pegadas.
+224. Arrastrar el asa hacia arriba: la hoja se amplía y se leen todas las entradas. Hacia abajo, vuelve y luego se cierra.
+225. Cerrar el panel con Atrás y tocando fuera: la palabra sigue seleccionada y se puede resaltar o copiar.
+226. Cambiar entre «Inglés → Español» y «Español → Inglés». Al buscar otra palabra en el mismo libro sigue el último elegido; en un libro en español, sale primero el suyo.
+227. Una palabra que no esté, como un plural o un verbo conjugado: dice «No está en este diccionario» y «Otra app» abre la lista de siempre.
+228. Seleccionar una frase de más de tres palabras: el panel dice cuántas son y ofrece «Otra app».
+229. Eliminar los dos diccionarios y tocar «Diccionario»: ofrece «Instalar uno», que abre Ajustes > Diccionarios. Al volver, el libro sigue en su página.
+230. En horizontal, el panel sale a la derecha y se sigue leyendo el libro.
+231. Con un tema oscuro y con la letra del teléfono muy grande, el panel se lee bien.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

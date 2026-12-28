@@ -379,6 +379,22 @@
     <string name="dictionaries_failed_space">No hay espacio suficiente. Libera espacio y vuelve a intentarlo.</string>
     <string name="dictionaries_failed_other">No se pudo leer el archivo. Comprueba que siga en su sitio y vuelve a intentarlo.</string>
 
+    <!-- Diccionario en el lector -->
+    <string name="selection_dictionary">Diccionario</string>
+    <string name="dictionary_searched">Buscaste «%1$s»</string>
+    <string name="dictionary_not_found">No está en este diccionario.</string>
+    <string name="dictionary_too_long_title">Hasta tres palabras</string>
+    <plurals name="dictionary_too_long">
+        <item quantity="one">Seleccionaste %1$d palabra. Para una frase, usa «Otra app».</item>
+        <item quantity="many">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
+        <item quantity="other">Seleccionaste %1$d palabras. Para una frase, usa «Otra app».</item>
+    </plurals>
+    <string name="dictionary_none_body">Instala uno desde un archivo y podrás buscar palabras sin conexión.</string>
+    <string name="dictionary_install_one">Instalar uno</string>
+    <string name="dictionary_file_missing">Falta el archivo del diccionario</string>
+    <string name="dictionary_unreadable">No se pudo leer este diccionario. Instálalo otra vez desde su archivo.</string>
+    <string name="dictionary_unsupported">Atril no puede mostrar el contenido de esta entrada.</string>
+
     <!-- Ajustes > App -->
     <string name="settings_app">App</string>
     <string name="settings_app_detail">Sonidos y marca de lectura</string>

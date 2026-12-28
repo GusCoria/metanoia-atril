@@ -70,6 +70,16 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 - El límite de tamaño es el espacio libre: siempre deja 50 MB.
 - Los que terminan en `.tar.xz` y los ZIP con varios diccionarios no se abren; el aviso dice por qué.
 
+### Etapa 2, hecha (0.3.45; pruebas 222 a 231 pasadas en el teléfono, 2026-12-27)
+
+- `data/dictionary/DictionaryEntry.kt` busca y separa las partes de una entrada; `ui/reader/DictionaryEntryLines.kt` las convierte en renglones; `DictionaryPanel.kt` y `DictionaryViewModel.kt` son el panel. El botón está en `SelectionSheet.kt`.
+- **Orden de cada sentido:** la traducción y, debajo y más pequeña, la aclaración. Es el orden de la maqueta; los de WikDict traen primero la aclaración. Los diccionarios con otra estructura se enseñan en su orden, con el formato básico. Leídas las 90 831 entradas de los dos de WikDict, no se pierde texto en ninguna.
+- **jsoup 1.23.2** lee el HTML de las entradas. No es una dependencia nueva en la app: Readium ya la incluye en esa versión. Se declara para no depender de que Readium la siga trayendo; al actualizar Readium, poner la misma.
+- **El panel va en su propia ventana.** Android dibuja los tiradores de la selección por encima de la app y tapaban las definiciones. La selección sigue al cerrarlo; mientras está abierto no se puede arrastrar.
+- **El último diccionario** se recuerda por idioma del libro (`dictionary_last_pairs`), y va en las copias con los demás ajustes.
+- **Archivo dañado:** el panel lo dice y Atril borra ese archivo, que ya no sirve. En Ajustes queda «Falta el archivo», y tocándolo se instala otra vez.
+- **Letra grande:** la hoja de acciones usa menos columnas y, con dos, el icono va al lado, para no partir palabras; el panel abre más alto. En horizontal con letra al 200 %, la hoja de acciones aún puede tapar la selección: no cabe de otra forma.
+
 ## Fuera de esta fase
 
 DSL (Fase 8), sonidos e imágenes de un diccionario, buscar una palabra a mano desde Ajustes, guardar palabras y crear una nota con la definición. Nada de esto está pedido.

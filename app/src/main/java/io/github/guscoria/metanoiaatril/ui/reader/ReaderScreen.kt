@@ -113,6 +113,7 @@ fun ReaderScreen(
     onNewNote: (String) -> Unit,
     onOpenVoices: () -> Unit,
     onOpenFonts: () -> Unit,
+    onOpenDictionaries: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -156,7 +157,7 @@ fun ReaderScreen(
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
-            SelectionLayer(viewModel, current, selecting, showMark = it.markOnSelection, onOpenNote)
+            SelectionLayer(viewModel, current, selecting, showMark = it.markOnSelection, onOpenNote, onOpenDictionaries)
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
@@ -659,6 +660,11 @@ private fun WindowBehavior(settings: ReaderSettings, systemBarsVisible: Boolean)
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+    // Al cerrar una ventana que estaba encima (el diccionario, «Otra app»), Android 10 las deja a la vista.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) {
+        if (focused && !systemBarsVisible) WindowCompat.getInsetsController(activity.window, view).hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 

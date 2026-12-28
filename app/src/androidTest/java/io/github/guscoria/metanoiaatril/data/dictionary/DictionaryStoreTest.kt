@@ -2,7 +2,6 @@ package io.github.guscoria.metanoiaatril.data.dictionary
 
 import android.content.Context
 import android.content.ContextWrapper
-import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -59,8 +59,9 @@ class DictionaryStoreTest {
         assertEquals(listOf("Prueba", "en", "es", 3, "Autora\nLicencia & más", true, false), first.run { listOf(name, from, to, words, about, active, missing) })
         assertTrue(File(context.cacheDir, "dictionary").list().orEmpty().isEmpty())
         // Las dos entradas de «Dog» y su plural llevan a su contenido.
-        assertEquals(listOf("Dog: perro", "dog: can"), search(first.id, "dog"))
-        assertEquals(listOf("Dog: perro"), search(first.id, "dogs"))
+        assertEquals(listOf("Dog: perro", "dog: can"), search(first, "«DOG,»"))
+        assertEquals(listOf("Dog: perro"), search(first, "dogs"))
+        assertEquals(emptyList<String>(), search(first, "perro"))
 
         store.install(store.draft(dictionary(date = "2026-11-26")), "en", "es")
         val second = store.dictionaries.first().single()
@@ -115,12 +116,27 @@ class DictionaryStoreTest {
         assertEquals(listOf(false, true), store.dictionaries.first().single().run { listOf(missing, active) })
     }
 
-    private fun search(id: String, key: String): List<String> =
-        SQLiteDatabase.openDatabase(File(context.filesDir, "dictionaries/$id").path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-            db.rawQuery("SELECT word, body FROM words JOIN entries ON entries.id = entry WHERE key = ? ORDER BY entry", arrayOf(key)).use {
-                buildList { while (it.moveToNext()) add("${it.getString(0)}: ${it.getBlob(1).decodeToString()}") }
-            }
-        }
+    @Test
+    fun unoDanadoNoSeUsaYSePideOtraVez() = runBlocking {
+        store.install(store.draft(dictionary()), "en", "es")
+        val dictionary = store.dictionaries.first().single()
+        File(context.filesDir, "dictionaries/${dictionary.id}").writeText("esto no es una base de datos".repeat(100))
+        assertNull(store.search(dictionary, "dog"))
+        assertTrue(store.dictionaries.first().single().missing)
+        // Y sin el archivo tampoco falla.
+        assertNull(store.search(dictionary, "dog"))
+    }
+
+    @Test
+    fun recuerdaElParDeCadaIdioma() = runBlocking {
+        store.rememberPair("fr", "en-es")
+        store.rememberPair("en", "en-fr")
+        store.rememberPair("fr", "fr-es")
+        assertEquals(mapOf("fr" to "fr-es", "en" to "en-fr"), store.lastPairs.first())
+    }
+
+    private suspend fun search(dictionary: Dictionary, text: String): List<String>? =
+        store.search(dictionary, text)?.map { "${it.word}: ${it.parts.single().text}" }
 
     /** «Dog», «dog» y «cat», con «dogs» como forma de la primera; o [words] palabras inventadas. */
     private fun dictionary(date: String = "2026-11-26", entrySize: Int = 4, count: Int? = null, formOf: Int = 0, words: Int = 0): Uri {

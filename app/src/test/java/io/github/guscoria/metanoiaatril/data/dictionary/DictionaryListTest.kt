@@ -38,6 +38,14 @@ class DictionaryListTest {
     }
 
     @Test
+    fun `en el lector salen los que se usan, primero los del idioma del libro`() {
+        val french = dictionary("frances", active = true).copy(from = "fr")
+        val list = listOf(dictionary("a", active = true), dictionary("b"), dictionary("perdido", to = "de", active = true, missing = true), french)
+        assertEquals(listOf("a", "frances"), list.offeredFor("en").map { it.id })
+        assertEquals(listOf("frances", "a"), list.offeredFor("fr").map { it.id })
+    }
+
+    @Test
     fun `una copia añade los que faltan sin quitar ni cambiar los de aqui`() {
         val here = listOf(dictionary("a", active = true))
         val copy = listOf(dictionary("otro", name = "a", active = true), dictionary("b", active = true), dictionary("frances", to = "fr", active = true))

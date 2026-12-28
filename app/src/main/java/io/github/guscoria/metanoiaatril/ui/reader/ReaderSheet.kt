@@ -45,7 +45,8 @@ import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
 
 /**
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
- * lateral de toda la altura, para horizontal (S-6). Con [expandable], arrastrar el asa la sube hasta arriba.
+ * lateral de toda la altura, para horizontal (S-6). Con [expandable], arrastrar el asa la sube hasta arriba. [content]
+ * recibe si la hoja es más alta de lo que pide su contenido, por si algo debe quedar abajo.
  */
 @Composable
 internal fun ReaderSheet(
@@ -53,7 +54,7 @@ internal fun ReaderSheet(
     maxHeightFraction: Float,
     side: Boolean = false,
     expandable: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(tall: Boolean) -> Unit,
 ) {
     // Altura de la ventana real (no de la pantalla): correcto también en ventana múltiple.
     val density = LocalDensity.current
@@ -106,7 +107,7 @@ internal fun ReaderSheet(
                     }
                 },
             )
-            content()
+            content(side || height > base)
         }
     }
 }

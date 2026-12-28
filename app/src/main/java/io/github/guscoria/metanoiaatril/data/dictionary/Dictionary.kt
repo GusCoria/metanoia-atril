@@ -26,7 +26,10 @@ data class Dictionary(
     /** Otra versión del mismo: instalarla lo cambia. */
     fun isSameAs(name: String, from: String, to: String) = this.name == name && this.from == from && this.to == to
 
-    fun sharesPairWith(other: Dictionary) = from == other.from && to == other.to
+    fun sharesPairWith(other: Dictionary) = pair == other.pair
+
+    /** «en-es». */
+    val pair get() = "$from-$to"
 }
 
 /** En cada par se usa uno de los que tienen archivo: el elegido o, si no hay, el último que se instaló (D-6). */
@@ -47,6 +50,10 @@ internal fun List<Dictionary>.installing(new: Dictionary): List<Dictionary> {
     val list = rest + new
     return (if (old.any { it.active }) list.choosing(new.id) else list).oneActivePerPair()
 }
+
+/** Los que se pueden consultar: el que se usa en cada par, primero los de [language], el idioma del libro (docs/13, D-5). */
+internal fun List<Dictionary>.offeredFor(language: String): List<Dictionary> =
+    filter { it.active && !it.missing }.sortedByDescending { it.from == language }
 
 /** Con los de [others] que no estén ya. En los pares que ya hay aquí, se sigue usando el de aquí. */
 internal fun List<Dictionary>.union(others: List<Dictionary>): List<Dictionary> = this + others
