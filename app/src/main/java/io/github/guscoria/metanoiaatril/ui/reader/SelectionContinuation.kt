@@ -146,17 +146,24 @@ private const val CLAMP_SELECTION_JS = """
 /**
  * Al arrastrar un tirador en un párrafo que viene de la página anterior, el WebView se desplaza hacia ella, pero Readium
  * ignora ese movimiento mientras hay selección (R2BasicWebView.onOverScrolled): se ve una página y el dedo selecciona en
- * otra (S-7). Aquí se deshace cada desplazamiento hasta que la selección termina.
+ * otra (S-7). Aquí se deshace cada desplazamiento hasta que la selección termina. No basta con el aviso de scroll, que
+ * llega en el cuadro siguiente: si antes se mueve el dedo, toca la página anterior y la selección parpadea (S-13). Por
+ * eso se deshace también al cambiar la selección, que se avisa antes.
  */
 private const val LOCK_PAGE_JS = """
 (function () {
   var page = document.scrollingElement, x = page.scrollLeft;
-  window.removeEventListener('scroll', window.atrilPageLock);
+  function unlock() {
+    window.removeEventListener('scroll', window.atrilPageLock);
+    document.removeEventListener('selectionchange', window.atrilPageLock);
+  }
+  unlock();
   window.atrilPageLock = function () {
-    if (window.getSelection().isCollapsed) window.removeEventListener('scroll', window.atrilPageLock);
+    if (window.getSelection().isCollapsed) unlock();
     else if (page.scrollLeft !== x) page.scrollLeft = x;
   };
   window.addEventListener('scroll', window.atrilPageLock);
+  document.addEventListener('selectionchange', window.atrilPageLock);
 })()
 """
 

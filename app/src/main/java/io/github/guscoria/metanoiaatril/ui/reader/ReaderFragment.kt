@@ -1,5 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import android.annotation.SuppressLint
+import android.view.MotionEvent
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
+import androidx.core.view.descendants
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.collectLatest
 import android.graphics.RectF
@@ -201,6 +206,7 @@ class ReaderFragment : Fragment() {
     private inner class SelectionCallback(private val book: OpenBook) : ActionMode.Callback {
         override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
             book.tappedHighlight.value = null
+            selectionEnd?.cancel()
             book.selecting.value = true
             return true
         }
@@ -210,9 +216,58 @@ class ReaderFragment : Fragment() {
         override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
 
         override fun onDestroyActionMode(mode: ActionMode) {
-            book.selecting.value = false
             selectionEndedAt = SystemClock.uptimeMillis()
+            // Si enseguida se abre otro, es la misma selección: la hoja no debe irse y volver a entrar.
+            // Sin vista (al cerrar el lector) no hay nada que esperar: onDestroyView ya la dio por terminada.
+            selectionEnd = viewLifecycleOwnerLiveData.value?.lifecycleScope?.launch {
+                delay(SELECTION_REOPEN_MS)
+                book.selecting.value = false
+                book.draggingSelection.value = false
+            }
         }
+    }
+
+    /** Fin aplazado de la selección; ver [SelectionCallback]. */
+    private var selectionEnd: Job? = null
+
+    private var dragEnd: Job? = null
+
+    /**
+     * Sigue el dedo sobre los tiradores: ni Readium ni la página dicen cuándo se sueltan. El WebView los dibuja en
+     * ventanas propias, así que se escucha en ellas, sin quedarse con el toque.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private val handleTouches = View.OnTouchListener { _, event ->
+        val book = boundBook
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                dragEnd?.cancel()
+                book?.draggingSelection?.value = true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (book != null) {
+                dragEnd = viewLifecycleOwnerLiveData.value?.lifecycleScope?.launch {
+                    // Con la selección ya definitiva: si no, la hoja saldría y se escondería al enterarse del último cambio.
+                    navigator()?.let { readSelection(it, book) }
+                    book.draggingSelection.value = false
+                }
+            }
+        }
+        false
+    }
+
+    /** Los tiradores aparecen poco después que la selección, y pueden cambiar: se llama mientras la haya. */
+    private fun watchHandles() {
+        WindowInspector.getGlobalWindowViews()
+            .filter { (it.layoutParams as? WindowManager.LayoutParams)?.type in SUB_WINDOWS }
+            .flatMap { root -> if (root is ViewGroup) root.descendants.toList() else listOf(root) }
+            .filter { it !is ViewGroup }
+            .forEach { it.setOnTouchListener(handleTouches) }
+    }
+
+    private suspend fun readSelection(navigator: EpubNavigatorFragment, book: OpenBook) {
+        val selection = navigator.currentSelection()
+        book.selectionText.value = selection?.locator?.text?.highlight.orEmpty()
+        book.selectionArea.value = selection?.rect?.inWindow(navigator)
     }
 
     /** Avisa de cada capítulo cargado, también si es el mismo que se vuelve a cargar. */
@@ -228,6 +283,7 @@ class ReaderFragment : Fragment() {
         boundBook?.let {
             it.selectable = null
             it.selecting.value = false
+            it.draggingSelection.value = false
             // Al girar, el texto se reacomoda y el lugar del resaltado tocado ya no vale.
             it.tappedHighlight.value = null
             it.foundArea.value = null
@@ -335,12 +391,11 @@ class ReaderFragment : Fragment() {
                         if (selecting) {
                             if (book.preferences.scroll == true) navigator.allowScrollWhileSelecting() else navigator.lockPageWhileSelecting()
                         }
-                        // shortcut: Readium no avisa cuando se arrastran los tiradores, así que se pregunta cada
-                        // 300 ms mientras hay selección; si algún día lo avisa, usar ese aviso.
+                        // shortcut: Readium no avisa de lo que se va seleccionando, así que se pregunta cada 300 ms
+                        // mientras hay selección; si algún día lo avisa, usar ese aviso.
                         while (selecting) {
-                            val selection = navigator.currentSelection()
-                            book.selectionText.value = selection?.locator?.text?.highlight.orEmpty()
-                            book.selectionArea.value = selection?.rect?.inWindow(navigator)
+                            watchHandles()
+                            readSelection(navigator, book)
                             delay(SELECTION_POLL_MS)
                         }
                     }
@@ -743,6 +798,10 @@ class ReaderFragment : Fragment() {
         const val SCROLL_AT_END_JS = "scrollY + innerHeight + 8 > document.documentElement.scrollHeight"
         const val REFLOW_SETTLE_MS = 400L
         const val SELECTION_TAP_MS = 500L
+
+        /** Entre cerrar y abrir el modo al soltar un tirador pasan unos 2 ms en Android 17; sobra margen. */
+        const val SELECTION_REOPEN_MS = 100L
+        val SUB_WINDOWS = WindowManager.LayoutParams.FIRST_SUB_WINDOW..WindowManager.LayoutParams.LAST_SUB_WINDOW
         const val CONTINUE_WINDOW_MS = 30_000L
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"

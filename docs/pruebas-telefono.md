@@ -481,6 +481,14 @@ Buscar en el libro (`14`, etapa 1), Contacto y donaciones (`08`, M-12) y «Palab
 266. Buscar «he», borrar y escribir «a» sin pulsar la lupa: ya no salen los resultados de «he», sino «Pulsa la lupa del teclado para buscar». Escribir otra vez «he»: reaparecen.
 267. Con «Palabra completa» encendida, buscar «a»: sale solo la palabra «a». Apagar el interruptor: pide dos letras. Encenderlo: vuelve a buscar «a».
 
+## Cambios del APK 0.3.56 (pasadas: 268 a 271, usuario, 2026-12-29)
+La hoja y el parpadeo al arrastrar un tirador (`10`, S-12 y S-13). Sustituye a la 0.3.55, que falló en el teléfono: la hoja no volvía al soltar. Se instala encima, sin borrar nada.
+
+268. En un párrafo que empieza en la página anterior, seleccionar una palabra y arrastrar un tirador despacio, parándose sin soltar: el panel no aparece hasta soltar.
+269. Al soltar, el panel sale una sola vez y se queda. Repetir varias veces seguidas, con los dos tiradores.
+270. Después de arrastrar, usar el panel: resaltar y copiar actúan sobre todo lo seleccionado. Quitar la selección con un toque y con Atrás. En modo continuo, deslizar con texto seleccionado: el panel se aparta y vuelve.
+271. En ese mismo párrafo, arrastrar rápido arriba y abajo: la selección no parpadea hacia el principio de la página.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
@@ -497,5 +505,9 @@ Corregido en la 0.3.42 y comprobado en los emuladores (Android 10 y 17):
 
 Corregido en la 0.3.43 y medido en Android 10:
 - Al abrir Atril nada más instalarla (en el primer segundo), la pantalla de inicio podía quedarse fija hasta cerrar y abrir: 5 de 22 arranques con el APK firmado, también en la 0.3.41. Android 10 recrea la pantalla al terminar de registrar la app, y `keepSplashUntilThemeIsReady` (`MainActivity`) seguía esperando a la anterior, ya destruida. Ahora deja de esperar si su pantalla se destruyó: 0 de 28, 15 de ellos con la pantalla recreada. Las 100 pruebas instrumentadas pasan en Android 10 y 17.
+
+**Fallo visto el 2026-12-29, sin corregir:** en «Alice in Wonderland» (libro de prueba), con la 0.3.54 y la 0.3.55, un resaltado nuevo se guarda pero no se ve pintado. Por investigar; en Android 17 se ve bien.
+
+**También sin corregir:** en Android 10, mantener pulsado sobre un texto ya seleccionado quita el panel aunque la selección siga; vuelve al mover un tirador.
 
 Sin probar en Android 10: exportar notas, mover varios libros, compartir copias y la voz en español.

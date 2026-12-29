@@ -88,6 +88,9 @@ class OpenBook(
     /** Hay texto seleccionado: se muestra la hoja de acciones (RF-SEL-001) en lugar del menú de Android. */
     val selecting = MutableStateFlow(false)
 
+    /** Se está arrastrando un tirador de la selección: la hoja espera a que se suelte (S-12). */
+    val draggingSelection = MutableStateFlow(false)
+
     /** Navegador vigente, para leer o quitar la selección; null mientras no hay vista. */
     @Volatile
     var selectable: SelectableNavigator? = null

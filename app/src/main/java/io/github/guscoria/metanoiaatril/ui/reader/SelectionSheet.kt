@@ -162,6 +162,7 @@ internal fun SelectionLayer(
     }
 
     val selectionArea by state.selectionArea.collectAsStateWithLifecycle()
+    val dragging by state.draggingSelection.collectAsStateWithLifecycle()
     // El aro solo marca el color de un resaltado que ya contiene la selección (S-3).
     val enclosingColor by produceState<Int?>(null, selecting, selectionArea) {
         value = if (selecting) viewModel.selectionHighlightColor() else null
@@ -176,7 +177,7 @@ internal fun SelectionLayer(
     BackHandler(enabled = highlight != null, onBack = viewModel::closeHighlight)
     Box(Modifier.fillMaxSize()) {
         if (selecting && !dictionaryOpen && offersDictionary != null) {
-            AnchoredPanel(selectionArea, hideWhileMoving = true) { onTop ->
+            AnchoredPanel(selectionArea, hideWhileMoving = true, dragging = dragging) { onTop ->
                 SelectionSheet(
                     listOfNotNull(
                         SheetAction(R.drawable.ic_copy, R.string.selection_copy) { withText(asQuote = false, ::copy) },
@@ -495,10 +496,16 @@ private fun Context.sendToApp(app: ResolveInfo, text: String) {
 /**
  * Hoja anclada abajo o, si allí tapa más el texto de [area] (en píxeles de la ventana), arriba: como el menú flotante
  * de Android. Con [hideWhileMoving], la hoja se esconde mientras [area] cambia (se arrastran los tiradores) y vuelve
- * cuando lleva [SETTLE_MS] quieta: así no salta de arriba abajo durante el arrastre (S-1).
+ * cuando lleva [SETTLE_MS] quieta: así no salta de arriba abajo durante el arrastre (S-1). Con [dragging], tampoco
+ * vuelve aunque el dedo se pare: no se ha soltado (S-12).
  */
 @Composable
-private fun AnchoredPanel(area: RectF?, hideWhileMoving: Boolean = false, content: @Composable (onTop: Boolean) -> Unit) {
+private fun AnchoredPanel(
+    area: RectF?,
+    hideWhileMoving: Boolean = false,
+    dragging: Boolean = false,
+    content: @Composable (onTop: Boolean) -> Unit,
+) {
     var layer by remember { mutableStateOf(Rect.Zero) }
     // La mayor medida: arriba y abajo la hoja no mide igual, y así no salta de un lado al otro.
     var panelHeight by remember { mutableIntStateOf(0) }
@@ -511,7 +518,7 @@ private fun AnchoredPanel(area: RectF?, hideWhileMoving: Boolean = false, conten
     }
     val placed = if (hideWhileMoving) settled else area
     val onTop = placed != null && panelOnTop(placed.top - layer.top, placed.bottom - layer.top, layer.height, panelHeight.toFloat())
-    val shown = remember { MutableTransitionState(false) }.apply { targetState = !hideWhileMoving || area == settled }
+    val shown = remember { MutableTransitionState(false) }.apply { targetState = !hideWhileMoving || (area == settled && !dragging) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { layer = it.boundsInWindow() }) {
         AnimatedVisibility(
             shown,
