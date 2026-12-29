@@ -522,6 +522,20 @@ Marcadores en el lector (`14`, etapa 2). Se instala encima, sin borrar nada.
 295. «Ver y filtrar» › «Por libro»: agrupados por libro y capítulo, en orden de página.
 296. Eliminar de la Biblioteca un libro que tenga marcadores (sin borrar su archivo): dejan de salir. Importarlo otra vez: vuelven.
 
+## Cambios del APK 0.3.59 (pasadas: 297 a 306, usuario, 2026-12-29)
+Colores propios de resaltado (`14`, etapa 4). Se instala encima, sin borrar nada.
+
+297. Instalar encima de la anterior: siguen los resaltados, cada uno con su color.
+298. Seleccionar texto y tocar el «+» de los colores: sale «Color propio». Mover las tres barras: la frase de muestra y el código cambian a la vez.
+299. Escribir un código, como `C9B6E4`: las barras se mueven solas. Con menos de seis cifras, «Guardar» está apagado.
+300. «Guardar»: el color sale en una segunda fila y el texto sigue seleccionado. Tocarlo: queda resaltado con él.
+301. Tocar un resaltado y cambiarlo a un color propio; también desde «Mis marcadores».
+302. En «Mis marcadores» › «Resaltados», el color propio sale entre los puntos de arriba y filtra.
+303. Guardar cinco y luego otro: la hoja avisa, y el nuevo sustituye al más antiguo. Sus resaltados no cambian.
+304. Mantener pulsado un color propio: sale de la lista, y sus resaltados siguen igual.
+305. Probar un color con un tema claro y con uno oscuro: la muestra se parece a cómo queda en el libro.
+306. Hacer una copia, quitar un color propio y restaurarla sin marcar «Ajustes»: el color vuelve y los demás no se repiten.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

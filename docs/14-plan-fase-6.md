@@ -1,7 +1,7 @@
 # Fase 6: buscar en el libro, marcadores y «Mis marcadores»
 
 Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
-**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; las demás, sin código.
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; etapa 4 hecha en la 0.3.59 y probada en el teléfono; falta el cierre.
 
 ## Ya decidido
 
@@ -70,7 +70,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 | 1 | **Buscar en el libro** (MA-1 a MA-6). **Hecha en la 0.3.51;** pruebas 251 a 260 pasadas en el teléfono (usuario, 2026-12-29). Después, «Palabra completa» en la 0.3.53 y dos correcciones en la 0.3.54: pruebas 263 a 267 pasadas en el teléfono (usuario, 2026-12-29). |
 | 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. **Hecha en la 0.3.57;** pruebas 272 a 284 pasadas en el teléfono (usuario, 2026-12-29). |
 | 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. **Hecha en la 0.3.58;** pruebas 285 a 296 pasadas en el teléfono (usuario, 2026-12-29). |
-| 4 | **Colores propios** (M-6). |
+| 4 | **Colores propios** (M-6). **Hecha en la 0.3.59;** pruebas 297 a 306 pasadas en el teléfono (usuario, 2026-12-29). |
 | 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. |
 
 **Riesgo:** saber si la página que se ve tiene cinta cuando cambian la letra o el modo (etapa 2). Si falla, lo consulto antes de cambiar el diseño. **Resuelto en la etapa 2:** ver las medidas al final.
@@ -177,5 +177,28 @@ La pestaña «Marcadores», entre Notas y Ajustes, con las cintas o los resaltad
 **Comprobado:** 162 pruebas unitarias (7 nuevas) y 116 de Android, sin fallos; lint, 0 errores. A mano:
 - Android 10, con el APK firmado instalado sobre la 0.3.57: abrir un resaltado sin que se mueva la página de lectura (14 antes y después), buscar, filtrar, opciones, eliminar dos con Deshacer, horizontal, 320 dp con la letra normal y al doble; eliminar un libro oculta sus cinco marcadores y reimportarlo los devuelve.
 - Android 17: cambiar el color, crear una nota y verla, eliminar con Deshacer, y una lista con 3000 resaltados de prueba, que se desplaza sin tirones.
+
+**Sin comprobar:** TalkBack (etapa 5) y tableta.
+
+## Etapa 4: colores propios (0.3.59, 2026-12-29)
+
+El «+», al final de los colores, abre la hoja «Color propio»: una frase de muestra, las tres barras y el código (`ui/reader/HighlightColors.kt`).
+
+**Cómo se comporta, además de M-6:**
+- **«Guardar» solo lo añade a la lista.** La selección sigue ahí, y un toque en el color nuevo resalta, como en la maqueta.
+- **El «+» sale también al cambiar el color de un resaltado,** en el lector y en «Mis marcadores». La maqueta solo lo dibujaba al seleccionar; sin él, para cambiar uno a un color nuevo habría que seleccionar otro texto.
+- **En horizontal,** los propios van en la misma fila: dos taparían media página.
+- La hoja dice que un color se quita manteniéndolo pulsado y, con cinco, que el nuevo sustituirá al más antiguo. No estaba en la maqueta: ese gesto no se adivina.
+- Un color repetido, o igual que uno de los cinco de siempre, no se añade otra vez.
+- En «Mis marcadores», sobre un color oscuro el texto sale en blanco.
+- TalkBack los llama por su código: «color #9FD3C7».
+
+**Guardado:** en los ajustes (`highlight_own_colors`), sin cambiar la base de datos. Entran en la copia y, al restaurar, se combinan aunque no se restauren los ajustes: los de este teléfono se quedan, y los de la copia ocupan los sitios libres.
+
+**Teclado físico:** al escribir el código con uno, el libro puede perder la selección. La hoja sigue abierta y el color se guarda; hay que volver a seleccionar el texto.
+
+**Comprobado:** 165 pruebas unitarias (3 nuevas) y 117 de Android (1 nueva), sin fallos; lint, 0 errores. A mano:
+- Android 17: barras, código con el teclado de pantalla, resaltar, filtrar por él, lista llena, quitar uno que usa un resaltado, girar con la hoja abierta y horizontal.
+- Android 10, con el APK firmado sobre la 0.3.58: crear cinco, resaltar, cambiar el color de un resaltado, y 320 dp con la letra al doble.
 
 **Sin comprobar:** TalkBack (etapa 5) y tableta.

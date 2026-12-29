@@ -1015,6 +1015,18 @@
         <item>rosa</item>
         <item>naranja</item>
     </string-array>
+    <string name="highlight_color_code">color #%1$s</string>
+    <string name="own_color_title">Color propio</string>
+    <string name="own_color_add">Añadir un color propio</string>
+    <string name="own_color_remove">Quitar de la lista</string>
+    <!-- Lo de en medio sale resaltado. -->
+    <string name="own_color_sample">…de lanza en astillero, |adarga antigua, rocín flaco| y galgo corredor.</string>
+    <string name="own_color_red">Rojo</string>
+    <string name="own_color_green">Verde</string>
+    <string name="own_color_blue">Azul</string>
+    <string name="own_color_code">Código</string>
+    <string name="own_color_hint">Para quitar uno de los tuyos, mantenlo pulsado.</string>
+    <string name="own_color_hint_full">Ya tienes cinco: este sustituirá al más antiguo. Para quitar otro, mantenlo pulsado.</string>
     <string name="highlight_in">Resaltar en %1$s</string>
     <string name="highlight_change_to">Cambiar a %1$s</string>
     <string name="highlight_view_note">Ver nota</string>
@@ -1066,7 +1078,6 @@
     <string name="saved_book">Libro</string>
     <string name="saved_show">Ver %1$d</string>
     <string name="saved_only_color">Solo en %1$s</string>
-    <string name="highlight_color_other">otro color</string>
     <string name="saved_delete">Eliminar</string>
     <string name="saved_edit_bookmark">Editar título y descripción</string>
     <string name="saved_no_bookmarks">Nada marcado todavía</string>

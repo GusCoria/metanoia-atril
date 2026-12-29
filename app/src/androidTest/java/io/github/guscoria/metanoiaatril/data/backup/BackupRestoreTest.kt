@@ -36,6 +36,10 @@ import io.github.guscoria.metanoiaatril.data.dictionary.DictionaryStore.Companio
 import io.github.guscoria.metanoiaatril.data.dictionary.dictionariesOf
 import io.github.guscoria.metanoiaatril.data.dictionary.toJson
 import io.github.guscoria.metanoiaatril.data.font.FontStore
+import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
+import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
+import io.github.guscoria.metanoiaatril.data.highlight.colorCode
+import io.github.guscoria.metanoiaatril.data.highlight.colorOf
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
@@ -285,6 +289,28 @@ class BackupRestoreTest {
     }
 
     @Test
+    fun losColoresPropiosSeCombinanAunqueNoSeRestaurenLosAjustes() = runBlocking {
+        fun Phone.colors() = HighlightRepository(database.highlightDao(), store)
+        suspend fun Phone.list() = colors().ownColors.first().map(::colorCode)
+        old.fill()
+        listOf("AA0000", "00AA00", "0000AA").forEach { old.colors().addOwnColor(colorOf(it)) }
+        old.archive.write(zip)
+        listOf("00AA00", "111111", "222222", "333333").forEach { new.colors().addOwnColor(colorOf(it)) }
+
+        new.apply(requireNotNull(new.open()), settings = false)
+        assertEquals(listOf("0000AA", "00AA00", "111111", "222222", "333333"), new.list())
+        new.undo()
+        assertEquals(listOf("00AA00", "111111", "222222", "333333"), new.list())
+
+        new.apply(requireNotNull(new.open()), settings = true)
+        assertEquals(listOf("0000AA", "00AA00", "111111", "222222", "333333"), new.list())
+        // Uno nuevo con la lista llena sustituye al más antiguo; repetir uno, o uno de la paleta, no cambia nada.
+        listOf("444444", "444444", colorCode(HIGHLIGHT_COLORS[1])).forEach { new.colors().addOwnColor(colorOf(it)) }
+        new.colors().removeOwnColor(colorOf("111111"))
+        assertEquals(listOf("00AA00", "222222", "333333", "444444"), new.list())
+    }
+
+    @Test
     fun siAlgoFallaNoCambiaNada() = runBlocking {
         old.fill()
         old.archive.write(zip)
@@ -353,6 +379,9 @@ class BackupRestoreTest {
         // Guardado así, Atril fallaría cada vez que se abriera.
         tamper(extra = mapOf("settings.json" to """{"string": {"reader_font_size": "grande"}}""".toByteArray()))
         assertRejected("ajuste de otro tipo", RestoreNotice.Failure.NOT_VALID)
+        zip.writeBytes(good)
+        tamper(extra = mapOf("settings.json" to """{"string": {"highlight_own_colors": "rojo"}}""".toByteArray()))
+        assertRejected("color que no lo es", RestoreNotice.Failure.NOT_VALID)
         assertEquals(Snapshot(), new.dao.read())
 
         // Una letra o una portada que no lo son se quedan fuera, sin estropear el resto.

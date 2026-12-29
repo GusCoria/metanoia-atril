@@ -31,6 +31,8 @@ import io.github.guscoria.metanoiaatril.data.font.fontExtension
 import io.github.guscoria.metanoiaatril.data.font.fontsDir
 import io.github.guscoria.metanoiaatril.data.font.isFont
 import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
+import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository.Companion.OWN_COLORS
+import io.github.guscoria.metanoiaatril.data.highlight.mergedOwnColors
 import io.github.guscoria.metanoiaatril.data.settings.LibrarySettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -223,13 +225,16 @@ class BackupRestore @Inject constructor(
                 merged.retagged.chunked(500).forEach { database.tagDao().clearNotes(it) }
                 val collections = merged.rows.collections.map { it.copy(coverPath = it.coverPath?.let { path -> addCover(File(path), added) }) }
                 dao.write(merged.rows.copy(collections = collections))
-                if (withSettings) {
-                    dataStore.edit { now ->
+                dataStore.edit { now ->
+                    // Se combinan siempre, como los resaltados.
+                    val ownColors = mergedOwnColors(now[OWN_COLORS], backup.settings[OWN_COLORS])
+                    if (withSettings) {
                         val installed = dictionariesOf(now[DICTIONARIES])
                         now += backup.settings
                         // Los de traducción llegarían sin archivo, y ya no se usan (docs/13, D-15).
                         now[DICTIONARIES] = installed.union(dictionariesOf(backup.settings[DICTIONARIES]).filter { it.givesDefinitions }).toJson()
                     }
+                    now[OWN_COLORS] = ownColors
                 }
                 readerSettings.update { restoredReaderSettings(here, backup.readerSettings, fontIds, withSettings) }
             }
@@ -386,7 +391,7 @@ class BackupRestore @Inject constructor(
         // Un ajuste de otro tipo haría fallar a Atril cada vez que se abriera: se leen aquí como los lee cada pantalla.
         val store = Fixed(settings)
         LibrarySettings(store).run { grid.first(); sort.first() }
-        HighlightRepository(database.highlightDao(), store).lastColor.first()
+        HighlightRepository(database.highlightDao(), store).run { lastColor.first(); ownColors.first() }
         dictionariesOf(settings[DICTIONARIES])
         bookLanguagesOf(settings)
         val here = database.backupDao().read()

@@ -268,6 +268,7 @@ internal fun SettingSlider(
     steps: Int = 0,
     /** Recibe el valor mientras se mueve. */
     preview: @Composable (Double) -> Unit = {},
+    onMove: (Double) -> Unit = {},
     onCommit: (Double) -> Unit,
 ) {
     var current by remember(value) { mutableFloatStateOf(value.toFloat()) }
@@ -279,7 +280,10 @@ internal fun SettingSlider(
         }
         Slider(
             value = current,
-            onValueChange = { current = it },
+            onValueChange = {
+                current = it
+                onMove(it.toDouble())
+            },
             onValueChangeFinished = { onCommit(current.toDouble()) },
             valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
             steps = steps,

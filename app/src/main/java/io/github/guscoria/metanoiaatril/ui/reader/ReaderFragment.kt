@@ -833,7 +833,6 @@ class ReaderFragment : Fragment() {
         const val FOUND_DRAWN_TRIES = 30
         const val SELECTION_POLL_MS = 300L
         const val FOLLOW_INTERVAL_MS = 1_000L
-        const val HIGHLIGHT_ALPHA = 0.45
         const val CHAPTER_LOAD_TIMEOUT_MS = 5_000L
 
         /** Párrafo que contiene un nodo de texto, o null. */

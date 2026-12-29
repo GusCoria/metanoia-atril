@@ -72,7 +72,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
@@ -89,10 +88,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -111,7 +108,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
-import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
@@ -171,6 +167,9 @@ internal fun SelectionLayer(
         value = if (selecting) viewModel.selectionHighlightColor() else null
     }
     val dictionaries = hiltViewModel<DictionaryViewModel>()
+    // Aquí, y no en la hoja: así ya están leídos cuando sale.
+    val ownColors = hiltViewModel<OwnColorsViewModel>()
+    var addingColor by rememberSaveable { mutableStateOf(false) }
     val selectionText by state.selectionText.collectAsStateWithLifecycle()
     // Sin saberlo (null), la hoja espera: si no, al salir cambiaría de seis botones a siete.
     val offersDictionary by produceState<Boolean?>(null, selectionText) { value = selectionText?.let { dictionaries.offers(it) } }
@@ -198,7 +197,7 @@ internal fun SelectionLayer(
                         SheetAction(R.drawable.ic_flag, R.string.selection_mark, onClick = viewModel::markSelection).takeIf { showMark },
                     ),
                     onTop = onTop,
-                    colors = { HighlightColors(enclosingColor, onPick = viewModel::highlight) },
+                    colors = { HighlightColors(enclosingColor, R.string.highlight_in, ownColors, onAdd = { addingColor = true }, onPick = viewModel::highlight) },
                 )
             }
         }
@@ -213,7 +212,7 @@ internal fun SelectionLayer(
                         SheetAction(R.drawable.ic_delete, R.string.highlight_delete) { viewModel.deleteHighlight(it.id) },
                     ),
                     onTop = onTop,
-                    colors = { HighlightColors(it.color, action = R.string.highlight_change_to) { color -> viewModel.setHighlightColor(it.id, color) } },
+                    colors = { HighlightColors(it.color, R.string.highlight_change_to, ownColors, onAdd = { addingColor = true }) { color -> viewModel.setHighlightColor(it.id, color) } },
                 )
             }
         }
@@ -243,6 +242,8 @@ internal fun SelectionLayer(
             onDismiss = { dictionaryOpen = false },
         )
     }
+    // Fuera del panel: con un teclado físico el libro pierde la selección, y la hoja se cerraría a medio escribir.
+    if (addingColor) OwnColorSheet(ownColors, onDismiss = { addingColor = false })
     choosing?.let { (text, apps) ->
         AppChooser(apps, onChosen = { app -> choosing = null; context.sendToApp(app, text) }, onDismiss = { choosing = null })
     }
@@ -327,7 +328,8 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
         border = sheetEdge(),
     ) {
         val bars = if (onTop) fixedStatusBars() else fixedNavigationBars()
-        Column(Modifier.windowInsetsPadding(bars).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        // Con letra enorme en una pantalla estrecha, los botones y dos filas de colores no caben.
+        Column(Modifier.windowInsetsPadding(bars).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             actions.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { action -> SheetButton(action, beside = columns == 2, Modifier.weight(1f)) }
@@ -375,42 +377,6 @@ private fun SheetIcon(action: SheetAction) {
             )
         }
     }
-}
-
-/**
- * Colores de resaltado (N-11): tocar uno resalta en ese color (N-12). Lleva un aro el color del resaltado que ya
- * contiene la selección o que se tocó (S-3).
- */
-@Composable
-internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = R.string.highlight_in, onPick: (Int) -> Unit) {
-    val names = stringArrayResource(R.array.highlight_color_names).map { stringResource(action, it) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        HIGHLIGHT_COLORS.forEachIndexed { index, color ->
-            ColorDot(
-                color,
-                ringed = color == selected,
-                Modifier
-                    .clickable(role = Role.Button, onClickLabel = names[index]) { onPick(color) }
-                    .semantics { contentDescription = names[index] },
-            )
-        }
-    }
-}
-
-/** Un color de resaltado para tocarlo; [ringed], con un aro. */
-@Composable
-internal fun ColorDot(@ColorInt color: Int, ringed: Boolean, modifier: Modifier) {
-    val ring = if (ringed) MaterialTheme.colorScheme.primary else Color.Transparent
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .then(modifier)
-            .padding(3.dp)
-            .border(3.dp, ring, CircleShape)
-            .padding(5.dp)
-            .background(Color(color), CircleShape),
-    )
 }
 
 /** El halcón se lleva la nota (docs/diseno/DISENO.md). */

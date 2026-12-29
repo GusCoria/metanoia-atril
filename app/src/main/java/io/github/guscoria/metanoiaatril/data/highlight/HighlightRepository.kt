@@ -5,10 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.HighlightDao
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.db.OLD_BLUE
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +23,9 @@ import org.readium.r2.shared.publication.Locator
  * el "azul vivo" de N-20: el anterior, [OLD_BLUE], apenas se veía en Tinta azul.
  */
 val HIGHLIGHT_COLORS: List<Int> = listOf(0xFFF4DA72, 0xFFA9D8A0, 0xFF5E9EE6, 0xFFF0AFC6, 0xFFF3B983).map { it.toInt() }
+
+/** Colores propios de resaltado que se guardan (docs/08, M-6). */
+const val MAX_OWN_COLORS = 5
 
 @Singleton
 class HighlightRepository @Inject constructor(
@@ -37,6 +42,20 @@ class HighlightRepository @Inject constructor(
     /** Color de "Resaltar": el último elegido; al principio, amarillo (N-12). */
     val lastColor: Flow<Int> = dataStore.data.map { prefs ->
         prefs[LAST_COLOR]?.let { if (it == OLD_BLUE) HIGHLIGHT_COLORS[2] else it } ?: HIGHLIGHT_COLORS.first()
+    }
+
+    /** Colores propios (RF-MAR-003), del más antiguo al más nuevo. */
+    val ownColors: Flow<List<Int>> = dataStore.data.map { ownColorsOf(it[OWN_COLORS]) }
+
+    /** Con la lista llena sustituye al más antiguo. */
+    suspend fun addOwnColor(@ColorInt color: Int) {
+        if (color in HIGHLIGHT_COLORS) return
+        dataStore.edit { prefs -> prefs[OWN_COLORS] = ownColorsOf(prefs[OWN_COLORS]).let { if (color in it) it else it + color }.toSetting() }
+    }
+
+    /** Lo quita de la lista; sus resaltados siguen igual. */
+    suspend fun removeOwnColor(@ColorInt color: Int) {
+        dataStore.edit { prefs -> prefs[OWN_COLORS] = (ownColorsOf(prefs[OWN_COLORS]) - color).toSetting() }
     }
 
     /** Resalta el fragmento de [locator] y recuerda el color para la próxima vez. */
@@ -79,10 +98,27 @@ class HighlightRepository @Inject constructor(
 
     suspend fun restore(highlights: List<HighlightEntity>) = dao.insert(*highlights.toTypedArray())
 
-    private companion object {
-        val LAST_COLOR = intPreferencesKey("highlight_last_color")
+    companion object {
+        private val LAST_COLOR = intPreferencesKey("highlight_last_color")
+        internal val OWN_COLORS = stringPreferencesKey("highlight_own_colors")
     }
 }
+
+/** Código de seis cifras de un color, sin «#»: 9FD3C7. */
+fun colorCode(@ColorInt color: Int): String = "%06X".format(Locale.ROOT, color and 0xFFFFFF)
+
+/** Lo contrario de [colorCode]; siempre opaco. */
+@ColorInt
+fun colorOf(code: String): Int = code.toInt(16) or 0xFF000000.toInt()
+
+/** Puede venir de una copia de seguridad: si no son códigos, lanza NumberFormatException. */
+internal fun ownColorsOf(setting: String?): List<Int> = setting.orEmpty().split(',').filter(String::isNotEmpty).map(::colorOf)
+
+/** Solo los más nuevos que caben. */
+internal fun List<Int>.toSetting(): String = takeLast(MAX_OWN_COLORS).joinToString(",", transform = ::colorCode)
+
+/** Al restaurar una copia: los de aquí se quedan, y los de la copia ocupan el sitio libre como más antiguos (docs/14, MA-14). */
+internal fun mergedOwnColors(here: String?, copy: String?): String = ownColorsOf(here).let { own -> (ownColorsOf(copy) - own.toSet() + own).toSetting() }
 
 /**
  * La selección [inner] cae dentro de este resaltado (docs/10, N-17). Readium guarda unos caracteres de contexto antes

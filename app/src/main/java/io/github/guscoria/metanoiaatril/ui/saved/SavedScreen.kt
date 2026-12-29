@@ -49,10 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,10 +63,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
-import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
@@ -83,7 +83,10 @@ import io.github.guscoria.metanoiaatril.ui.reader.BookmarkSheet
 import io.github.guscoria.metanoiaatril.ui.reader.ColorDot
 import io.github.guscoria.metanoiaatril.ui.reader.HighlightColors
 import io.github.guscoria.metanoiaatril.ui.reader.NoteTitleDialog
+import io.github.guscoria.metanoiaatril.ui.reader.OwnColorSheet
+import io.github.guscoria.metanoiaatril.ui.reader.OwnColorsViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderSnackbar
+import io.github.guscoria.metanoiaatril.ui.reader.highlightColorName
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 
 /** «Mis marcadores»: las cintas y los resaltados de todos los libros (docs/14, etapa 3). */
@@ -241,11 +244,9 @@ private fun ListHeader(viewModel: SavedViewModel, filters: SavedFilters, list: S
             }
         }
         if (list.colors.isNotEmpty()) {
-            val names = stringArrayResource(R.array.highlight_color_names)
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                 list.colors.forEach { color ->
-                    val name = names.getOrNull(HIGHLIGHT_COLORS.indexOf(color)) ?: stringResource(R.string.highlight_color_other)
-                    val label = stringResource(R.string.saved_only_color, name)
+                    val label = stringResource(R.string.saved_only_color, highlightColorName(color))
                     val chosen = color == filters.color
                     ColorDot(
                         color,
@@ -375,7 +376,8 @@ private fun CardRow(card: SavedCard, selected: Boolean?, showBook: Boolean, onTo
                 }
                 is SavedCard.Passage -> Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(color = HIGHLIGHTED_TEXT, background = Color(card.highlight.color))) {
+                        val background = Color(card.highlight.color)
+                        withStyle(SpanStyle(color = if (background.luminance() < DARK_LUMINANCE) Color.White else HIGHLIGHTED_TEXT, background = background)) {
                             // Con la sangría que tenga el archivo entre párrafos se vería un hueco.
                             append(card.highlight.text.replace(WHITESPACE, " "))
                         }
@@ -423,6 +425,8 @@ private fun CardSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val ownColors = hiltViewModel<OwnColorsViewModel>()
+    var addingColor by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -443,7 +447,7 @@ private fun CardSheet(
                 val bar = (card as? SavedCard.Passage)?.highlight?.color ?: colors.outlineVariant.toArgb()
                 Text(text, Modifier.highlightBar(bar), style = MaterialTheme.typography.titleMedium)
                 if (card is SavedCard.Passage) {
-                    HighlightColors(card.highlight.color, action = R.string.highlight_change_to) { viewModel.setColor(card.id, it) }
+                    HighlightColors(card.highlight.color, R.string.highlight_change_to, ownColors, onAdd = { addingColor = true }) { viewModel.setColor(card.id, it) }
                 }
             }
             OptionsDivider()
@@ -466,6 +470,8 @@ private fun CardSheet(
             }
         }
     }
+    // Después de la otra: al girar se abren las dos a la vez, y la última queda encima.
+    if (addingColor) OwnColorSheet(ownColors, onDismiss = { addingColor = false })
 }
 
 /** «Ver y filtrar» (docs/14, MA-12). Cada cambio se aplica al momento. */
@@ -528,7 +534,10 @@ private val SavedSince.label
         SavedSince.YEAR -> R.string.saved_last_year
     }
 
-/** Sobre el color de un resaltado, siempre oscuro: los colores son claros en todos los temas. */
+/** Sobre el color de un resaltado: los de la paleta son claros en todos los temas. */
 private val HIGHLIGHTED_TEXT = Color(0xFF1D1D1D)
+
+/** Por debajo, el blanco se lee mejor que [HIGHLIGHTED_TEXT]; solo pasa con colores propios. */
+private const val DARK_LUMINANCE = 0.2f
 private val WHITESPACE = Regex("\\s+")
 private val LINE_BREAK = Regex("\\s*\\n\\s*")
