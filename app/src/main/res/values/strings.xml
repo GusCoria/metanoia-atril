@@ -415,6 +415,7 @@
     <string name="dictionary_no_language">El libro dice que está en %1$s y no tienes un diccionario de ese idioma.</string>
     <string name="dictionary_no_language_undeclared">El libro no dice su idioma, y no tienes un diccionario de %1$s, el idioma de tu teléfono.</string>
     <string name="dictionary_use_in_book">Usar el de %1$s en este libro</string>
+    <string name="dictionary_change_language">cambiar el idioma en este libro</string>
     <string name="dictionary_in_this_book">En este libro, buscar en</string>
     <string name="dictionary_declared">El idioma que dice el libro</string>
     <string name="dictionary_none_body">Instala uno de definiciones desde un archivo y podrás buscar palabras sin conexión.</string>
@@ -877,6 +878,8 @@
     <string name="theme_amber">Nocturno ámbar</string>
 
     <!-- Selección de texto (RF-SEL-001) -->
+    <!-- Los dice TalkBack: el título de la hoja y, tras «Toca dos veces para», lo que hace el idioma del diccionario. -->
+    <string name="selection_actions">Acciones para el texto</string>
     <string name="selection_copy">Copiar</string>
     <string name="selection_copy_quote">Copiar como cita</string>
     <string name="selection_other_app">Otra app</string>

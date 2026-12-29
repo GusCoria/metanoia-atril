@@ -62,7 +62,7 @@ Base: RF-DIC-001 a 007 y RF-SEL-001 (`01`), con los ajustes de `03`, §3 y §4. 
 | 2 | **Consultar en el lector:** el botón, el panel y sus casos (no está, más de tres palabras, sin diccionario). APK. |
 | 3 | **Solo definiciones (hecha en la 0.3.46):** ver el final. APK. |
 | 3 b | **Cuándo sale «Diccionario» (hecha en la 0.3.48; pruebas 243 a 246 pasadas en el teléfono, usuario, 2026-12-28):** D-17, al final. APK. |
-| 4 (antes 3) | **Cierre:** Android 10 y 17, letra al 200 %, TalkBack, documentación, commit y, si lo apruebas, subirlo. |
+| 4 (antes 3) | **Cierre (hecho en la 0.3.49 y la 0.3.50; pruebas 247 a 250 pasadas en el teléfono, usuario, 2026-12-28):** TalkBack y las siglas, al final. Falta decidir si se sube. |
 
 ### Etapa 1, hecha (0.3.44; pruebas 215 a 221 pasadas en el teléfono, usuario, 2026-12-27)
 
@@ -206,6 +206,32 @@ Va antes de programar las pantallas, porque puede cambiar cómo se guardan.
 - **Límite del diccionario:** de las expresiones largas en español casi no trae formas: están como en el diccionario («dar»), no siempre conjugadas («dio»).
 
 **Descartado por el usuario (2026-12-28):** incluir los diccionarios en la app. La licencia lo permite citando la fuente ([reader.dict](https://www.reader-dict.com/en)), pero el APK pasaría de 8 a unos 74 MB.
+
+## Revisión con TalkBack (0.3.49, 2026-12-28)
+
+Hecha en Android 17 con TalkBack 17 y los dos diccionarios instalados. Sin cambios a la vista, salvo el último punto.
+
+| Antes | Ahora |
+|---|---|
+| Al seleccionar no decía que habían salido los botones | «Acciones para el texto» |
+| El panel se presentaba como «Atril» y empezaba por «Cerrar» | «Diccionario», y empieza por la palabra |
+| Cada acepción eran dos paradas, y los sinónimos tenían una muda | Una sola: «1. Intranquilo, inseguro…» |
+| Al cambiar de idioma no decía que la palabra no estaba | «No está en este diccionario» |
+| Las definiciones no decían su idioma | Van marcadas, para que se lean con la voz de ese idioma |
+| En Ajustes, «Español» e «Inglés» eran texto suelto | Encabezados, para saltar de uno a otro |
+| Al cambiar de idioma con la lista bajada, la definición nueva empezaba por la mitad (lo ve cualquiera) | Empieza por la palabra |
+
+- Ya estaban bien: las opciones de un diccionario, eliminar, instalar con su progreso, el menú de idioma y los avisos sin diccionario o sin el del idioma del libro. Al cerrar el panel, el foco vuelve a «Diccionario».
+- **Límite de TalkBack:** la primera selección tras abrir un libro puede no anunciarse; las siguientes, sí.
+- **Sin comprobar con TalkBack:** el panel solo con diccionarios de traducción, «Ya no se usan» y Android 10, cuya imagen no lo trae. Qué voz suena en inglés depende de las que tenga el teléfono (prueba 248).
+- **Visto en Android 10, sin corregir:** al abrir el menú de idioma vuelven las barras del sistema.
+
+## Las siglas, al final (0.3.50, aprobado el 2026-12-28)
+
+Otro matiz de D-16. Con la palabra en mayúscula al empezar frase («No», «It»), en inglés salían primero las siglas («NO», «IT»). Ahora van al final, salvo que en el libro la palabra esté entera en mayúsculas («US», «WHO»): entonces todo sigue como estaba. Con la palabra en minúscula ya iban al final, mezcladas con los nombres propios; ahora van detrás de ellos. Una letra sola («I», «A») no cuenta como siglas.
+
+- Los nombres propios siguen delante cuando la palabra va en mayúscula: con «So» al empezar una frase, primero «So», un pueblo de Laos, y luego «so». La palabra sola no dice si es un nombre o el principio de una frase; habría que mirar el texto de delante. No está pedido.
+- Si un capítulo empieza con palabras enteras en mayúsculas («NO MAN…»), las siglas salen primero.
 
 ## Fuera de esta fase
 

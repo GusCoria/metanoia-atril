@@ -25,6 +25,11 @@ class DictionaryEntryTest {
         // Con mayúscula puede ser un nombre o el principio de una frase: no se apartan.
         assertEquals(listOf("Left", "left", "leave"), order("Left", "leave", "Left", "left"))
         assertEquals(listOf("ir", "irse", "ser"), order("fue", "ir", "irse", "ser"))
+        // Las siglas, sí, salvo que en el libro vaya entera en mayúsculas. Una letra sola no son siglas.
+        assertEquals(listOf("No", "no", "No.", "NO"), order("—No", "NO", "No", "no", "No."))
+        assertEquals(listOf("no", "No", "NO"), order("no", "NO", "No", "no"))
+        assertEquals(listOf("US", "Us", "us", "U.S."), order("US", "US", "Us", "us", "U.S."))
+        assertEquals(listOf("Is", "I", "be", "IS"), order("Is", "IS", "I", "Is", "be"))
     }
 
     @Test

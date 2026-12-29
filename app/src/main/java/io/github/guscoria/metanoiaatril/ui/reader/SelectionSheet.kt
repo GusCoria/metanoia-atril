@@ -92,6 +92,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -216,7 +217,7 @@ internal fun SelectionLayer(
     }
     val pendingNote by viewModel.pendingNote.collectAsStateWithLifecycle()
     pendingNote?.let { NoteTitleDialog(it.suggestedTitle, onSave = viewModel::saveNote, onDismiss = viewModel::cancelNote) }
-    PanelWindow(dictionaryOpen, onDismiss = { dictionaryOpen = false }) { side ->
+    PanelWindow(dictionaryOpen, stringResource(R.string.selection_dictionary), onDismiss = { dictionaryOpen = false }) { side ->
         DictionaryPanel(
             lookedUp,
             state.contentHash,
@@ -301,8 +302,10 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
     // Con letra grande, menos columnas: las etiquetas de una palabra se partían.
     val fitting = with(LocalDensity.current) { window.width.toDp() } / (ACTION_MIN_WIDTH * textScale())
     val columns = wanted.coerceAtMost(fitting.toInt().coerceAtLeast(2))
+    val title = stringResource(R.string.selection_actions)
     Surface(
-        Modifier.fillMaxWidth(),
+        // TalkBack avisa de que ha salido: si no, habría que encontrarla después de todo el capítulo.
+        Modifier.fillMaxWidth().semantics { paneTitle = title },
         shape = corners,
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 12.dp,
@@ -530,10 +533,10 @@ private val ACTION_MIN_WIDTH = 86.dp
  * las suyas. Como en los demás, un toque fuera lo cierra; la página y la selección no se mueven.
  */
 @Composable
-private fun PanelWindow(open: Boolean, onDismiss: () -> Unit, content: @Composable (side: Boolean) -> Unit) {
+private fun PanelWindow(open: Boolean, title: String, onDismiss: () -> Unit, content: @Composable (side: Boolean) -> Unit) {
     val shown = remember { MutableTransitionState(false) }.apply { targetState = open }
     if (!shown.currentState && !shown.targetState) return
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, windowTitle = title)) {
         val view = LocalView.current
         DisposableEffect(view) {
             (view.parent as? DialogWindowProvider)?.window?.let { window ->

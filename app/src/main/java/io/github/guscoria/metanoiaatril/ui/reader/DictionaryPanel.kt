@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
@@ -37,9 +38,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,7 +89,14 @@ internal fun DictionaryPanel(
     // Al pasar de un aviso a las definiciones, sin que la hoja se quede alta un momento.
     key(height) {
         ReaderSheet(onDismiss, height, side, expandable = true) { tall ->
-            LazyColumn(Modifier.weight(1f, fill = tall).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
+            // Para TalkBack, la palabra antes que el asa, que dice «Cerrar».
+            val first = Modifier.semantics {
+                isTraversalGroup = true
+                traversalIndex = -1f
+            }
+            // Al cambiar de idioma, desde el principio.
+            val list = key(lookup?.language) { rememberLazyListState() }
+            LazyColumn(first.weight(1f, fill = tall).fillMaxWidth(), list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
                 val found = lookup
                 when {
                     found == null -> item { Title(text) }
@@ -93,7 +106,7 @@ internal fun DictionaryPanel(
                         item {
                             val word = entries?.firstOrNull()?.word
                             // «Buscaste «peeped»»: el diccionario trae esa forma y lleva a otra palabra (docs/13, D-3).
-                            Title(word ?: text, searched = text.takeIf { word != null && searchKeys(word).none(searchKeys(text)::contains) })
+                            Title(word ?: AnnotatedString(text), searched = text.takeIf { word != null && searchKeys(word.text).none(searchKeys(text)::contains) })
                         }
                         when {
                             entries == null -> item {
@@ -104,7 +117,8 @@ internal fun DictionaryPanel(
                             }
                             entries.isEmpty() -> item {
                                 Message {
-                                    Text(stringResource(R.string.dictionary_not_found))
+                                    // Al cambiar de idioma, TalkBack lo dice aunque el foco esté en otro sitio.
+                                    Text(stringResource(R.string.dictionary_not_found), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                     found.otherLanguages.forEach { other ->
                                         OutlinedButton(onClick = { once = other }) { Text(stringResource(R.string.dictionary_search_in, inText(other))) }
                                     }
@@ -164,8 +178,8 @@ private fun LazyListScope.missing(text: String, lookup: Lookup, declared: Boolea
 private fun Source(lookup: Lookup, declaredLanguage: String?, onChoose: (String) -> Unit) {
     val dictionary = lookup.dictionary ?: return
     var choosing by remember { mutableStateOf(false) }
-    val click = if (lookup.otherLanguages.isEmpty()) Modifier else Modifier.clickable(role = Role.DropdownList) { choosing = true }
-    Column(Modifier.fillMaxWidth().then(click).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+    val click = if (lookup.otherLanguages.isEmpty()) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.dictionary_change_language), role = Role.DropdownList) { choosing = true }
+    Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.then(click).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(languageName(lookup.language), style = MaterialTheme.typography.labelLarge)
             if (lookup.otherLanguages.isNotEmpty()) Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, Modifier.size(18.dp))
@@ -228,9 +242,12 @@ private fun Message(content: @Composable () -> Unit) =
 @Composable
 private fun InstallButton(onClick: () -> Unit) = Button(onClick = onClick) { Text(stringResource(R.string.dictionary_install_one)) }
 
+@Composable
+private fun Title(text: String) = Title(AnnotatedString(text))
+
 /** La palabra, con la garza (docs/diseno/DISENO.md). */
 @Composable
-private fun Title(word: String, searched: String? = null) {
+private fun Title(word: AnnotatedString, searched: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(word, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
@@ -262,7 +279,8 @@ private fun LazyListScope.entry(entry: ShownEntry, first: Boolean) {
 private fun EntryLineRow(line: EntryLine) {
     val style = MaterialTheme.typography
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.padding(start = (LEVEL_INDENT * (line.level - 1).coerceIn(0, MAX_INDENTED_LEVELS)).dp, top = line.kind.space)) {
+    // El número y su texto, de una vez para TalkBack.
+    Row(Modifier.semantics(mergeDescendants = true) {}.padding(start = (LEVEL_INDENT * (line.level - 1).coerceIn(0, MAX_INDENTED_LEVELS)).dp, top = line.kind.space)) {
         line.marker?.let { Text(it, Modifier.widthIn(min = 24.dp * textScale()), style = style.bodyLarge) }
         when (line.kind) {
             // Algunas traen veinte, una por acento: basta con las que caben en un renglón.

@@ -1,5 +1,10 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +32,11 @@ internal data class Lookup(val installed: List<Dictionary>, val bookLanguage: St
     val otherLanguages = installed.inUse().map { it.from } - language
 }
 
-internal data class ShownEntry(val word: String, val lines: List<EntryLine>)
+internal data class ShownEntry(val word: AnnotatedString, val lines: List<EntryLine>)
+
+/** En el idioma del diccionario: si no, TalkBack lee una definición en inglés con la voz de español. */
+private fun AnnotatedString.spokenIn(language: String): AnnotatedString =
+    buildAnnotatedString { withStyle(SpanStyle(localeList = LocaleList(language))) { append(this@spokenIn) } }
 
 /** El panel «Diccionario» del lector (docs/13). */
 @HiltViewModel
@@ -44,7 +53,11 @@ internal class DictionaryViewModel @Inject constructor(private val store: Dictio
         Lookup(all, bookLanguage, usable(once) ?: bookLanguage)
     }.distinctUntilChanged().mapLatest { lookup ->
         val entries = lookup.dictionary?.let { store.search(it, text) }
-        lookup.copy(entries = entries?.map { ShownEntry(it.word, entryLines(it.parts)) })
+        lookup.copy(
+            entries = entries?.map { (word, parts) ->
+                ShownEntry(AnnotatedString(word).spokenIn(lookup.language), entryLines(parts).map { it.copy(text = it.text.spokenIn(lookup.language)) })
+            },
+        )
     }.flowOn(Dispatchers.Default)
 
     /** Si se ofrece buscar [text]. */

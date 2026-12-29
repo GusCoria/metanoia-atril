@@ -452,6 +452,14 @@ Diccionario, etapa 3 (`13`): solo definiciones, en el idioma del libro. Hacen fa
 245. Seleccionar varias palabras que no formen una expresión, y luego una frase: el botón no sale y los otros seis quedan en dos filas de tres.
 246. Alargar y acortar la selección varias veces, también con una expresión partida entre dos líneas: el botón aparece y desaparece como toca, y los demás funcionan.
 
+## Cambios de los APK 0.3.49 y 0.3.50 (pasaron, usuario, 2026-12-28)
+El diccionario con TalkBack y las siglas al final (`13`, al final). Probar con la 0.3.50, que lleva todo. Se instala encima, sin borrar nada. TalkBack se enciende en los ajustes del teléfono › Accesibilidad. Encendido, se toca una vez para oír, dos veces seguidas para activar y se desliza a la derecha para pasar a lo siguiente. Se apaga en el mismo sitio.
+
+247. Sin TalkBack: buscar una palabra que esté en los dos idiomas («no», «once»), bajar por la definición y cambiar el idioma en el pie: la definición nueva empieza por la palabra, no por la mitad.
+248. Con TalkBack: tocar un párrafo, tocar dos veces y mantener: se selecciona una palabra y dice «Acciones para el texto» (la primera vez tras abrir el libro puede no decirlo). Tocar «Diccionario» y activarlo: dice «Diccionario» y la palabra. Deslizar a la derecha: cada significado se lee de una vez, con su número. Con el diccionario de inglés, suena con voz inglesa si el teléfono tiene una.
+249. Con TalkBack, en el pie del panel, cambiar a un idioma en el que no esté la palabra: dice «No está en este diccionario». «Buscar en…» lleva a la palabra encontrada. Al cerrar, vuelve a «Diccionario».
+250. Sin TalkBack, en un libro en inglés: buscar una palabra corta que empiece una frase («No», «It», «He»): las siglas («NO», «IT», «HE») quedan al final de la lista. Delante de la palabra normal puede salir un nombre propio («No»).
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

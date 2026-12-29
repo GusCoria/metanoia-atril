@@ -37,14 +37,23 @@ private fun entryBody(block: ByteArray, start: Int, size: Int): ByteArray {
     return bytes.copyOfRange(start, start + size)
 }
 
-/** Los nombres propios van al final si en el libro la palabra no lo es: con «children», «child» antes que el apellido «Children». */
+/**
+ * Lo que en el libro no es va al final: con «children», «child» antes que el apellido «Children»; con «No» al empezar una
+ * frase, «no» antes que las siglas «NO».
+ */
 internal fun List<DictionaryEntry>.closestFirst(text: String): List<DictionaryEntry> {
     val keys = searchKeys(text)
     val capital = text.isCapitalized()
-    return sortedWith(compareBy({ !capital && it.word.isCapitalized() }, { dictionaryKey(it.word) !in keys }))
+    val acronym = text.isAcronym()
+    return sortedWith(
+        compareBy({ !acronym && it.word.isAcronym() }, { !capital && it.word.isCapitalized() }, { dictionaryKey(it.word) !in keys }),
+    )
 }
 
 private fun String.isCapitalized() = firstOrNull { it.isLetter() }?.isUpperCase() == true
+
+/** Una letra sola no lo es: «I» y «A» son palabras. */
+private fun String.isAcronym() = filter { it.isLetter() }.let { it.length > 1 && it.all(Char::isUpperCase) }
 
 /** Tal cual y, si no está, sin los signos de alrededor: «peeped,» → «peeped». */
 internal fun searchKeys(text: String): List<String> =
