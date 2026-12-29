@@ -185,7 +185,9 @@ enum class ListenState { INACTIVE, PLAYING, PAUSED }
 class ReaderViewModel @AssistedInject constructor(
     @Assisted private val bookId: Long,
     /** Si se abre desde una nota, empieza en su cita en lugar de en la última posición. */
-    @Assisted private val noteId: String?,
+    @Assisted("note") private val noteId: String?,
+    /** Si se abre desde «Mis marcadores», el marcador o el resaltado donde empieza (docs/14, MA-11). */
+    @Assisted("place") private val placeId: String?,
     private val repository: BookRepository,
     private val epubOpener: EpubOpener,
     private val session: ReaderSession,
@@ -201,7 +203,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(bookId: Long, noteId: String?): ReaderViewModel
+        fun create(bookId: Long, @Assisted("note") noteId: String?, @Assisted("place") placeId: String?): ReaderViewModel
     }
 
     private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
@@ -397,7 +399,7 @@ class ReaderViewModel @AssistedInject constructor(
     }
 
     fun undoDeleteHighlight(highlight: HighlightEntity) {
-        viewModelScope.launch { withContext(NonCancellable) { highlightRepository.restore(highlight) } }
+        viewModelScope.launch { withContext(NonCancellable) { highlightRepository.restore(listOf(highlight)) } }
     }
 
     /** Nota del resaltado, si ya se convirtió (N-13). */
@@ -459,10 +461,12 @@ class ReaderViewModel @AssistedInject constructor(
     }
 
     fun goToPlace(place: SavedPlace) {
-        // Una imagen no tiene texto, y sin él Readium no mira su selector: iría solo por la fracción del capítulo.
-        val target = place.locator.run { if (text.highlight == null && locations.cssSelector != null) copy(text = Locator.Text(highlight = "")) else this }
-        openBook?.jumpRequests?.tryEmit(target)
+        openBook?.jumpRequests?.tryEmit(place.locator.withTarget())
     }
+
+    /** Una imagen no tiene texto, y sin él Readium no mira su selector: iría solo por la fracción del capítulo. */
+    private fun Locator.withTarget() =
+        if (text.highlight == null && locations.cssSelector != null) copy(text = Locator.Text(highlight = "")) else this
 
     /** "Nueva nota" sin selección: queda asociada al capítulo actual (RF-NOT-003). */
     fun createChapterNote(onCreated: (String) -> Unit) {
@@ -662,6 +666,8 @@ class ReaderViewModel @AssistedInject constructor(
         this.book = book
         val note = noteId?.let { noteRepository.getNote(it) }
         // Desde una nota: a su capítulo si el usuario eligió uno; si no, a su cita, o al inicio de su capítulo si no tiene.
+        val place = placeId?.let { bookmarkRepository.get(it)?.locatorJson ?: highlightRepository.get(it)?.locatorJson }
+            ?.let { repository.parseLocator(bookId, it) }?.withTarget()
         val start = note?.takeIf { it.linkedChapterHref == null }?.locatorJson ?: book.locatorJson
         val settings = settingsRepository.settings.first()
         when (val result = epubOpener.open(book.fileUri.toUri())) {
@@ -670,7 +676,7 @@ class ReaderViewModel @AssistedInject constructor(
                 val openBook = OpenBook(
                     bookId = bookId,
                     publication = result.publication,
-                    initialLocator = note?.linkedChapterHref?.let { href -> result.publication.chapterStart(href) }
+                    initialLocator = place ?: note?.linkedChapterHref?.let { href -> result.publication.chapterStart(href) }
                         ?: start?.let { repository.parseLocator(bookId, it) }
                             ?.let { if (note != null && note.quote == null) it.resourceStart() else it },
                     initialPreferences = settings.toEpubPreferences(),
@@ -678,7 +684,7 @@ class ReaderViewModel @AssistedInject constructor(
                         if (settings.sumListening) joint = JointSession()
                         arm(settings.readingClockManual)
                     },
-                    savesPosition = note == null,
+                    savesPosition = note == null && place == null,
                 )
                 this.openBook = openBook
                 session.current = openBook

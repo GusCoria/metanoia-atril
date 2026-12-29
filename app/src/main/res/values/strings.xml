@@ -1033,6 +1033,48 @@
         <item quantity="many">%1$d marcadores quitados</item>
         <item quantity="other">%1$d marcadores quitados</item>
     </plurals>
+    <plurals name="bookmarks_deleted">
+        <item quantity="one">Marcador eliminado</item>
+        <item quantity="many">%1$d marcadores eliminados</item>
+        <item quantity="other">%1$d marcadores eliminados</item>
+    </plurals>
+    <plurals name="highlights_deleted">
+        <item quantity="one">Resaltado eliminado</item>
+        <item quantity="many">%1$d resaltados eliminados</item>
+        <item quantity="other">%1$d resaltados eliminados</item>
+    </plurals>
+    <plurals name="bookmarks_selected">
+        <item quantity="one">%1$d marcador</item>
+        <item quantity="many">%1$d marcadores</item>
+        <item quantity="other">%1$d marcadores</item>
+    </plurals>
+    <plurals name="highlights_selected">
+        <item quantity="one">%1$d resaltado</item>
+        <item quantity="many">%1$d resaltados</item>
+        <item quantity="other">%1$d resaltados</item>
+    </plurals>
+    <string name="bookmark_delete">Eliminar marcador</string>
+    <string name="saved_title">Mis marcadores</string>
+    <string name="highlights_title">Resaltados</string>
+    <string name="saved_search_hint">Buscar en mis marcadores</string>
+    <string name="saved_view_and_filter">Ver y filtrar</string>
+    <string name="saved_date">Fecha</string>
+    <string name="saved_any_date">Cualquiera</string>
+    <string name="saved_last_week">Última semana</string>
+    <string name="saved_last_month">Último mes</string>
+    <string name="saved_last_year">Último año</string>
+    <string name="saved_book">Libro</string>
+    <string name="saved_show">Ver %1$d</string>
+    <string name="saved_only_color">Solo en %1$s</string>
+    <string name="highlight_color_other">otro color</string>
+    <string name="saved_delete">Eliminar</string>
+    <string name="saved_edit_bookmark">Editar título y descripción</string>
+    <string name="saved_no_bookmarks">Nada marcado todavía</string>
+    <string name="saved_no_bookmarks_hint">Toca la cinta mientras lees para guardar la página.</string>
+    <string name="saved_no_highlights">No has resaltado nada</string>
+    <string name="saved_no_highlights_hint">Selecciona texto mientras lees y elige un color.</string>
+    <string name="saved_no_bookmark_matches">Ningún marcador coincide</string>
+    <string name="saved_no_highlight_matches">Ningún resaltado coincide</string>
     <string name="bookmark_edit">Editar</string>
     <string name="bookmark_edit_title">Editar marcador</string>
     <string name="bookmark_title">Título</string>

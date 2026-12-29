@@ -85,6 +85,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
@@ -357,25 +358,27 @@ internal val NoteEntity.listTitle: String
 internal val NoteEntity.automaticTitle: String
     get() = autoTitle(quote ?: NoteMarkdown.plainText(content))
 
-/** Cabecera de un grupo de la vista por libro. */
 @Composable
 private fun SectionHeader(section: NoteSection) {
+    val title = when (section) {
+        is NoteSection.Book -> section.book.title
+        is NoteSection.NotRecovered -> stringResource(R.string.notes_not_recovered)
+        is NoteSection.Unavailable -> stringResource(R.string.notes_group_unavailable)
+        is NoteSection.NoBook -> stringResource(R.string.notes_group_no_book)
+    }
+    SectionHeader(title, (section as? NoteSection.Book)?.book)
+}
+
+/** Cabecera de un grupo de la vista por libro. */
+@Composable
+internal fun SectionHeader(title: String, book: BookEntity?) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val book = (section as? NoteSection.Book)?.book
         book?.let { Cover(it, Modifier.width(44.dp).aspectRatio(COVER_RATIO)) }
         Column(Modifier.padding(start = if (book != null) 12.dp else 0.dp)) {
-            Text(
-                when (section) {
-                    is NoteSection.Book -> section.book.title
-                    is NoteSection.NotRecovered -> stringResource(R.string.notes_not_recovered)
-                    is NoteSection.Unavailable -> stringResource(R.string.notes_group_unavailable)
-                    is NoteSection.NoBook -> stringResource(R.string.notes_group_no_book)
-                },
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text(title, style = MaterialTheme.typography.titleMedium)
             book?.authors?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

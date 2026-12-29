@@ -4,7 +4,7 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hechos la búsqueda y los marcadores en el lector.** APK actual: 0.3.57. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hechos la búsqueda, los marcadores en el lector y «Mis marcadores».** APK actual: 0.3.58. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
@@ -65,6 +65,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
     ├── library/           Biblioteca, colecciones y diálogos (importación, estado de lectura, carpeta)
     ├── notes/             Mis notas, detalle y editor de una nota, papelera
     ├── reader/            Lector: pantalla, panel de ajustes, hoja de selección, ViewModel, sesión y fragmento de Readium
+    ├── saved/             Mis marcadores: las cintas y los resaltados de todos los libros
     ├── settings/          Ajustes generales: tema, voces, letras, carpeta de Atril y copias de seguridad
     └── theme/             Tema Material 3, letra de la app, muestras de los temas y color de las aves
 ```

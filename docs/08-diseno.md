@@ -60,7 +60,7 @@ Referencia visual: `diseno/atril-aves.html`; temas y color de las aves: `diseno/
 | Página del libro | Sin letra capital ni adornos: el contenido es del EPUB |
 | Cinta roja | Solo en páginas con marcador, no en la biblioteca |
 | Iconos | "Resaltar" tendrá uno distinto de "Marcador". "Terminado" conserva el libro cerrado |
-| Barra inferior | Biblioteca, Colecciones, Notas y Ajustes; lateral en pantallas anchas. Marcadores llegará en la Fase 6 (M-1) |
+| Barra inferior | Biblioteca, Colecciones, Notas, Marcadores (desde la 0.3.58) y Ajustes; lateral en pantallas anchas (M-1) |
 | Colecciones | A juego con la biblioteca: cabecera con filete doble, cuadrícula o lista, fichas con nombre y número de libros, hoja de opciones al mantener pulsada (con «Fijar en la biblioteca»); tocar una muestra sus libros en una pantalla propia. Es una pestaña de la barra inferior desde el 2026-12-22. Portada: la imagen elegida y encuadrada por el usuario o una pila de las de sus libros; vacía, tela con su nombre (`11`, etapa 8 y «Colecciones a juego», 2026-12-22) |
 
 **Etapa 1, hecha:** seis temas nuevos (Tinta azul de inicio) y selector con muestras en Ajustes y en "Aa"; Newsreader en los títulos; pantalla de Ajustes, con la ubicación de los libros; cuervo en la biblioteca vacía; icono; arranque sin destello blanco.

@@ -22,6 +22,8 @@ class RouteKeyTest {
             Route.Trash,
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),
+            Route.Reader(7, placeId = "0b9e-4c1a"),
+            Route.Saved,
             Route.Note("0b9e-4c1a"),
             Route.Note("0b9e-4c1a", isNew = true),
         )

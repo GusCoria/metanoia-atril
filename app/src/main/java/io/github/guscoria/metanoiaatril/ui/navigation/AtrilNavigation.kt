@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -72,6 +74,9 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashScreen
 import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
+import io.github.guscoria.metanoiaatril.ui.saved.SavedCard
+import io.github.guscoria.metanoiaatril.ui.saved.SavedScreen
+import io.github.guscoria.metanoiaatril.ui.saved.SavedViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.ContactScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
@@ -97,6 +102,9 @@ sealed interface Route {
     data object Library : Route
 
     data object Notes : Route
+
+    /** «Mis marcadores» (docs/14, etapa 3). */
+    data object Saved : Route
 
     data object Settings : Route
 
@@ -139,29 +147,32 @@ sealed interface Route {
     /** Los libros de una colección, abierta desde la pestaña Colecciones. */
     data class CollectionBooks(val id: String) : Route
 
-    /** [noteId]: abre el libro en la cita de esa nota en lugar de en la última posición. */
-    data class Reader(val bookId: Long, val noteId: String? = null) : Route
+    /** Abre el libro en la cita de [noteId], o en el marcador o resaltado [placeId], en lugar de en la última posición. */
+    data class Reader(val bookId: Long, val noteId: String? = null, val placeId: String? = null) : Route
 
     /** [isNew]: recién creada; se abre con el teclado. */
     data class Note(val id: String, val isNew: Boolean = false) : Route
 }
 
-/** Pestañas de la barra inferior (docs/10; Colecciones, docs/11). Marcadores se añadirá en la Fase 6. */
+/** Pestañas de la barra inferior (docs/10; Colecciones, docs/11; Marcadores, docs/14). */
 private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
     LIBRARY(Route.Library, R.drawable.ic_book, R.string.library_title),
     COLLECTIONS(Route.Collections, R.drawable.ic_collections, R.string.collections_title),
     NOTES(Route.Notes, R.drawable.ic_note, R.string.notes_tab),
+    SAVED(Route.Saved, R.drawable.ic_bookmark, R.string.bookmarks_title),
     SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
 }
 
 @Composable
 private fun TabLabel(tab: Tab) {
-    Text(stringResource(tab.label), maxLines = 1, autoSize = MaterialTheme.typography.labelMedium.shrinkToFit())
+    // Con cinco pestañas en 320 dp y la letra de Android al doble, 6 sp aún cortaban «Colecciones».
+    Text(stringResource(tab.label), maxLines = 1, autoSize = MaterialTheme.typography.labelMedium.shrinkToFit(min = 4.sp))
 }
 
 internal fun Route.key(): String = when (this) {
     Route.Library -> "library"
     Route.Notes -> "notes"
+    Route.Saved -> "saved"
     Route.Settings -> "settings"
     Route.Appearance -> "appearance"
     Route.VoiceSettings -> "voice"
@@ -177,14 +188,15 @@ internal fun Route.key(): String = when (this) {
     Route.Trash -> "trash"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
-    is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}"
+    is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}:${placeId.orEmpty()}"
     is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
 
 internal fun routeOf(key: String): Route {
-    val parts = key.split(":", limit = 3)
+    val parts = key.split(":", limit = 4)
     return when (parts[0]) {
         "notes" -> Route.Notes
+        "saved" -> Route.Saved
         "settings" -> Route.Settings
         "appearance" -> Route.Appearance
         "voice" -> Route.VoiceSettings
@@ -200,7 +212,7 @@ internal fun routeOf(key: String): Route {
         "trash" -> Route.Trash
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
-        "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null })
+        "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null }, parts[3].ifEmpty { null })
         "note" -> Route.Note(parts[1], parts.getOrNull(2) == "new")
         else -> Route.Library
     }
@@ -261,6 +273,8 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
     // Fuera de las pestañas, para que viva lo que la actividad: cambiar de pestaña no corta una importación ni el borrado
     // o el traslado de un libro. Por eso los filtros y la búsqueda de la biblioteca se conservan hasta cerrar la app.
     val library = hiltViewModel<LibraryViewModel>()
+    // También los de «Mis marcadores» (docs/14, MA-12).
+    val saved = hiltViewModel<SavedViewModel>()
     val activity = LocalActivity.current
 
     // Al cambiar de pestaña se cierra el teclado: la búsqueda que lo abrió ya no se ve.
@@ -294,11 +308,23 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
             val taken = when {
                 tab == null -> WindowInsets(0)
                 rail -> WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-                else -> WindowInsets.navigationBars
+                // Solo la de abajo: en horizontal, los tres botones van a un lado.
+                else -> WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
             }
             Box(Modifier.weight(1f).consumeWindowInsets(taken)) {
-                Screens(backStack, library, if (importReady) pendingImport else emptyList(), onPendingImportConsumed)
-                DeletedNoteNotice(hiltViewModel<NotesViewModel>(), Modifier.align(Alignment.BottomCenter))
+                Screens(backStack, library, saved, if (importReady) pendingImport else emptyList(), onPendingImportConsumed)
+                val notes = hiltViewModel<NotesViewModel>()
+                val deletedNotes by notes.lastDeleted.collectAsStateWithLifecycle()
+                DeletedNotice(deletedNotes, R.plurals.notes_deleted, Modifier.align(Alignment.BottomCenter)) { undo ->
+                    if (undo) notes.undoDelete(deletedNotes) else notes.forgetDeleted()
+                }
+                val deletedPlaces by saved.deleted.collectAsStateWithLifecycle()
+                DeletedNotice(
+                    deletedPlaces,
+                    if (deletedPlaces.firstOrNull() is SavedCard.Page) R.plurals.bookmarks_deleted else R.plurals.highlights_deleted,
+                    Modifier.align(Alignment.BottomCenter),
+                    saved::onDeletedNoticeClosed,
+                )
             }
             if (tab != null && !rail) {
                 NavigationBar {
@@ -321,6 +347,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
 private fun Screens(
     backStack: SnapshotStateList<Route>,
     library: LibraryViewModel,
+    saved: SavedViewModel,
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
 ) {
@@ -371,6 +398,13 @@ private fun Screens(
                     onOpenNote = { id -> open(Route.Note(id)) },
                     onNewNote = { id -> open(Route.Note(id, isNew = true)) },
                     onOpenTrash = { open(Route.Trash) },
+                )
+            }
+            entry<Route.Saved> {
+                SavedScreen(
+                    saved,
+                    onOpen = { bookId, placeId -> open(Route.Reader(bookId, placeId = placeId)) },
+                    onOpenNote = { id -> open(Route.Note(id)) },
                 )
             }
             entry<Route.Trash> {
@@ -452,7 +486,7 @@ private fun Screens(
             entry<Route.Reader> { route ->
                 ReaderScreen(
                     viewModel = hiltViewModel<ReaderViewModel, ReaderViewModel.Factory>(
-                        creationCallback = { factory -> factory.create(route.bookId, route.noteId) },
+                        creationCallback = { factory -> factory.create(route.bookId, route.noteId, route.placeId) },
                     ),
                     onBack = dropUnlessResumed { back() },
                     onOpenNote = { id -> open(Route.Note(id)) },
@@ -466,17 +500,19 @@ private fun Screens(
     )
 }
 
-/** "Nota eliminada" con Deshacer (docs/10, N-4). Va aquí porque al eliminar se vuelve a la pantalla anterior. */
+/**
+ * "Nota eliminada" con Deshacer (docs/10, N-4), y lo mismo con marcadores y resaltados (RF-MAR-008). Va aquí porque al
+ * eliminar una nota se vuelve a la pantalla anterior, y para que el aviso siga al cambiar de pestaña.
+ */
 @Composable
-private fun DeletedNoteNotice(viewModel: NotesViewModel, modifier: Modifier) {
-    val deleted by viewModel.lastDeleted.collectAsStateWithLifecycle()
+private fun DeletedNotice(deleted: List<Any>, @PluralsRes text: Int, modifier: Modifier, onClosed: (undo: Boolean) -> Unit) {
     val host = remember { SnackbarHostState() }
-    val message = pluralStringResource(R.plurals.notes_deleted, deleted.size, deleted.size)
+    val message = pluralStringResource(text, deleted.size, deleted.size)
     val undo = stringResource(R.string.action_undo)
     LaunchedEffect(deleted) {
         if (deleted.isEmpty()) return@LaunchedEffect
         val result = host.showSnackbar(message, undo, duration = SnackbarDuration.Long)
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(deleted) else viewModel.forgetDeleted()
+        onClosed(result == SnackbarResult.ActionPerformed)
     }
     SnackbarHost(host, modifier.windowInsetsPadding(WindowInsets.navigationBars))
 }

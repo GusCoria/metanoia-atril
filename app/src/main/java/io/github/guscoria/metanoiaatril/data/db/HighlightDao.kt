@@ -8,9 +8,8 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface HighlightDao {
     @Insert
-    suspend fun insert(highlight: HighlightEntity)
+    suspend fun insert(vararg highlights: HighlightEntity)
 
-    /** En orden de creación: Readium dibuja encima los últimos, y así un resaltado nuevo se ve sobre uno anterior. */
     @Query("SELECT * FROM highlights WHERE id = :id")
     suspend fun get(id: String): HighlightEntity?
 
@@ -23,9 +22,13 @@ interface HighlightDao {
     )
     suspend fun setRange(id: String, locatorJson: String, text: String, page: Int?, modifiedAt: Long)
 
-    @Query("DELETE FROM highlights WHERE id = :id")
-    suspend fun delete(id: String)
+    @Query("DELETE FROM highlights WHERE id IN (:ids)")
+    suspend fun delete(vararg ids: String)
 
+    @Query("SELECT * FROM highlights")
+    fun observeAll(): Flow<List<HighlightEntity>>
+
+    /** En orden de creación: Readium dibuja encima los últimos, y así un resaltado nuevo se ve sobre uno anterior. */
     @Query("SELECT * FROM highlights WHERE book_hash = :bookHash ORDER BY created_at")
     fun observeForBook(bookHash: String): Flow<List<HighlightEntity>>
 }

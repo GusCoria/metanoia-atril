@@ -18,6 +18,11 @@ const val BOOKMARK_DESCRIPTION_MAX_CHARS = 2000
 class BookmarkRepository @Inject constructor(private val dao: BookmarkDao) {
     fun observeForBook(bookHash: String): Flow<List<BookmarkEntity>> = dao.observeForBook(bookHash)
 
+    /** Los de todos los libros, también los que ya no están en la biblioteca (RF-MAR-007). */
+    fun observeAll(): Flow<List<BookmarkEntity>> = dao.observeAll()
+
+    suspend fun get(id: String): BookmarkEntity? = dao.get(id)
+
     /** Marca la página que empieza en [locator] con [text]. */
     suspend fun create(book: BookEntity, locator: Locator, text: String, chapter: String?): BookmarkEntity {
         val now = System.currentTimeMillis()

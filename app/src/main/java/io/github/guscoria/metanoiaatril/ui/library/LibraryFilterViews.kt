@@ -101,8 +101,9 @@ internal fun FilterRow(
     }
 }
 
+/** Un filtro puesto, con ✕ para quitarlo. */
 @Composable
-private fun ActiveChip(label: String, onRemove: () -> Unit) {
+internal fun ActiveChip(label: String, onRemove: () -> Unit) {
     InputChip(
         selected = true,
         onClick = onRemove,
@@ -200,7 +201,7 @@ internal fun FilterSheet(
 }
 
 @Composable
-private fun ChipGroup(@StringRes title: Int, chips: @Composable FlowRowScope.() -> Unit) {
+internal fun ChipGroup(@StringRes title: Int, chips: @Composable FlowRowScope.() -> Unit) {
     Text(
         stringResource(title),
         style = MaterialTheme.typography.titleSmall,

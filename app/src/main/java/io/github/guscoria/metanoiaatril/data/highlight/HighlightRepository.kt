@@ -29,6 +29,11 @@ class HighlightRepository @Inject constructor(
 ) {
     fun observeForBook(bookHash: String): Flow<List<HighlightEntity>> = dao.observeForBook(bookHash)
 
+    /** Los de todos los libros, también los que ya no están en la biblioteca (RF-MAR-007). */
+    fun observeAll(): Flow<List<HighlightEntity>> = dao.observeAll()
+
+    suspend fun get(id: String): HighlightEntity? = dao.get(id)
+
     /** Color de "Resaltar": el último elegido; al principio, amarillo (N-12). */
     val lastColor: Flow<Int> = dataStore.data.map { prefs ->
         prefs[LAST_COLOR]?.let { if (it == OLD_BLUE) HIGHLIGHT_COLORS[2] else it } ?: HIGHLIGHT_COLORS.first()
@@ -69,7 +74,10 @@ class HighlightRepository @Inject constructor(
     /** Elimina sin papelera (RF-MAR-008); devuelve lo eliminado para poder deshacerlo. */
     suspend fun delete(id: String): HighlightEntity? = dao.get(id)?.also { dao.delete(id) }
 
-    suspend fun restore(highlight: HighlightEntity) = dao.insert(highlight)
+    /** Varios a la vez (RF-MAR-009); para deshacerlo, [restore]. */
+    suspend fun delete(highlights: List<HighlightEntity>) = dao.delete(*highlights.map { it.id }.toTypedArray())
+
+    suspend fun restore(highlights: List<HighlightEntity>) = dao.insert(*highlights.toTypedArray())
 
     private companion object {
         val LAST_COLOR = intPreferencesKey("highlight_last_color")

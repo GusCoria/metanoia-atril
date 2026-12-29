@@ -16,6 +16,12 @@ interface BookmarkDao {
     @Query("DELETE FROM bookmarks WHERE id IN (:ids)")
     suspend fun delete(ids: List<String>)
 
+    @Query("SELECT * FROM bookmarks WHERE id = :id")
+    suspend fun get(id: String): BookmarkEntity?
+
+    @Query("SELECT * FROM bookmarks")
+    fun observeAll(): Flow<List<BookmarkEntity>>
+
     @Query("SELECT * FROM bookmarks WHERE book_hash = :bookHash")
     fun observeForBook(bookHash: String): Flow<List<BookmarkEntity>>
 }

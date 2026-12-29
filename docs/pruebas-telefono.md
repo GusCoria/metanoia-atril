@@ -506,6 +506,22 @@ Marcadores en el lector (`14`, etapa 2). Se instala encima, sin borrar nada.
 283. Hacer una copia, quitar un marcador y restaurarla: el que se quitó solo vuelve si se enciende «Recuperar también lo que borraste», y los demás siguen una sola vez.
 284. Editar un marcador, hacer una copia, cambiarle otra vez el título y restaurar: pregunta cuál de los dos conservar.
 
+## Cambios del APK 0.3.58 (pasadas: 285 a 296, usuario, 2026-12-29)
+«Mis marcadores» (`14`, etapa 3). Se instala encima, sin borrar nada.
+
+285. Instalar encima de la anterior: siguen los libros, las notas, los marcadores y los resaltados.
+286. Pestaña «Marcadores»: salen las cintas de todos los libros, las más recientes primero; en «Resaltados», los resaltados con su color.
+287. Tocar uno: el libro se abre ahí. Pasar alguna página, volver y abrir el libro desde la Biblioteca: está en la página que se leía, no en la del marcador.
+288. Tres puntos de un marcador: sale el principio de la página. Editar título y descripción; al volver, se ven en la lista y en el índice del libro.
+289. Tres puntos de un resaltado: cambiar el color. En el libro sale con el color nuevo.
+290. «Crear nota» desde un resaltado: sale en Mis notas y el resaltado sigue. Al abrir otra vez los tres puntos, pone «Ver nota».
+291. Eliminar uno y tocar «Deshacer»: vuelve.
+292. Mantener pulsado uno, tocar otros y eliminarlos: el aviso dice cuántos, y «Deshacer» los devuelve todos.
+293. Buscar por título, autor, capítulo y por una palabra del texto; en las cintas, también por la descripción.
+294. Tocar un color; luego, en «Ver y filtrar», elegir fecha y uno o varios libros: se combinan. Quitarlos con la ✕ y con «Quitar filtros».
+295. «Ver y filtrar» › «Por libro»: agrupados por libro y capítulo, en orden de página.
+296. Eliminar de la Biblioteca un libro que tenga marcadores (sin borrar su archivo): dejan de salir. Importarlo otra vez: vuelven.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

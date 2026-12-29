@@ -250,7 +250,7 @@ internal fun SelectionLayer(
 
 /** Título de la nota al crearla (S-4). Vacío u "Omitir": el automático, que se muestra como sugerencia. */
 @Composable
-private fun NoteTitleDialog(suggestion: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun NoteTitleDialog(suggestion: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -386,20 +386,31 @@ internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = 
     val names = stringArrayResource(R.array.highlight_color_names).map { stringResource(action, it) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         HIGHLIGHT_COLORS.forEachIndexed { index, color ->
-            val ring = if (color == selected) MaterialTheme.colorScheme.primary else Color.Transparent
-            Box(
+            ColorDot(
+                color,
+                ringed = color == selected,
                 Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
                     .clickable(role = Role.Button, onClickLabel = names[index]) { onPick(color) }
-                    .semantics { contentDescription = names[index] }
-                    .padding(3.dp)
-                    .border(3.dp, ring, CircleShape)
-                    .padding(5.dp)
-                    .background(Color(color), CircleShape),
+                    .semantics { contentDescription = names[index] },
             )
         }
     }
+}
+
+/** Un color de resaltado para tocarlo; [ringed], con un aro. */
+@Composable
+internal fun ColorDot(@ColorInt color: Int, ringed: Boolean, modifier: Modifier) {
+    val ring = if (ringed) MaterialTheme.colorScheme.primary else Color.Transparent
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .then(modifier)
+            .padding(3.dp)
+            .border(3.dp, ring, CircleShape)
+            .padding(5.dp)
+            .background(Color(color), CircleShape),
+    )
 }
 
 /** El halcón se lleva la nota (docs/diseno/DISENO.md). */

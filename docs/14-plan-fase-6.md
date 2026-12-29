@@ -1,7 +1,7 @@
 # Fase 6: buscar en el libro, marcadores y «Mis marcadores»
 
 Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
-**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; las demás, sin código.
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; las demás, sin código.
 
 ## Ya decidido
 
@@ -69,7 +69,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 |---|---|
 | 1 | **Buscar en el libro** (MA-1 a MA-6). **Hecha en la 0.3.51;** pruebas 251 a 260 pasadas en el teléfono (usuario, 2026-12-29). Después, «Palabra completa» en la 0.3.53 y dos correcciones en la 0.3.54: pruebas 263 a 267 pasadas en el teléfono (usuario, 2026-12-29). |
 | 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. **Hecha en la 0.3.57;** pruebas 272 a 284 pasadas en el teléfono (usuario, 2026-12-29). |
-| 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. |
+| 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. **Hecha en la 0.3.58;** pruebas 285 a 296 pasadas en el teléfono (usuario, 2026-12-29). |
 | 4 | **Colores propios** (M-6). |
 | 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. |
 
@@ -139,7 +139,7 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
 **Decisiones técnicas** (la especificación no dice nada): el título admite 100 letras y la descripción, 2000.
 
 **Limitaciones:**
-- Hasta la etapa 3, un marcador solo se edita desde «Editar», en el aviso que sale al ponerlo.
+- En el lector, un marcador solo se edita desde «Editar», en el aviso que sale al ponerlo; después, en «Mis marcadores».
 - Si un párrafo repite lo mismo durante páginas («¡socorro!», en *Solenoide*), la cinta puede salir en otra de esas páginas.
 
 **Medidas.** El mismo código de la app, en un navegador sin conexión y con capítulos de 321 novelas (hasta tres por libro, 949 en total):
@@ -155,3 +155,27 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
 - Android 17, con la base de una 0.3.24 migrada: con la voz sonando, giro, teclado y «Quitar la marca».
 
 **Sin comprobar:** TalkBack (etapa 5) y restaurar a mano una copia con marcadores (sí con pruebas automáticas).
+
+## Etapa 3: «Mis marcadores» (0.3.58, 2026-12-29)
+
+La pestaña «Marcadores», entre Notas y Ajustes, con las cintas o los resaltados de todos los libros (`ui/saved/`).
+
+**Cómo se comporta, además de MA-11 a MA-13:**
+- **Color:** se elige uno; otro toque lo quita. Solo salen los colores usados. **Libro:** se pueden elegir varios, como los autores en la Biblioteca.
+- **Fecha:** «Última semana» empieza el mismo día de la semana pasada; igual con el mes y el año.
+- Los filtros y la búsqueda siguen al cambiar de pestaña y se pierden al cerrar la app, como en la Biblioteca. «Quitar filtros» no borra la búsqueda.
+- **Por libro:** libros por título y, dentro, en orden de página. Dos capítulos que se llaman igual en partes distintas («I» y «I») salen separados.
+- La hoja de un marcador enseña también su descripción entera: en la lista se corta a dos renglones. No estaba en la maqueta.
+- Al cambiar el color con un filtro puesto, la hoja sigue abierta aunque el resaltado salga de la lista.
+- Al volver del libro, la lista sigue donde estaba.
+- Se ocultan los de libros eliminados o sin su archivo, y vuelven con él (RF-MAR-007). Si lo que falta es la carpeta entera, siguen en la lista: no se sabe qué libros faltan, y al abrir uno sale el aviso de siempre.
+
+**También:** en horizontal, en pantallas pequeñas con los tres botones de Android, los iconos de la derecha de las pestañas quedaban debajo de esos botones. Ya ocurría en las demás pestañas; corregido.
+
+**Límite:** con la letra de Android al doble en un teléfono estrecho, el título «Mis marcadores» se corta con puntos.
+
+**Comprobado:** 162 pruebas unitarias (7 nuevas) y 116 de Android, sin fallos; lint, 0 errores. A mano:
+- Android 10, con el APK firmado instalado sobre la 0.3.57: abrir un resaltado sin que se mueva la página de lectura (14 antes y después), buscar, filtrar, opciones, eliminar dos con Deshacer, horizontal, 320 dp con la letra normal y al doble; eliminar un libro oculta sus cinco marcadores y reimportarlo los devuelve.
+- Android 17: cambiar el color, crear una nota y verla, eliminar con Deshacer, y una lista con 3000 resaltados de prueba, que se desplaza sin tirones.
+
+**Sin comprobar:** TalkBack (etapa 5) y tableta.

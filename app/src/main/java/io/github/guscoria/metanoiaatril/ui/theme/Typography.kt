@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
@@ -69,4 +70,4 @@ internal fun atrilTypography(family: FontFamily?, scale: Float = 1f): Typography
 internal fun textScale(): Float = LocalDensity.current.fontScale * (MaterialTheme.typography.bodyLarge.fontSize.value / Typography().bodyLarge.fontSize.value)
 
 /** Para etiquetas de una línea con poco sitio: se encogen, sin cortarse, con una letra ancha o la del sistema grande. */
-internal fun TextStyle.shrinkToFit() = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = fontSize)
+internal fun TextStyle.shrinkToFit(min: TextUnit = 6.sp) = TextAutoSize.StepBased(minFontSize = min, maxFontSize = fontSize)
