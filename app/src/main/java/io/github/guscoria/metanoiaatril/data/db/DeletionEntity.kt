@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.Duration
 
 /** Lo que deja marca al borrarse. Los libros no: su ficha se conserva, con la fecha en `books.deleted_at`. */
-enum class DeletedKind { NOTE, HIGHLIGHT, TAG, COLLECTION, COLLECTION_BOOK }
+enum class DeletedKind { NOTE, HIGHLIGHT, BOOKMARK, TAG, COLLECTION, COLLECTION_BOOK }
 
 /**
  * Marca de algo borrado del todo (docs/12, C-1): al restaurar una copia que aún lo tenga, no vuelve por sí solo.
@@ -35,6 +35,7 @@ internal object DeletionMarks : RoomDatabase.Callback() {
     override fun onOpen(db: SupportSQLiteDatabase) {
         db.markDeleted("notes", DeletedKind.NOTE, "OLD.id")
         db.markDeleted("highlights", DeletedKind.HIGHLIGHT, "OLD.id")
+        db.markDeleted("bookmarks", DeletedKind.BOOKMARK, "OLD.id")
         db.markDeleted("tags", DeletedKind.TAG, "OLD.`key`")
         db.markDeleted("collections", DeletedKind.COLLECTION, "OLD.id")
         // Si se borra la colección entera basta con su marca: para entonces ya no existe.

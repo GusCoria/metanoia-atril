@@ -67,6 +67,11 @@ class BookRepository @Inject constructor(
         applicationScope.launch { bookDao.updateTtsPosition(bookId, json) }
     }
 
+    /** Deja el libro sin la marca "dónde me quedé" (docs/14, MA-10). */
+    fun clearTtsPosition(bookId: Long) {
+        applicationScope.launch { bookDao.updateTtsPosition(bookId, null) }
+    }
+
     /** Marca "dónde me quedé"; null si el libro aún no tiene. */
     fun observeTtsPosition(bookId: Long): Flow<Locator?> =
         bookDao.observeTtsPosition(bookId).distinctUntilChanged().map { json -> json?.let { parseLocator(bookId, it) } }

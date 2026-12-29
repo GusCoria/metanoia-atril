@@ -12,6 +12,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.guscoria.metanoiaatril.data.db.AtrilDatabase
 import io.github.guscoria.metanoiaatril.data.db.BookDao
+import io.github.guscoria.metanoiaatril.data.db.BookmarkDao
 import io.github.guscoria.metanoiaatril.data.db.CollectionDao
 import io.github.guscoria.metanoiaatril.data.db.FolderFileDao
 import io.github.guscoria.metanoiaatril.data.db.NoteDao
@@ -52,6 +53,9 @@ object AppModule {
 
     @Provides
     fun provideHighlightDao(database: AtrilDatabase): HighlightDao = database.highlightDao()
+
+    @Provides
+    fun provideBookmarkDao(database: AtrilDatabase): BookmarkDao = database.bookmarkDao()
 
     @Provides
     fun provideCollectionDao(database: AtrilDatabase): CollectionDao = database.collectionDao()

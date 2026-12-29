@@ -48,7 +48,7 @@ Fuera: los EPUB, las portadas de los libros (salen del EPUB al reimportarlo), la
 | Dato | Regla |
 |---|---|
 | Solo en la copia / solo aquí | Se añade / se queda. |
-| Notas y resaltados distintos | Se elige uno a uno, con la versión más reciente ya marcada y un botón para aplicarla a todos (RF-BCK-009). |
+| Notas, resaltados y marcadores distintos | Se elige uno a uno, con la versión más reciente ya marcada y un botón para aplicarla a todos (RF-BCK-009). |
 | Libros | Por su huella. Gana la posición de la lectura más reciente; sesiones y libros terminados se unen sin duplicar. Sin EPUB salen como «no disponible» y se reconectan al importarlo, que además tendrá que recuperar la portada. |
 | Colecciones | Se unen sus libros. Se conserva la portada de aquí; si no hay, entra la de la copia. Las rutas se rehacen: la base guarda la ruta completa. |
 | Etiquetas | Por su nombre normalizado, que es único y no se puede cambiar. No hace falta el UUID previsto en `03`, §5.3. |

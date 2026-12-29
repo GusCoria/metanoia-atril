@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.data.backup
 
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
 import io.github.guscoria.metanoiaatril.data.db.DeletedKind
@@ -39,6 +40,7 @@ class BackupMergeTest {
             notes = listOf(note("n1")),
             noteTags = listOf(NoteTagEntity("n1", 9)),
             highlights = listOf(highlight("r1")),
+            bookmarks = listOf(bookmark("m1")),
             collections = listOf(CollectionEntity("c1", "Clásicos", "clásicos", 1, "/extraida.jpg", pinned = true)),
             collectionBooks = listOf(CollectionBookEntity("c1", "h1")),
             deletions = listOf(DeletionEntity(DeletedKind.NOTE, "x", now)),
@@ -53,6 +55,7 @@ class BackupMergeTest {
         assertFalse(rows.books.single().hasFile)
         assertEquals(copy.sessions to copy.finished, rows.sessions to rows.finished)
         assertEquals(copy.notes to copy.highlights, rows.notes to rows.highlights)
+        assertEquals(copy.bookmarks, rows.bookmarks)
         assertEquals(copy.collections to copy.collectionBooks, rows.collections to rows.collectionBooks)
         // La etiqueta recibe un id de aquí, y su nota lo sigue.
         assertEquals(listOf(TagEntity(1, "Unamuno", "unamuno")) to listOf(NoteTagEntity("n1", 1)), rows.tags to rows.noteTags)
@@ -70,6 +73,7 @@ class BackupMergeTest {
             notes = listOf(note("n1")),
             noteTags = listOf(NoteTagEntity("n1", 9)),
             highlights = listOf(highlight("r1")),
+            bookmarks = listOf(bookmark("m1")),
             collections = listOf(CollectionEntity("c1", "Clásicos", "clásicos", 1)),
             collectionBooks = listOf(CollectionBookEntity("c1", "h1")),
         )
@@ -111,6 +115,7 @@ class BackupMergeTest {
                 mark(DeletedKind.NOTE, "borrada"),
                 mark(DeletedKind.NOTE, "caducada", longAgo),
                 mark(DeletedKind.HIGHLIGHT, "r1"),
+                mark(DeletedKind.BOOKMARK, "m1"),
                 mark(DeletedKind.TAG, "unamuno"),
                 mark(DeletedKind.COLLECTION, "c1"),
                 mark(DeletedKind.COLLECTION_BOOK, "c2 h1"),
@@ -122,12 +127,13 @@ class BackupMergeTest {
             tags = listOf(TagEntity(3, "Unamuno", "unamuno")),
             noteTags = listOf(NoteTagEntity("sin-etiqueta", 3), NoteTagEntity("borrada", 3)),
             highlights = listOf(highlight("r1")),
+            bookmarks = listOf(bookmark("m1")),
             collections = listOf(CollectionEntity("c1", "Clásicos", "clásicos", 1), CollectionEntity("c2", "Viajes", "viajes", 1)),
             collectionBooks = listOf(CollectionBookEntity("c1", "h1"), CollectionBookEntity("c2", "h1")),
         )
 
         val off = merge(here, copy)
-        assertEquals(DeletedHere(books = 1, notes = 2, highlights = 1, tags = 1, collections = 1, collectionBooks = 1), off.deleted)
+        assertEquals(DeletedHere(books = 1, notes = 2, highlights = 1, bookmarks = 1, tags = 1, collections = 1, collectionBooks = 1), off.deleted)
         // A una nota que perdió su etiqueta por borrarla no se le llama distinta.
         assertEquals(emptyList<Conflict>(), off.conflicts)
         val kept = off.rows()
@@ -143,7 +149,7 @@ class BackupMergeTest {
         assertEquals(setOf("papelera", "borrada", "caducada"), all.notes.map { it.id }.toSet())
         assertTrue(all.notes.all { it.deletedAt == null })
         assertEquals(setOf(NoteTagEntity("sin-etiqueta", 1), NoteTagEntity("borrada", 1)), all.noteTags.toSet())
-        assertEquals(copy.highlights, all.highlights)
+        assertEquals(copy.highlights to copy.bookmarks, all.highlights to all.bookmarks)
         assertEquals(listOf("c1"), all.collections.map { it.id })
         assertEquals(copy.collectionBooks, all.collectionBooks)
     }
@@ -163,23 +169,25 @@ class BackupMergeTest {
             notes = listOf(note("texto", content = "nueva", modifiedAt = 20), note("etiquetas"), note("igual", modifiedAt = 9).copy(saved = SavedVersion("Nota igual", "", 1))),
             noteTags = listOf(NoteTagEntity("etiquetas", 1)),
             highlights = listOf(highlight("r1", color = 1, modifiedAt = 1), highlight("r2")),
+            bookmarks = listOf(bookmark("m1"), bookmark("m2")),
         )
         val copy = Snapshot(
             tags = listOf(TagEntity(1, "Clarín", "clarín")),
             notes = listOf(note("texto", content = "vieja", modifiedAt = 10), note("etiquetas"), note("igual", modifiedAt = 1)),
             noteTags = listOf(NoteTagEntity("etiquetas", 1)),
             highlights = listOf(highlight("r1", color = 2, modifiedAt = 5), highlight("r2", modifiedAt = 8)),
+            bookmarks = listOf(bookmark("m1", title = "Los molinos", modifiedAt = 5), bookmark("m2", modifiedAt = 8)),
         )
         val merge = merge(here, copy)
 
-        assertEquals(listOf("texto" to false, "etiquetas" to false, "r1" to true), merge.conflicts.map { it.id to it.copyIsNewer })
+        assertEquals(listOf("texto" to false, "etiquetas" to false, "r1" to true, "m1" to true), merge.conflicts.map { it.id to it.copyIsNewer })
         val tags = merge.conflicts[1] as Conflict.Note
         assertEquals(listOf("Lugar") to listOf("Clarín"), tags.hereTags to tags.copyTags)
         assertEquals(Snapshot(), merge.rows())
 
-        val chosen = merge.merged(setOf("texto", "etiquetas", "r1"))
+        val chosen = merge.merged(setOf("texto", "etiquetas", "r1", "m1"))
         assertEquals(listOf("vieja", ""), chosen.rows.notes.map { it.content })
-        assertEquals(listOf(2), chosen.rows.highlights.map { it.color })
+        assertEquals(listOf(2) to listOf("Los molinos"), chosen.rows.highlights.map { it.color } to chosen.rows.bookmarks.map { it.title })
         assertEquals(listOf("texto", "etiquetas") to listOf(NoteTagEntity("etiquetas", 2)), chosen.retagged to chosen.rows.noteTags)
     }
 
@@ -282,6 +290,8 @@ class BackupMergeTest {
 
     private fun note(id: String, content: String = "", modifiedAt: Long = 1, deletedAt: Long? = null, linked: String? = null) =
         NoteEntity(id, null, null, null, null, null, null, null, "Nota $id", content, 1, modifiedAt, deletedAt, linkedBookHash = linked)
+
+    private fun bookmark(id: String, title: String = "", modifiedAt: Long = 1) = BookmarkEntity(id, "h1", "{}", "En esto", null, null, 1, modifiedAt, title)
 
     private fun highlight(id: String, color: Int = 1, modifiedAt: Long = 1) = HighlightEntity(id, "h1", "{}", "texto", color, null, null, 1, modifiedAt)
 }

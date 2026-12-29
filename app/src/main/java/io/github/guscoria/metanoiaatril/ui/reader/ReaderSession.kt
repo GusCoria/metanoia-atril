@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.graphics.RectF
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.reading.SessionMeter
 import javax.inject.Inject
@@ -97,6 +98,20 @@ class OpenBook(
 
     /** Resaltados del libro (RF-MAR-003), que el fragmento dibuja. */
     val highlights = MutableStateFlow<List<HighlightEntity>>(emptyList())
+
+    /** Marcadores del libro, también los que se acaban de poner o quitar. */
+    val bookmarks = MutableStateFlow<List<BookmarkEntity>>(emptyList())
+
+    /** Los de la página que se ve: con alguno, sale la cinta. */
+    val pageBookmarks = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Principio de la página que se ve, para marcarla; null sin vista o si aún no se puede leer. */
+    @Volatile
+    var pageStart: (suspend () -> PageStart?)? = null
+
+    /** De estos marcadores, los de la página que se ve en este momento; null sin vista o si aún no se puede leer. */
+    @Volatile
+    var onVisiblePage: (suspend (List<BookmarkEntity>) -> Set<String>?)? = null
 
     /** Resaltado tocado: se muestra su hoja (docs/10, etapa 4). Readium lo avisa desde otro hilo. */
     val tappedHighlight = MutableStateFlow<TappedHighlight?>(null)

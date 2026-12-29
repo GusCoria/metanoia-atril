@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.data.backup
 
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionBookEntity
 import io.github.guscoria.metanoiaatril.data.db.CollectionEntity
 import io.github.guscoria.metanoiaatril.data.db.DeletedKind
@@ -14,7 +15,7 @@ import io.github.guscoria.metanoiaatril.data.db.Snapshot
 import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 
-/** Una nota o un resaltado que no es igual aquí y en la copia: elige el usuario (RF-BCK-009). */
+/** Una nota, un resaltado o un marcador que no es igual aquí y en la copia: elige el usuario (RF-BCK-009). */
 sealed interface Conflict {
     val id: String
 
@@ -30,6 +31,11 @@ sealed interface Conflict {
         override val id get() = here.id
         override val copyIsNewer get() = copy.modifiedAt > here.modifiedAt
     }
+
+    data class Bookmark(val here: BookmarkEntity, val copy: BookmarkEntity, val bookTitle: String?) : Conflict {
+        override val id get() = here.id
+        override val copyIsNewer get() = copy.modifiedAt > here.modifiedAt
+    }
 }
 
 /** Lo que está en la copia y aquí se borró hace menos de 30 días (docs/12, C-1). */
@@ -37,12 +43,13 @@ data class DeletedHere(
     val books: Int,
     val notes: Int,
     val highlights: Int,
+    val bookmarks: Int,
     val tags: Int,
     val collections: Int,
     /** Libros quitados de una colección que sigue existiendo. */
     val collectionBooks: Int,
 ) {
-    val any get() = books + notes + highlights + tags + collections + collectionBooks > 0
+    val any get() = books + notes + highlights + bookmarks + tags + collections + collectionBooks > 0
 }
 
 /** Las filas que hay que añadir o cambiar. [retagged]: notas cuyas etiquetas se sustituyen por las de [rows]. */
@@ -99,6 +106,9 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
     private val highlightsHere = here.highlights.associateBy { it.id }
     private val deletedHighlights = copy.highlights.filter { it.id !in highlightsHere && (DeletedKind.HIGHLIGHT to it.id) in marks }.toSet()
 
+    private val bookmarksHere = here.bookmarks.associateBy { it.id }
+    private val deletedBookmarks = copy.bookmarks.filter { it.id !in bookmarksHere && (DeletedKind.BOOKMARK to it.id) in marks }.toSet()
+
     private val collectionsById = here.collections.associateBy { it.id }
     private val collectionsByKey = here.collections.associateBy { it.key }
     private val collectionBooksHere = here.collectionBooks.toSet()
@@ -113,7 +123,8 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
     }.toSet()
 
     val deleted = DeletedHere(
-        deletedBooks.size, deletedNotes.size, deletedHighlights.size, deletedTags.size, deletedCollections.size, deletedCollectionBooks.size,
+        deletedBooks.size, deletedNotes.size, deletedHighlights.size, deletedBookmarks.size, deletedTags.size, deletedCollections.size,
+        deletedCollectionBooks.size,
     )
 
     /** Se compara todo el contenido, no la fecha (C-8). Lo que sigue borrado aquí no se pregunta. */
@@ -124,6 +135,8 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
         if (same) null else Conflict.Note(ours, here.tagNames(tagsHere.of(ours)), theirs, copy.tagNames(tagsInCopy.of(theirs) - deletedTagKeys))
     } + copy.highlights.mapNotNull { theirs ->
         highlightsHere[theirs.id]?.takeIf { it.copy(modifiedAt = 0) != theirs.copy(modifiedAt = 0) }?.let { Conflict.Highlight(it, theirs, booksHere[it.bookHash]?.title) }
+    } + copy.bookmarks.mapNotNull { theirs ->
+        bookmarksHere[theirs.id]?.takeIf { it.copy(modifiedAt = 0) != theirs.copy(modifiedAt = 0) }?.let { Conflict.Bookmark(it, theirs, booksHere[it.bookHash]?.title) }
     }
 
     /** [fromCopy]: ids de los conflictos en los que gana la copia; en los demás se queda lo de aquí. */
@@ -151,6 +164,7 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
                 copy.notes.filter { it.id in chosen }.map { it.copy(deletedAt = null).withLinkOf(notesHere[it.id]) },
             noteTags = noteTags,
             highlights = copy.highlights.filter { if (it.id in highlightsHere) it.id in chosen else recover || it !in deletedHighlights },
+            bookmarks = copy.bookmarks.filter { if (it.id in bookmarksHere) it.id in chosen else recover || it !in deletedBookmarks },
             collections = mergedCollections(),
             collectionBooks = collectionBooks.filter { recover || it !in deletedCollectionBooks },
         )

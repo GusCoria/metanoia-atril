@@ -100,7 +100,7 @@ class BackupArchiveTest {
             assertTrue(notes, "Sobre Niebla" in notes && "Etiquetas: Unamuno" in notes)
             assertFalse(notes, "En la papelera" in notes)
             val counts = JSONObject(zip.text("manifest.json")).getJSONObject("counts")
-            assertEquals(listOf(0, 1, 0, 1, 1), listOf("books", "notes", "highlights", "collections", "fonts").map(counts::getInt))
+            assertEquals(listOf(0, 1, 0, 0, 1, 1), listOf("books", "notes", "highlights", "bookmarks", "collections", "fonts").map(counts::getInt))
         }
         withCopiedDatabase { restored ->
             assertEquals("Sobre Niebla", restored.noteDao().get("n1")?.title)

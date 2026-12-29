@@ -88,6 +88,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -125,6 +126,8 @@ internal fun SelectionLayer(
     state: ReaderUiState.Ready,
     selecting: Boolean,
     showMark: Boolean,
+    /** Lo que mide la barra de abajo, para que los avisos no la tapen; 0 si no se ve. */
+    barHeight: Int,
     onOpenNote: (String) -> Unit,
     onOpenDictionaries: () -> Unit,
 ) {
@@ -214,7 +217,18 @@ internal fun SelectionLayer(
                 )
             }
         }
-        notice?.let { ReaderNoticeBar(it, onOpenNote, viewModel::undoDeleteHighlight, viewModel::dismissNotice) }
+        notice?.let {
+            ReaderNoticeBar(it, barHeight, viewModel::dismissNotice) {
+                when (it) {
+                    is ReaderNotice.NoteSaved -> onOpenNote(it.noteId)
+                    is ReaderNotice.HighlightDeleted -> viewModel.undoDeleteHighlight(it.highlight)
+                    is ReaderNotice.BookmarkAdded -> viewModel.editBookmark(it.bookmark)
+                    is ReaderNotice.BookmarksRemoved -> viewModel.restoreBookmarks(it.bookmarks)
+                    is ReaderNotice.MarkRemoved -> viewModel.restoreMark(it.mark)
+                    ReaderNotice.QuoteTooLong, ReaderNotice.NoOtherApp, ReaderNotice.Copied -> Unit
+                }
+            }
+        }
     }
     val pendingNote by viewModel.pendingNote.collectAsStateWithLifecycle()
     pendingNote?.let { NoteTitleDialog(it.suggestedTitle, onSave = viewModel::saveNote, onDismiss = viewModel::cancelNote) }
@@ -392,40 +406,36 @@ internal fun HighlightColors(@ColorInt selected: Int?, @StringRes action: Int = 
 @Composable
 private fun ReaderNoticeBar(
     notice: ReaderNotice,
-    onOpenNote: (String) -> Unit,
-    onUndoHighlight: (HighlightEntity) -> Unit,
+    barHeight: Int,
     onDismiss: () -> Unit,
+    onAction: () -> Unit,
 ) {
     val host = remember { SnackbarHostState() }
-    val message = stringResource(
-        when (notice) {
-            is ReaderNotice.NoteSaved -> R.string.notes_saved
-            ReaderNotice.QuoteTooLong -> R.string.selection_too_long
-            ReaderNotice.NoOtherApp -> R.string.selection_no_other_app
-            ReaderNotice.Copied -> R.string.selection_copied
-            is ReaderNotice.HighlightDeleted -> R.string.highlight_deleted
-        },
-    )
-    val action = when (notice) {
-        is ReaderNotice.NoteSaved -> stringResource(R.string.notes_view)
-        is ReaderNotice.HighlightDeleted -> stringResource(R.string.action_undo)
+    val message = when (notice) {
+        is ReaderNotice.NoteSaved -> stringResource(R.string.notes_saved)
+        ReaderNotice.QuoteTooLong -> stringResource(R.string.selection_too_long)
+        ReaderNotice.NoOtherApp -> stringResource(R.string.selection_no_other_app)
+        ReaderNotice.Copied -> stringResource(R.string.selection_copied)
+        is ReaderNotice.HighlightDeleted -> stringResource(R.string.highlight_deleted)
+        is ReaderNotice.BookmarkAdded -> stringResource(R.string.bookmark_added)
+        is ReaderNotice.BookmarksRemoved -> pluralStringResource(R.plurals.bookmarks_removed, notice.bookmarks.size, notice.bookmarks.size)
+        is ReaderNotice.MarkRemoved -> stringResource(R.string.mark_removed)
+    }
+    val undoable = notice is ReaderNotice.HighlightDeleted || notice is ReaderNotice.BookmarksRemoved || notice is ReaderNotice.MarkRemoved
+    val action = when {
+        notice is ReaderNotice.NoteSaved -> stringResource(R.string.notes_view)
+        notice is ReaderNotice.BookmarkAdded -> stringResource(R.string.bookmark_edit)
+        undoable -> stringResource(R.string.action_undo)
         else -> null
     }
     LaunchedEffect(notice) {
-        val duration = when (notice) {
-            ReaderNotice.QuoteTooLong, is ReaderNotice.HighlightDeleted -> SnackbarDuration.Long
-            else -> SnackbarDuration.Short
-        }
+        val duration = if (undoable || notice == ReaderNotice.QuoteTooLong) SnackbarDuration.Long else SnackbarDuration.Short
         val result = host.showSnackbar(message, action, duration = duration)
         onDismiss()
-        if (result != SnackbarResult.ActionPerformed) return@LaunchedEffect
-        when (notice) {
-            is ReaderNotice.NoteSaved -> onOpenNote(notice.noteId)
-            is ReaderNotice.HighlightDeleted -> onUndoHighlight(notice.highlight)
-            else -> Unit
-        }
+        if (result == SnackbarResult.ActionPerformed) onAction()
     }
-    Box(Modifier.fillMaxSize().windowInsetsPadding(fixedNavigationBars()).padding(bottom = footerHeight())) {
+    val aboveBar = if (barHeight > 0) with(LocalDensity.current) { barHeight.toDp() } + BAR_MARGIN else 0.dp
+    Box(Modifier.fillMaxSize().windowInsetsPadding(fixedNavigationBars()).padding(bottom = footerHeight() + aboveBar)) {
         SnackbarHost(host, Modifier.align(Alignment.BottomCenter)) { data ->
             ReaderSnackbar(data, bird = R.drawable.ave_halcon.takeIf { notice is ReaderNotice.NoteSaved })
         }

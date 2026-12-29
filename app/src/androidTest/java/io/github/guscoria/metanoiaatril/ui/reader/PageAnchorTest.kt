@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -116,6 +117,58 @@ class PageAnchorTest {
             ),
             found,
         )
+    }
+
+    /**
+     * La cinta (docs/14, MA-7) sale en una sola página: la que tenga el texto con que empezaba la marcada, sea cual sea la letra.
+     * Cada palabra va en su etiqueta, para saber por otro camino en qué página está.
+     */
+    @Test
+    fun laCintaSigueALaPaginaMarcadaAlCambiarLaLetra() {
+        val result = JSONObject(
+            evaluate(
+                """(function () {
+                    const words = Array.from({ length: 2000 }, (_, i) => '<i id="w' + i + '">palabra' + i + '</i>' + ((i + 1) % 50 ? ' ' : '</p>\n<p>'));
+                    document.body.innerHTML = '<p>' + words.join('') + '</p><p style="break-before:column"><svg width="50" height="50"></svg></p>';
+                    document.documentElement.style.cssText = 'height:100vh;column-width:100vw;column-gap:0';
+                    const view = document.scrollingElement, start = $PAGE_START_JS, onPage = $ON_PAGE_JS;
+                    const turn = page => view.scrollLeft = page * innerWidth, pages = () => Math.floor(view.scrollWidth / innerWidth + 0.01);
+                    // El ancla de un cambio de letra anterior, a mitad de la página, no cuenta.
+                    turn(1);
+                    const middle = [...document.querySelectorAll('i')].map(word => [word, word.getBoundingClientRect()])
+                        .find(([, box]) => box.left >= 0 && box.right <= innerWidth && box.top > 50);
+                    window.atrilAnchor = [middle[0].firstChild, 3];
+                    const kept = window.atrilAnchor;
+                    const places = [0, 1, 4, pages() - 1].map(page => {
+                        turn(page);
+                        const at = start();
+                        return { id: at.quote || 'imagen', page, quote: at.quote,
+                            locations: { cssSelector: at.selector, progression: page / pages() }, text: { before: at.before, highlight: at.text } };
+                    });
+                    const seen = [], expected = [];
+                    for (const size of ['', '29px', '13px']) {
+                        document.body.style.fontSize = size;
+                        const found = places.map(() => []), real = places.map(place => {
+                            turn(0);
+                            const element = place.quote ? document.getElementById('w' + place.quote.match(/\d+/)[0]) : document.querySelector('svg');
+                            return [Math.floor((element.getClientRects()[0].left + 1) / innerWidth)];
+                        });
+                        for (let page = 0; page < pages(); page++) {
+                            turn(page);
+                            onPage(places, false).forEach(id => found[places.findIndex(place => place.id === id)].push(page));
+                        }
+                        seen.push(found);
+                        expected.push(real);
+                    }
+                    return { seen, expected, first: places.map(place => place.page), kept: window.atrilAnchor === kept,
+                        quote: places[0].quote.slice(0, 26) };
+                })()""",
+            ),
+        )
+        assertEquals(result.getJSONArray("expected").toString(), result.getJSONArray("seen").toString())
+        assertEquals("Con la letra con que se marcaron, en su página", result.getJSONArray("first").toString(), result.getJSONArray("seen").getJSONArray(0).toString().replace(Regex("\\[(\\d+)]"), "$1"))
+        assertTrue(result.getBoolean("kept"))
+        assertEquals("palabra0 palabra1 palabra2", result.getString("quote"))
     }
 
     /** Pasa dos páginas, cambia la letra varias veces volviendo cada vez al ancla ([go]) y luego pasa otra ([turn]). */

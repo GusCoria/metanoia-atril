@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,6 +45,18 @@ class DeletionMarksTest {
         notes.deleteIfEmpty("activa")
 
         assertEquals(setOf("NOTE una", "NOTE varias", "NOTE caducada", "NOTE vaciada", "NOTE vacia"), marks())
+    }
+
+    @Test
+    fun losMarcadoresQuitadosJuntosDejanUnaMarcaCadaUno() = runBlocking {
+        val bookmarks = listOf("m1", "m2", "m3").map { BookmarkEntity(it, "aaa", "{}", "En esto", null, null, 1, 1) }
+        database.bookmarkDao().insert(bookmarks)
+        database.bookmarkDao().edit("m3", "Los molinos", "Para leer en voz alta", 2)
+        database.bookmarkDao().delete(listOf("m1", "m2"))
+        assertEquals(setOf("BOOKMARK m1", "BOOKMARK m2"), marks())
+
+        val left = database.bookmarkDao().observeForBook("aaa").first()
+        assertEquals(listOf(bookmarks[2].copy(title = "Los molinos", description = "Para leer en voz alta", modifiedAt = 2)), left)
     }
 
     @Test

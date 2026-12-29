@@ -618,6 +618,11 @@
         <item quantity="many">%1$d resaltados</item>
         <item quantity="other">%1$d resaltados</item>
     </plurals>
+    <plurals name="restore_deleted_bookmarks">
+        <item quantity="one">%1$d marcador</item>
+        <item quantity="many">%1$d marcadores</item>
+        <item quantity="other">%1$d marcadores</item>
+    </plurals>
     <plurals name="restore_deleted_tags">
         <item quantity="one">%1$d etiqueta</item>
         <item quantity="many">%1$d etiquetas</item>
@@ -656,8 +661,8 @@
     <string name="restore_conflict_title">Conflicto %1$d de %2$d</string>
     <string name="restore_conflict_here">En este dispositivo</string>
     <string name="restore_conflict_copy">En la copia</string>
-    <string name="restore_conflict_highlight">Resaltado</string>
     <string name="restore_conflict_highlight_in">Resaltado en «%1$s»</string>
+    <string name="restore_conflict_bookmark_in">Marcador en «%1$s»</string>
     <string name="restore_conflict_no_text">Sin texto</string>
     <string name="restore_conflict_tags">Etiquetas: %1$s</string>
     <string name="restore_conflict_no_tags">Sin etiquetas</string>
@@ -742,6 +747,8 @@
 
     <!-- Índice (RF-LECT-002) -->
     <string name="reader_toc">Índice</string>
+    <string name="toc_chapters">Capítulos</string>
+    <string name="toc_none">Este libro no trae índice.</string>
 
     <!-- Buscar en el libro (docs/14, etapa 1) -->
     <string name="reader_search">Buscar en el libro</string>
@@ -801,6 +808,8 @@
     <string name="mark">Marca de lectura</string>
     <string name="mark_go">Ir a la marca</string>
     <string name="mark_set">Poner la marca en una frase</string>
+    <string name="mark_remove">Quitar la marca</string>
+    <string name="mark_removed">Marca quitada</string>
     <string name="mark_set_hint">Toca la frase donde te quedaste</string>
 
     <!-- Panel de ajustes (RF-LECT-009) -->
@@ -1011,6 +1020,24 @@
     <string name="highlight_view_note">Ver nota</string>
     <string name="highlight_delete">Eliminar resaltado</string>
     <string name="highlight_deleted">Resaltado eliminado</string>
+    <string name="highlight">Resaltado</string>
+    <string name="bookmark">Marcador</string>
+    <string name="bookmarks_title">Marcadores</string>
+    <string name="bookmarks_none">Aquí salen los marcadores y los resaltados de este libro. La cinta de la barra marca la página que ves.</string>
+    <string name="bookmark_add">Poner marcador</string>
+    <string name="bookmark_remove">Quitar marcador</string>
+    <string name="bookmark_on_page">Página con marcador</string>
+    <string name="bookmark_added">Marcador puesto</string>
+    <plurals name="bookmarks_removed">
+        <item quantity="one">Marcador quitado</item>
+        <item quantity="many">%1$d marcadores quitados</item>
+        <item quantity="other">%1$d marcadores quitados</item>
+    </plurals>
+    <string name="bookmark_edit">Editar</string>
+    <string name="bookmark_edit_title">Editar marcador</string>
+    <string name="bookmark_title">Título</string>
+    <string name="bookmark_description">Descripción</string>
+    <string name="bookmark_no_text">Página sin texto</string>
     <string name="tags_title">Etiquetas</string>
     <string name="tags_new_hint">Nueva etiqueta</string>
     <string name="tags_add">Añadir etiqueta</string>

@@ -60,6 +60,7 @@ import io.github.guscoria.metanoiaatril.data.backup.BooksStopped
 import io.github.guscoria.metanoiaatril.data.backup.Conflict
 import io.github.guscoria.metanoiaatril.data.backup.DeletedHere
 import io.github.guscoria.metanoiaatril.data.backup.RestoreNotice
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
@@ -271,6 +272,7 @@ private fun Preview(plan: RestorePlan, replacesUndo: Boolean, viewModel: Restore
             Count(R.string.restore_books, data.books.count { it.deletedAt == null })
             Count(R.string.notes_tab, data.notes.count { it.deletedAt == null })
             Count(R.string.restore_highlights, data.highlights.size)
+            Count(R.string.bookmarks_title, data.bookmarks.size)
             Count(R.string.collections_title, data.collections.size)
             Count(R.string.restore_fonts, plan.backup.fontCount)
         }
@@ -330,6 +332,7 @@ private fun DeletedHere.text(): String {
         part(R.plurals.collections_books, books),
         part(R.plurals.restore_deleted_notes, notes),
         part(R.plurals.restore_deleted_highlights, highlights),
+        part(R.plurals.restore_deleted_bookmarks, bookmarks),
         part(R.plurals.restore_deleted_tags, tags),
         part(R.plurals.restore_deleted_collections, collections),
         part(R.plurals.restore_deleted_collection_books, collectionBooks),
@@ -358,7 +361,7 @@ private fun ConflictChoice(conflict: Conflict, plan: RestorePlan, viewModel: Res
             is Conflict.Highlight -> {
                 val book = conflict.bookTitle
                 Text(
-                    if (book == null) stringResource(R.string.restore_conflict_highlight) else stringResource(R.string.restore_conflict_highlight_in, book),
+                    if (book == null) stringResource(R.string.highlight) else stringResource(R.string.restore_conflict_highlight_in, book),
                     style = MaterialTheme.typography.titleLarge,
                 )
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -368,6 +371,17 @@ private fun ConflictChoice(conflict: Conflict, plan: RestorePlan, viewModel: Res
                     Version(R.string.restore_conflict_copy, conflict.copy.modifiedAt, fromCopy, onSelect = { fromCopy = true }) {
                         Text(conflict.copy.text, Modifier.highlightBar(conflict.copy.color), style = MaterialTheme.typography.bodyLarge)
                     }
+                }
+            }
+            is Conflict.Bookmark -> {
+                val book = conflict.bookTitle
+                Text(
+                    if (book == null) stringResource(R.string.bookmark) else stringResource(R.string.restore_conflict_bookmark_in, book),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Version(R.string.restore_conflict_here, conflict.here.modifiedAt, !fromCopy, onSelect = { fromCopy = false }) { BookmarkVersion(conflict.here) }
+                    Version(R.string.restore_conflict_copy, conflict.copy.modifiedAt, fromCopy, onSelect = { fromCopy = true }) { BookmarkVersion(conflict.copy) }
                 }
             }
         }
@@ -396,6 +410,13 @@ private fun Version(@StringRes title: Int, modifiedAt: Long, chosen: Boolean, on
             content()
         }
     }
+}
+
+/** Solo pueden cambiar el título y la descripción; sin título, el principio de la página, como en las listas. */
+@Composable
+private fun BookmarkVersion(bookmark: BookmarkEntity) {
+    Text(bookmark.title.ifEmpty { bookmark.pageText.ifEmpty { stringResource(R.string.bookmark_no_text) } }, style = MaterialTheme.typography.titleSmall)
+    if (bookmark.description.isNotEmpty()) Text(bookmark.description, style = MaterialTheme.typography.bodyLarge)
 }
 
 /** El texto y, de lo demás, solo lo que cambia respecto a [other]. */

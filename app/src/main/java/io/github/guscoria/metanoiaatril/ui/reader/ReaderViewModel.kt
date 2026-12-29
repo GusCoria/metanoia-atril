@@ -15,7 +15,9 @@ import io.github.guscoria.metanoiaatril.data.book.BookImporter
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.book.FolderState
 import io.github.guscoria.metanoiaatril.data.book.ImportResult
+import io.github.guscoria.metanoiaatril.data.bookmark.BookmarkRepository
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
 import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
@@ -58,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.html.cssSelector
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positions
 import org.readium.r2.shared.publication.services.search.SearchService
@@ -81,6 +84,10 @@ sealed interface ReaderUiState {
         val selecting: StateFlow<Boolean>,
         val draggingSelection: StateFlow<Boolean>,
         val highlights: StateFlow<List<HighlightEntity>>,
+        /** Marcadores de la página que se ve. */
+        val pageBookmarks: StateFlow<Set<String>>,
+        /** Marcadores y resaltados del libro, en orden de página. */
+        val places: StateFlow<List<SavedPlace>>,
         val tappedHighlight: StateFlow<TappedHighlight?>,
         val selectionArea: StateFlow<RectF?>,
         val selectionText: StateFlow<String?>,
@@ -107,6 +114,13 @@ data class TocEntry(val title: String, val depth: Int, val link: Link)
 
 /** Página del libro a la que se puede saltar, con el título de su capítulo según el índice. */
 data class BookPosition(val locator: Locator, val chapter: String?)
+
+/** Marcador o resaltado del libro abierto; [color], el del resaltado. [title] está vacío si la página marcada no tiene texto. */
+data class SavedPlace(val id: String, val locator: Locator, val title: String, val chapter: String?, val page: Int?, val color: Int? = null)
+
+/** En orden de página y, dentro de ella, primero la cinta: marca su principio. */
+internal fun List<SavedPlace>.inPageOrder(): List<SavedPlace> =
+    sortedWith(compareBy({ it.page }, { it.locator.locations.progression }, { it.color != null }))
 
 /** Página que corresponde a un punto de la barra de progreso ([fraction], de 0 a 1). */
 internal fun positionIndex(fraction: Float, count: Int): Int = (fraction * count).toInt().coerceIn(0, count - 1)
@@ -152,6 +166,15 @@ sealed interface ReaderNotice {
 
     /** Con Deshacer (RF-MAR-008). */
     data class HighlightDeleted(val highlight: HighlightEntity) : ReaderNotice
+
+    /** Con Editar (docs/14, MA-8). */
+    data class BookmarkAdded(val bookmark: BookmarkEntity) : ReaderNotice
+
+    /** Con Deshacer. Son varios si, con la letra más pequeña, dos páginas marcadas quedaron en una. */
+    data class BookmarksRemoved(val bookmarks: List<BookmarkEntity>) : ReaderNotice
+
+    /** La marca «dónde me quedé», con Deshacer (docs/14, MA-10). */
+    data class MarkRemoved(val mark: Locator) : ReaderNotice
 }
 
 /** Estado de la lectura en voz alta de este libro. */
@@ -171,6 +194,7 @@ class ReaderViewModel @AssistedInject constructor(
     private val readingLog: ReadingLog,
     private val noteRepository: NoteRepository,
     private val highlightRepository: HighlightRepository,
+    private val bookmarkRepository: BookmarkRepository,
     private val importer: BookImporter,
     private val atrilFolder: AtrilFolder,
 ) : ViewModel() {
@@ -389,6 +413,57 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
+    private var bookmarkJob: Job? = null
+
+    /**
+     * La cinta de la barra (docs/14, MA-7): marca la página que se ve o, si ya lo está, le quita la marca. Se mira en el momento,
+     * y no en lo último que se supo: la página puede acabar de cambiar.
+     */
+    fun toggleBookmark() {
+        if (bookmarkJob?.isActive == true) return
+        bookmarkJob = viewModelScope.launch {
+            val current = book ?: return@launch
+            val open = openBook ?: return@launch
+            val all = bookmarkRepository.observeForBook(current.contentHash).first()
+            val here = open.onVisiblePage?.invoke(all) ?: return@launch
+            if (here.isEmpty()) {
+                val start = open.pageStart?.invoke() ?: return@launch
+                val chapter = start.locator.title ?: open.progress.value.chapterTitle
+                val added = withContext(NonCancellable) { bookmarkRepository.create(current, start.locator, start.text, chapter) }
+                showNotice(ReaderNotice.BookmarkAdded(added))
+            } else {
+                val removed = all.filter { it.id in here }
+                withContext(NonCancellable) { bookmarkRepository.delete(removed) }
+                showNotice(ReaderNotice.BookmarksRemoved(removed))
+            }
+        }
+    }
+
+    fun restoreBookmarks(bookmarks: List<BookmarkEntity>) {
+        viewModelScope.launch { withContext(NonCancellable) { bookmarkRepository.restore(bookmarks) } }
+    }
+
+    private val _editedBookmark = MutableStateFlow<BookmarkEntity?>(null)
+
+    /** El marcador cuyo título y descripción se están escribiendo; null si ninguno. */
+    val editedBookmark: StateFlow<BookmarkEntity?> = _editedBookmark.asStateFlow()
+
+    /** null cierra sin guardar. */
+    fun editBookmark(bookmark: BookmarkEntity?) {
+        _editedBookmark.value = bookmark
+    }
+
+    fun saveBookmark(title: String, description: String) {
+        val edited = _editedBookmark.getAndUpdate { null } ?: return
+        viewModelScope.launch { withContext(NonCancellable) { bookmarkRepository.edit(edited.id, title, description) } }
+    }
+
+    fun goToPlace(place: SavedPlace) {
+        // Una imagen no tiene texto, y sin él Readium no mira su selector: iría solo por la fracción del capítulo.
+        val target = place.locator.run { if (text.highlight == null && locations.cssSelector != null) copy(text = Locator.Text(highlight = "")) else this }
+        openBook?.jumpRequests?.tryEmit(target)
+    }
+
     /** "Nueva nota" sin selección: queda asociada al capítulo actual (RF-NOT-003). */
     fun createChapterNote(onCreated: (String) -> Unit) {
         viewModelScope.launch {
@@ -450,6 +525,17 @@ class ReaderViewModel @AssistedInject constructor(
 
     fun goToMark() {
         mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
+    }
+
+    fun removeMark() {
+        val removed = mark.value ?: return
+        repository.clearTtsPosition(bookId)
+        showNotice(ReaderNotice.MarkRemoved(removed))
+    }
+
+    /** Si mientras tanto se puso otra, se queda la nueva. */
+    fun restoreMark(removed: Locator) {
+        if (mark.value == null) repository.saveTtsPosition(bookId, removed)
     }
 
     private val _search = MutableStateFlow<BookSearch?>(null)
@@ -597,6 +683,7 @@ class ReaderViewModel @AssistedInject constructor(
                 this.openBook = openBook
                 session.current = openBook
                 viewModelScope.launch { highlightRepository.observeForBook(book.contentHash).collect { openBook.highlights.value = it } }
+                viewModelScope.launch { bookmarkRepository.observeForBook(book.contentHash).collect { openBook.bookmarks.value = it } }
                 _state.value = ReaderUiState.Ready(
                     title = book.title,
                     authors = book.authors,
@@ -611,6 +698,8 @@ class ReaderViewModel @AssistedInject constructor(
                     selecting = openBook.selecting,
                     draggingSelection = openBook.draggingSelection,
                     highlights = openBook.highlights,
+                    pageBookmarks = openBook.pageBookmarks,
+                    places = combine(openBook.bookmarks, openBook.highlights, ::savedPlaces).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList()),
                     tappedHighlight = openBook.tappedHighlight,
                     selectionArea = openBook.selectionArea,
                     selectionText = openBook.selectionText,
@@ -637,6 +726,19 @@ class ReaderViewModel @AssistedInject constructor(
             is EpubOpenResult.Damaged -> fail(ReaderError.DAMAGED)
             EpubOpenResult.NotEpub -> fail(ReaderError.DAMAGED)
         }
+    }
+
+    private fun savedPlaces(bookmarks: List<BookmarkEntity>, highlights: List<HighlightEntity>): List<SavedPlace> {
+        val marked = bookmarks.mapNotNull {
+            val locator = repository.parseLocator(bookId, it.locatorJson) ?: return@mapNotNull null
+            SavedPlace(it.id, locator, it.title.ifEmpty { it.pageText }, it.chapter, it.page)
+        }
+        val highlighted = highlights.mapNotNull {
+            val locator = repository.parseLocator(bookId, it.locatorJson) ?: return@mapNotNull null
+            // Con la sangría que tenga el archivo entre párrafos, en la lista se vería un hueco.
+            SavedPlace(it.id, locator, it.text.replace(WHITESPACE, " "), it.chapter, it.page, it.color)
+        }
+        return (marked + highlighted).inPageOrder()
     }
 
     /** La carpeta de Atril ya se puede abrir. */
@@ -671,6 +773,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     private companion object {
         const val TAG = "ReaderViewModel"
+        val WHITESPACE = Regex("\\s+")
     }
 }
 

@@ -44,9 +44,11 @@ class MigrationTest {
             assertEquals("Sobre Niebla", database.noteDao().get("n1")?.title)
             // Escrita justo antes de que Android cerrara la app: solo estaba en el diario.
             assertEquals("Solo en el diario", database.noteDao().get("n2")?.title)
+            // Lo que se añadió después ya se puede usar.
+            database.bookmarkDao().insert(listOf(BookmarkEntity("m1", "aaa", "{}", "En esto", null, null, 1, 1)))
         }
 
-        assertEquals(20, version(file))
+        assertEquals(21, version(file))
         assertEquals(16, version(copy))
         assertEquals(2, notes(copy))
     }
@@ -149,7 +151,7 @@ class MigrationTest {
         database.close()
         raw(origin) { db ->
             val triggers = DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'", null)
-            assertEquals(5L, triggers)
+            assertEquals(6L, triggers)
             listOf("notes", "highlights", "tags", "collections", "collection_books").forEach { db.execSQL("DROP TRIGGER mark_deleted_$it") }
             db.execSQL("DROP TABLE deletions")
             db.toVersion(16)
@@ -187,6 +189,8 @@ class MigrationTest {
  * anterior a Android 14 no sabe quitar columnas; los índices se van con ella y se vuelven a crear.
  */
 internal fun SQLiteDatabase.toVersion(version: Int) {
+    // Lo que añade la 21.
+    execSQL("DROP TABLE bookmarks")
     fun strings(sql: String) = rawQuery(sql, null).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
     val table = strings("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'notes'").single()
     val indexes = strings("SELECT sql FROM sqlite_master WHERE type IN ('index', 'trigger') AND tbl_name = 'notes' AND sql IS NOT NULL")

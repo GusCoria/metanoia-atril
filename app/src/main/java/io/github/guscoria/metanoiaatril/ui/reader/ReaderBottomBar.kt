@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -63,14 +65,15 @@ data class ListenControls(
 
 /**
  * Barra inferior flotante del lector (docs/08, "lector más inmersivo"). Durante la lectura en voz alta añade una fila
- * con sus controles (RF-TTS-004). El icono de marcadores llegará con su fase: aún no existen. [onToc] es null si el
- * libro no trae índice.
+ * con sus controles (RF-TTS-004). [marked]: la página que se ve tiene marcador.
  */
 @Composable
 fun ReaderBottomBar(
     listen: ListenControls,
-    onToc: (() -> Unit)?,
+    marked: Boolean,
+    onToc: () -> Unit,
     onNewNote: () -> Unit,
+    onBookmark: () -> Unit,
     onSettings: () -> Unit,
     onSleepTimer: () -> Unit,
     onMark: () -> Unit,
@@ -108,9 +111,18 @@ fun ReaderBottomBar(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onToc != null) BarButton(R.drawable.ic_toc, R.string.reader_toc, onToc)
+            // Los seis iconos miden 332 dp: en una pantalla más estrecha, sin separación, para no encogerlos.
+            val narrow = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 340.dp
+            Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 0.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BarButton(R.drawable.ic_toc, R.string.reader_toc, onToc)
                 BarButton(R.drawable.ic_note, R.string.notes_new, onNewNote)
+                IconButton(onClick = onBookmark) {
+                    Icon(
+                        painterResource(if (marked) R.drawable.ic_bookmark else R.drawable.ic_bookmark_border),
+                        contentDescription = stringResource(if (marked) R.string.bookmark_remove else R.string.bookmark_add),
+                        tint = if (marked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    )
+                }
                 if (listening) {
                     BarButton(R.drawable.ic_pick, R.string.tts_pick) { listen.onPick(SentencePick.LISTEN) }
                 } else {
@@ -139,9 +151,9 @@ fun ReaderBottomBar(
     }
 }
 
-/** Marca "dónde me quedé": volver a ella, si el libro tiene una, o ponerla en otra frase (docs/08, M-35). */
+/** Marca "dónde me quedé": volver a ella o quitarla, si el libro tiene una, o ponerla en otra frase (docs/08, M-35; docs/14, MA-10). */
 @Composable
-internal fun MarkPanel(listen: ListenControls, onDismiss: () -> Unit) {
+internal fun MarkPanel(listen: ListenControls, onRemove: () -> Unit, onDismiss: () -> Unit) {
     ReaderSheet(onDismiss, MARK_MAX_HEIGHT_FRACTION) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
@@ -158,6 +170,12 @@ internal fun MarkPanel(listen: ListenControls, onDismiss: () -> Unit) {
             Option(R.drawable.ic_pick, stringResource(R.string.mark_set)) {
                 onDismiss()
                 listen.onPick(SentencePick.MARK)
+            }
+            if (listen.onGoToMark != null) {
+                Option(R.drawable.ic_close, stringResource(R.string.mark_remove)) {
+                    onDismiss()
+                    onRemove()
+                }
             }
         }
     }

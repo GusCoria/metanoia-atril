@@ -104,7 +104,7 @@ interface BookDao {
     suspend fun setFavorites(ids: List<Long>, favorite: Boolean)
 
     @Query("UPDATE books SET tts_locator_json = :locatorJson WHERE id = :id")
-    suspend fun updateTtsPosition(id: Long, locatorJson: String)
+    suspend fun updateTtsPosition(id: Long, locatorJson: String?)
 
     @Query("SELECT tts_locator_json FROM books WHERE id = :id")
     fun observeTtsPosition(id: Long): Flow<String?>

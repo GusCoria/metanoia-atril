@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -164,6 +165,7 @@ class ReaderFragment : Fragment() {
                     ttsController.sleepTimer.clearEnded()
                 }
                 book.progress.update { it.copy(chapterPage = pageIndex + 1, chapterPages = totalPages) }
+                pageChanges.tryEmit(Unit)
             }
         },
         // ReaderScreen ya aplica las barras del sistema. Si Readium también las aplica, lo hace tras la
@@ -273,6 +275,9 @@ class ReaderFragment : Fragment() {
     /** Avisa de cada capítulo cargado, también si es el mismo que se vuelve a cargar. */
     private val chapterLoads = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** Avisa de cada página que se enseña; también si es la misma, recolocada. */
+    private val pageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     /** Cuándo se quitó la última selección; ver el primer InputListener de [bind]. */
     private var selectionEndedAt = 0L
 
@@ -282,6 +287,8 @@ class ReaderFragment : Fragment() {
     override fun onDestroyView() {
         boundBook?.let {
             it.selectable = null
+            it.pageStart = null
+            it.onVisiblePage = null
             it.selecting.value = false
             it.draggingSelection.value = false
             // Al girar, el texto se reacomoda y el lugar del resaltado tocado ya no vale.
@@ -302,6 +309,11 @@ class ReaderFragment : Fragment() {
         book.selectionContinues = { book.preferences.scroll != true && navigator.selectionContinuesOnNextPage() }
         book.clampSelection = { if (book.preferences.scroll != true) navigator.clampSelectionToPage() }
         book.selectionMark = { navigator.textLocator(SELECTION_MARK_JS) }
+        book.pageStart = { navigator.pageStart() }
+        book.onVisiblePage = { bookmarks ->
+            val places = bookmarks.mapNotNull { mark -> repository.parseLocator(book.bookId, mark.locatorJson)?.let { mark.id to it } }
+            navigator.onVisiblePage(places, book.preferences.scroll == true)
+        }
         // En continuo, Readium también entrega el toque que quita la selección (allowScrollWhileSelecting), antes o
         // después de que Android la dé por terminada: ese toque solo la quita, no muestra ni oculta los controles.
         navigator.addInputListener(object : InputListener {
@@ -407,6 +419,15 @@ class ReaderFragment : Fragment() {
                                 ?.let { Decoration(highlight.id, it, Decoration.Style.Highlight(tint = highlight.color)) }
                         }
                         navigator.applyDecorations(decorations, HIGHLIGHT_DECORATION_GROUP)
+                    }
+                }
+                launch {
+                    combine(book.bookmarks, pageChanges.onStart { emit(Unit) }) { bookmarks, _ -> bookmarks }.collectLatest { bookmarks ->
+                        // Otra vez al rato: una letra que tarda en cargar recoloca el texto sin que Readium avise.
+                        repeat(2) {
+                            book.onVisiblePage?.invoke(bookmarks)?.let { book.pageBookmarks.value = it }
+                            delay(REFLOW_SETTLE_MS)
+                        }
                     }
                 }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }

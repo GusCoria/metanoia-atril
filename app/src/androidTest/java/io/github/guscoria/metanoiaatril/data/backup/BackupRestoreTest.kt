@@ -416,7 +416,7 @@ class BackupRestoreTest {
         } - setOf("android_metadata", "room_master_table", "sqlite_sequence", "folder_files")
         assertEquals(
             setOf(
-                "books", "reading_sessions", "finished_readings", "tags", "notes", "note_tags", "highlights", "collections", "collection_books", "deletions",
+                "books", "reading_sessions", "finished_readings", "tags", "notes", "note_tags", "highlights", "bookmarks", "collections", "collection_books", "deletions",
             ),
             tables,
         )

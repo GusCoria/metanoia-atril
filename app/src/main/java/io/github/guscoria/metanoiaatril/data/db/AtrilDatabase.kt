@@ -9,8 +9,8 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class, DeletionEntity::class],
-    version = 20,
+    entities = [BookEntity::class, ReadingSessionEntity::class, FinishedReadingEntity::class, NoteEntity::class, TagEntity::class, NoteTagEntity::class, HighlightEntity::class, BookmarkEntity::class, CollectionEntity::class, CollectionBookEntity::class, FolderFileEntity::class, DeletionEntity::class],
+    version = 21,
     exportSchema = true,
     // 1 → 2: añade la última posición de la lectura en voz alta (tts_locator_json).
     // 2 → 3: añade la fecha en que se terminó el libro (finished_at).
@@ -51,6 +51,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 18, to = 19, spec = UncheckedNotesPending::class),
         // 19 → 20: añade a las notas su última versión guardada (saved_*; RF-NOT-010). Las existentes cuentan como guardadas.
         AutoMigration(from = 19, to = 20),
+        // 20 → 21: añade los marcadores (bookmarks; docs/14, etapa 2). Las demás tablas no cambian.
+        AutoMigration(from = 20, to = 21),
     ],
 )
 abstract class AtrilDatabase : RoomDatabase() {
@@ -63,6 +65,8 @@ abstract class AtrilDatabase : RoomDatabase() {
     abstract fun tagDao(): TagDao
 
     abstract fun highlightDao(): HighlightDao
+
+    abstract fun bookmarkDao(): BookmarkDao
 
     abstract fun collectionDao(): CollectionDao
 

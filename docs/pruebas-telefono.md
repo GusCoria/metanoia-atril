@@ -489,6 +489,23 @@ La hoja y el parpadeo al arrastrar un tirador (`10`, S-12 y S-13). Sustituye a l
 270. Después de arrastrar, usar el panel: resaltar y copiar actúan sobre todo lo seleccionado. Quitar la selección con un toque y con Atrás. En modo continuo, deslizar con texto seleccionado: el panel se aparta y vuelve.
 271. En ese mismo párrafo, arrastrar rápido arriba y abajo: la selección no parpadea hacia el principio de la página.
 
+## Cambios del APK 0.3.57 (pasadas: 272 a 284, usuario, 2026-12-29)
+Marcadores en el lector (`14`, etapa 2). Se instala encima, sin borrar nada.
+
+272. Instalar encima de la anterior: siguen los libros, las notas, los resaltados y la página de cada libro.
+273. En una página, tocar la cinta de la barra: sale la cinta roja arriba y el aviso «Marcador puesto». Pasar de página y volver: la cinta sale solo en esa.
+274. Tocar otra vez la cinta: «Marcador quitado». Deshacer la devuelve.
+275. Al poner una, tocar «Editar»: escribir título y descripción con el teclado abierto y guardar. «Guardar» se ve siempre.
+276. Índice › Marcadores: salen las cintas y los resaltados, en orden de página. Tocar varios: el libro va a su página.
+277. Con dos o tres cintas puestas, cambiar el tamaño de letra, los márgenes y el tipo de letra: cada cinta sigue en la página de su texto.
+278. En modo continuo, y al girar el teléfono: la cinta sale mientras se ve el renglón marcado.
+279. Mientras suena la voz: poner y quitar una cinta. La voz no se corta.
+280. Con los controles ocultos, la cinta no tapa el texto.
+281. Bandera › «Quitar la marca»: desaparece, y Deshacer la devuelve. Si el libro no tiene marca, esa fila no sale.
+282. Marcar una página que solo tenga una imagen, como la portada: en la lista sale «Página sin texto» y al tocarla se abre.
+283. Hacer una copia, quitar un marcador y restaurarla: el que se quitó solo vuelve si se enciende «Recuperar también lo que borraste», y los demás siguen una sola vez.
+284. Editar un marcador, hacer una copia, cambiarle otra vez el título y restaurar: pregunta cuál de los dos conservar.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
@@ -506,7 +523,7 @@ Corregido en la 0.3.42 y comprobado en los emuladores (Android 10 y 17):
 Corregido en la 0.3.43 y medido en Android 10:
 - Al abrir Atril nada más instalarla (en el primer segundo), la pantalla de inicio podía quedarse fija hasta cerrar y abrir: 5 de 22 arranques con el APK firmado, también en la 0.3.41. Android 10 recrea la pantalla al terminar de registrar la app, y `keepSplashUntilThemeIsReady` (`MainActivity`) seguía esperando a la anterior, ya destruida. Ahora deja de esperar si su pantalla se destruyó: 0 de 28, 15 de ellos con la pantalla recreada. Las 100 pruebas instrumentadas pasan en Android 10 y 17.
 
-**Fallo visto el 2026-12-29, sin corregir:** en «Alice in Wonderland» (libro de prueba), con la 0.3.54 y la 0.3.55, un resaltado nuevo se guarda pero no se ve pintado. Por investigar; en Android 17 se ve bien.
+**Aclarado el 2026-12-29, no es un fallo de Android 10:** en «Alice in Wonderland» (libro de prueba) parecía que un resaltado se guardaba sin pintarse. Ese libro repite tres veces el mismo pasaje, y el resaltado de la página 3 se pinta en la primera copia, en la página 1; en Android 17 pasa igual. Readium busca el sitio por el texto y unas 200 letras a cada lado: si todo coincide, elige el primero. En 321 novelas solo puede pasar en 12, casi siempre en repeticiones raras (*Rayuela*, *Solenoide*) o en índices y tablas. Se deja así.
 
 **También sin corregir:** en Android 10, mantener pulsado sobre un texto ya seleccionado quita el panel aunque la selección siga; vuelve al mover un tirador.
 

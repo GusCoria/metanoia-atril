@@ -4,7 +4,7 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hecha la búsqueda.** APK actual: 0.3.56. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hechos la búsqueda y los marcadores en el lector.** APK actual: 0.3.57. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
@@ -49,9 +49,10 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ├── MainActivity.kt        Aloja la UI y recibe Compartir / Abrir con
 ├── di/                    Módulos Hilt (Room, DataStore, ámbito de la app)
 ├── data/
-│   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, etiquetas, colecciones, carpeta vinculada y marcas de lo borrado; copia previa a cada migración
+│   ├── db/                Room: libros, sesiones de lectura, notas, resaltados, marcadores, etiquetas, colecciones, carpeta vinculada y marcas de lo borrado; copia previa a cada migración
 │   ├── backup/            Copias de seguridad: el archivo ZIP, su sitio en `respaldos` y cómo se combinan al restaurar
 │   ├── book/              Importación, archivos (EPUB y portadas), carpeta de Atril, búsqueda en `libros` y repositorio de libros
+│   ├── bookmark/          Marcadores: guardar, editar y quitar
 │   ├── highlight/         Resaltados: guardar, unir y quitar
 │   ├── note/              Repositorio de notas, título automático, formato de cita y exportación
 │   ├── reading/           Medición y registro de las sesiones de lectura

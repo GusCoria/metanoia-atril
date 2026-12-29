@@ -191,6 +191,7 @@ class BackupArchive @Inject constructor(
                 "books" to db.count("books", "deleted_at IS NULL"),
                 "notes" to db.count("notes", "deleted_at IS NULL"),
                 "highlights" to db.count("highlights"),
+                "bookmarks" to db.count("bookmarks"),
                 "collections" to db.count("collections"),
             ),
             covers = db.rawQuery("SELECT cover_path FROM collections WHERE cover_path IS NOT NULL", null).use { cursor ->

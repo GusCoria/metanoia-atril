@@ -134,6 +134,7 @@ fun ReaderScreen(
             val wholeWord by viewModel.wholeWord.collectAsStateWithLifecycle()
             val searchOpen by current.searchOpen.collectAsStateWithLifecycle()
             val foundArea by current.foundArea.collectAsStateWithLifecycle()
+            var barHeight by remember { mutableIntStateOf(0) }
             ReaderContent(
                 state = current,
                 settings = it,
@@ -171,13 +172,19 @@ fun ReaderScreen(
                 onHeader = viewModel::onHeader,
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
+                onBookmark = viewModel::toggleBookmark,
+                onPlace = viewModel::goToPlace,
+                onRemoveMark = viewModel::removeMark,
+                onBar = { height -> barHeight = height },
                 onNewNote = { viewModel.createChapterNote(onNewNote) },
                 onOpenVoices = onOpenVoices,
                 onOpenFonts = onOpenFonts,
                 onBack = onBack,
             )
             val selecting by current.selecting.collectAsStateWithLifecycle()
-            SelectionLayer(viewModel, current, selecting, showMark = it.markOnSelection, onOpenNote, onOpenDictionaries)
+            SelectionLayer(viewModel, current, selecting, showMark = it.markOnSelection, barHeight, onOpenNote, onOpenDictionaries)
+            val editedBookmark by viewModel.editedBookmark.collectAsStateWithLifecycle()
+            editedBookmark?.let { mark -> BookmarkSheet(mark, onSave = viewModel::saveBookmark, onDismiss = { viewModel.editBookmark(null) }) }
             val justFinished by viewModel.justFinished.collectAsStateWithLifecycle()
             if (justFinished) FinishedNotice(viewModel::onFinishedNoticeClosed)
             val problem by viewModel.ttsProblem.collectAsStateWithLifecycle()
@@ -231,6 +238,11 @@ private fun ReaderContent(
     onHeader: (bottom: Int) -> Unit,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
+    onBookmark: () -> Unit,
+    onPlace: (SavedPlace) -> Unit,
+    onRemoveMark: () -> Unit,
+    /** Lo que mide la barra de abajo; 0 si no se ve. */
+    onBar: (height: Int) -> Unit,
     onNewNote: () -> Unit,
     onOpenVoices: () -> Unit,
     onOpenFonts: () -> Unit,
@@ -298,6 +310,8 @@ private fun ReaderContent(
         val underHeader = currentHit != null && search.foundArea != null && search.foundArea.top < headerHeight
         val headerVisible = controlsVisible && !selecting && !underHeader && !search.open
         LaunchedEffect(headerVisible, headerHeight) { onHeader(if (headerVisible) headerHeight else 0) }
+        val pageBookmarks by state.pageBookmarks.collectAsStateWithLifecycle()
+        val marked = pageBookmarks.isNotEmpty()
         AnimatedVisibility(
             headerVisible,
             enter = fadeIn(),
@@ -312,8 +326,15 @@ private fun ReaderContent(
                 content = Color(palette.text),
                 onBack = onBack,
                 onSearch = search.onOpen.takeIf { currentHit == null },
+                marked = marked,
             )
         }
+        Ribbon(
+            visible = marked && !selecting && !search.open,
+            long = headerVisible,
+            textTop = with(LocalDensity.current) { insets.getTop(this).toDp() } + settings.marginTopDp.dp,
+            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal)),
+        )
         // Oculto al seleccionar, su espacio sigue reservado: el texto no se mueve.
         AnimatedVisibility(
             (footerPinned || controlsVisible) && !selecting && !search.open,
@@ -337,16 +358,21 @@ private fun ReaderContent(
         val bottomOverlay = Modifier
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(fixedNavigationBars())
+        val barVisible = controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null && currentHit == null && !search.open
+        var barHeight by remember { mutableIntStateOf(0) }
+        LaunchedEffect(barVisible, barHeight) { onBar(if (barVisible) barHeight else 0) }
         AnimatedVisibility(
-            controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null && currentHit == null && !search.open,
+            barVisible,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
-            modifier = bottomOverlay.padding(bottom = footerHeight() + 12.dp),
+            modifier = bottomOverlay.padding(bottom = footerHeight() + BAR_MARGIN).onSizeChanged { if (it.height > 0) barHeight = it.height },
         ) {
             ReaderBottomBar(
                 listen = listen,
-                onToc = { panel = ReaderPanel.TOC }.takeIf { state.toc.isNotEmpty() },
+                marked = marked,
+                onToc = { panel = ReaderPanel.TOC },
                 onNewNote = onNewNote,
+                onBookmark = onBookmark,
                 onSettings = { panel = ReaderPanel.SETTINGS },
                 onSleepTimer = { panel = ReaderPanel.SLEEP },
                 onMark = { panel = ReaderPanel.MARK },
@@ -357,7 +383,7 @@ private fun ReaderContent(
                 SearchPill(search, search.search, currentHit, it)
             }
         }
-        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + 12.dp)) }
+        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + BAR_MARGIN)) }
         if (panel != null) {
             // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
             Box(
@@ -372,13 +398,19 @@ private fun ReaderContent(
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
+            val places by state.places.collectAsStateWithLifecycle()
             TocPanel(
                 entries = state.toc,
                 pages = pages,
                 current = currentEntry,
+                places = places,
                 onSelect = {
                     panel = null
                     onChapter(it)
+                },
+                onPlace = {
+                    panel = null
+                    onPlace(it)
                 },
                 onDismiss = { panel = null },
             )
@@ -394,7 +426,7 @@ private fun ReaderContent(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
-        ) { MarkPanel(listen, onDismiss = { panel = null }) }
+        ) { MarkPanel(listen, onRemoveMark, onDismiss = { panel = null }) }
         // En horizontal, abajo apenas cabe: va a la derecha, con toda la altura (S-6).
         val window = LocalWindowInfo.current.containerSize
         val side = window.width > window.height
@@ -448,6 +480,9 @@ private fun SearchPillLayer(visible: Boolean, area: RectF?, headerHeight: Int, p
 }
 
 private val PILL_MARGIN = 12.dp
+
+/** Entre el pie y la barra de abajo. */
+internal val BAR_MARGIN = 12.dp
 
 /**
  * Pie del lector: "Pág. 18 de 714 · Capítulo 12/18", porcentaje y barra de progreso del libro. Con [positions], la barra
@@ -747,11 +782,13 @@ private fun ReaderTopBar(
     content: Color,
     onBack: () -> Unit,
     onSearch: (() -> Unit)?,
+    marked: Boolean,
 ) {
     // También a los lados: en horizontal, la barra de los tres botones de Android tapaba el capítulo.
     val bars = fixedSystemBars().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     Column(Modifier.fillMaxWidth().background(background).windowInsetsPadding(bars)) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Con la cinta puesta, la lupa se aparta.
+        Row(Modifier.padding(start = 4.dp, end = if (marked) RIBBON_SPACE else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back), tint = content)
             }

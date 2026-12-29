@@ -1,7 +1,7 @@
 # Fase 6: buscar en el libro, marcadores y «Mis marcadores»
 
 Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
-**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; las demás, sin código.
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; las demás, sin código.
 
 ## Ya decidido
 
@@ -68,12 +68,12 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 | Etapa | Contenido |
 |---|---|
 | 1 | **Buscar en el libro** (MA-1 a MA-6). **Hecha en la 0.3.51;** pruebas 251 a 260 pasadas en el teléfono (usuario, 2026-12-29). Después, «Palabra completa» en la 0.3.53 y dos correcciones en la 0.3.54: pruebas 263 a 267 pasadas en el teléfono (usuario, 2026-12-29). |
-| 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. |
+| 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. **Hecha en la 0.3.57;** pruebas 272 a 284 pasadas en el teléfono (usuario, 2026-12-29). |
 | 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. |
 | 4 | **Colores propios** (M-6). |
 | 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. |
 
-**Riesgo:** saber si la página que se ve tiene cinta cuando cambian la letra o el modo (etapa 2). Si falla, lo consulto antes de cambiar el diseño.
+**Riesgo:** saber si la página que se ve tiene cinta cuando cambian la letra o el modo (etapa 2). Si falla, lo consulto antes de cambiar el diseño. **Resuelto en la etapa 2:** ver las medidas al final.
 
 ## Fuera de esta fase
 
@@ -122,3 +122,36 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
 - «a» llega enseguida al tope de 500 (MA-4): en un libro largo solo salen las primeras.
 
 **Comprobado:** 151 pruebas unitarias y 113 de Android sin fallos (109 en la 0.3.51); lint, 0 errores. A mano, en Android 17: temas claro y oscuro, horizontal, letra del sistema al doble en 320 dp, voz (se pausa y no arrastra la página) y TalkBack. En Android 10, con el APK firmado instalado sobre la 0.3.50: buscar, saltar, girar y reabrir. En el emulador, 439 resultados de una novela tardaron 2,35 s.
+
+## Etapa 2: marcadores en el lector (0.3.57, 2026-12-29)
+
+**Cómo se sabe qué página lleva cinta.** Al marcar se guardan las primeras palabras que se ven, con el texto de antes y su párrafo (`PAGE_START_JS`). En cada página se mira si la primera letra de algún marcador cae dentro (`ON_PAGE_JS`). Por eso la cinta sigue al texto cuando cambian la letra, los márgenes, el giro o el modo. En una página sin texto se guarda la imagen y, si tampoco hay, la fracción del capítulo.
+
+**Cómo se comporta, además de MA-7 a MA-10 y MA-14:**
+- Si con una letra más pequeña caen dos cintas en la misma página, un toque quita las dos («2 marcadores quitados») y Deshacer las devuelve.
+- En continuo, la cinta sale mientras se vea el renglón marcado.
+- Con los controles ocultos, la cinta es más corta, para no tapar el texto.
+- El icono del índice sale siempre: un libro sin índice también necesita la pestaña «Marcadores». En «Capítulos» pone «Este libro no trae índice.».
+- Ir a un marcador desde la lista mueve la página de lectura, como el índice. MA-11 (abrir sin moverla) es para «Mis marcadores».
+- Los avisos del lector salen ahora por encima de la barra, también los que ya existían.
+- Deshacer «Marca quitada» no pisa una marca puesta después.
+
+**Decisiones técnicas** (la especificación no dice nada): el título admite 100 letras y la descripción, 2000.
+
+**Limitaciones:**
+- Hasta la etapa 3, un marcador solo se edita desde «Editar», en el aviso que sale al ponerlo.
+- Si un párrafo repite lo mismo durante páginas («¡socorro!», en *Solenoide*), la cinta puede salir en otra de esas páginas.
+
+**Medidas.** El mismo código de la app, en un navegador sin conexión y con capítulos de 321 novelas (hasta tres por libro, 949 en total):
+
+| | Resultado |
+|---|---|
+| La cinta sale en la página donde se pone | 3655 de 3657 (las 2 que fallan, en *Solenoide*) |
+| Saltar a un marcador con otro tamaño de letra acaba en su página | 6658 de 6658 |
+| Con otro tamaño, sale en una sola página | 6620 de 6630 (las otras 10, portadas más altas que la pantalla de la prueba, que no llevaba los estilos de Readium) |
+
+**Comprobado:** 155 pruebas unitarias y 116 de Android (en Android 17), sin fallos; lint, 0 errores. A mano:
+- Android 10, con el APK firmado instalado sobre la 0.3.56: poner, quitar, Deshacer, editar, la lista, saltos con cuatro tamaños de letra, continuo, un libro sin índice y una página con solo una imagen; 320 dp con la letra del sistema al doble.
+- Android 17, con la base de una 0.3.24 migrada: con la voz sonando, giro, teclado y «Quitar la marca».
+
+**Sin comprobar:** TalkBack (etapa 5) y restaurar a mano una copia con marcadores (sí con pruebas automáticas).

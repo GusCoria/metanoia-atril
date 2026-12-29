@@ -17,12 +17,14 @@ data class Snapshot(
     val notes: List<NoteEntity> = emptyList(),
     val noteTags: List<NoteTagEntity> = emptyList(),
     val highlights: List<HighlightEntity> = emptyList(),
+    val bookmarks: List<BookmarkEntity> = emptyList(),
     val collections: List<CollectionEntity> = emptyList(),
     val collectionBooks: List<CollectionBookEntity> = emptyList(),
     val deletions: List<DeletionEntity> = emptyList(),
 ) {
     /** No hay nada que se pueda ver en Atril. */
-    val isEmpty: Boolean get() = books.none { it.deletedAt == null } && notes.isEmpty() && highlights.isEmpty() && collections.isEmpty()
+    val isEmpty: Boolean
+        get() = books.none { it.deletedAt == null } && notes.isEmpty() && highlights.isEmpty() && bookmarks.isEmpty() && collections.isEmpty()
 }
 
 /** Lee y escribe tablas enteras, para restaurar una copia. */
@@ -30,7 +32,7 @@ data class Snapshot(
 interface BackupDao {
     @Transaction
     suspend fun read() = Snapshot(
-        books(), sessions(), finished(), tags(), notes(), noteTags(), highlights(), collections(), collectionBooks(), deletions(),
+        books(), sessions(), finished(), tags(), notes(), noteTags(), highlights(), bookmarks(), collections(), collectionBooks(), deletions(),
     )
 
     /** Añade las filas, o cambia las que ya existan con la misma clave. */
@@ -44,6 +46,7 @@ interface BackupDao {
         saveNotes(rows.notes)
         saveNoteTags(rows.noteTags)
         saveHighlights(rows.highlights)
+        saveBookmarks(rows.bookmarks)
         saveCollections(rows.collections)
         saveCollectionBooks(rows.collectionBooks)
         saveDeletions(rows.deletions)
@@ -58,6 +61,7 @@ interface BackupDao {
         clearNotes()
         clearTags()
         clearHighlights()
+        clearBookmarks()
         clearCollections()
         // Las últimas: borrar lo anterior ha dejado marcas.
         clearDeletions()
@@ -77,6 +81,8 @@ interface BackupDao {
     @Query("SELECT * FROM note_tags") suspend fun noteTags(): List<NoteTagEntity>
 
     @Query("SELECT * FROM highlights") suspend fun highlights(): List<HighlightEntity>
+
+    @Query("SELECT * FROM bookmarks") suspend fun bookmarks(): List<BookmarkEntity>
 
     @Query("SELECT * FROM collections") suspend fun collections(): List<CollectionEntity>
 
@@ -98,6 +104,8 @@ interface BackupDao {
 
     @Upsert suspend fun saveHighlights(rows: List<HighlightEntity>)
 
+    @Upsert suspend fun saveBookmarks(rows: List<BookmarkEntity>)
+
     @Upsert suspend fun saveCollections(rows: List<CollectionEntity>)
 
     @Upsert suspend fun saveCollectionBooks(rows: List<CollectionBookEntity>)
@@ -116,6 +124,8 @@ interface BackupDao {
     @Query("DELETE FROM tags") suspend fun clearTags()
 
     @Query("DELETE FROM highlights") suspend fun clearHighlights()
+
+    @Query("DELETE FROM bookmarks") suspend fun clearBookmarks()
 
     /** Con sus asociaciones a libros. */
     @Query("DELETE FROM collections") suspend fun clearCollections()
