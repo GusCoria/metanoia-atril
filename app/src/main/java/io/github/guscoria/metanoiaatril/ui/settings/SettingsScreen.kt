@@ -57,7 +57,7 @@ import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
 import io.github.guscoria.metanoiaatril.ui.theme.label
 
-/** Ajustes generales: aspecto, voces, letras, cronómetro de lectura, carpeta de Atril (docs/11), diccionarios (docs/13), copias de seguridad y app. Los de lectura siguen en el panel «Aa». */
+/** Ajustes generales: aspecto, voces, letras, cronómetro de lectura, carpeta de Atril (docs/11), diccionarios (docs/13), copias de seguridad, app y contacto. Los de lectura siguen en el panel «Aa». */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
@@ -68,6 +68,7 @@ fun SettingsScreen(
     onOpenDictionaries: () -> Unit,
     onOpenBackups: () -> Unit,
     onOpenApp: () -> Unit,
+    onOpenContact: () -> Unit,
 ) {
     val theme by viewModel.theme.collectAsStateWithLifecycle()
     val backups by viewModel.backups.collectAsStateWithLifecycle()
@@ -85,6 +86,7 @@ fun SettingsScreen(
             SettingsEntry(R.drawable.ic_book, R.string.dictionaries_title, dictionaries?.summary(), onOpenDictionaries)
             SettingsEntry(R.drawable.ic_backup, R.string.backup_title, backups?.summary(), onOpenBackups)
             SettingsEntry(R.drawable.ic_grid, R.string.settings_app, stringResource(R.string.settings_app_detail), onOpenApp)
+            SettingsEntry(R.drawable.ic_mail, R.string.contact_title, stringResource(R.string.contact_detail), onOpenContact)
         }
     }
 
@@ -99,7 +101,12 @@ private fun List<Dictionary>.summary(): String =
 
 /** Una fila de Ajustes. Sin [onClick] solo informa. */
 @Composable
-internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, onClick: (() -> Unit)?) {
+internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, onClick: (() -> Unit)?) =
+    SettingsEntry(icon, title, value, R.drawable.ic_chevron_right, onClick)
+
+/** [end]: el icono del final, que dice adónde lleva. */
+@Composable
+internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value: String?, @DrawableRes end: Int, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -112,7 +119,7 @@ internal fun SettingsEntry(@DrawableRes icon: Int?, @StringRes title: Int, value
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+        if (onClick != null) Icon(painterResource(end), contentDescription = null)
     }
 }
 

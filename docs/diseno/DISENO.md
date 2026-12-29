@@ -25,6 +25,8 @@ Tinta azul es el tema inicial.
 
 ## Aves
 
+**Las aves y el icono están creados con IA y son provisionales,** hasta que una persona cree los definitivos (usuario, 2026-12-29).
+
 Los PNG están en `docs/diseno/aves/`; cada uno se copia a `app/src/main/res/drawable-nodpi/` cuando se usa. Tienen fondo transparente y están en escala de grises. La app les pone el color del tema.
 
 | Recurso | Dónde sale |
@@ -56,4 +58,4 @@ Implementado en `ui/theme/BirdTint.kt`. El color del aviso inferior se añadirá
 
 ## Límite conocido
 
-Varias aves salen de láminas pequeñas (unos 250 px). Antes de publicar conviene cambiarlas por una imagen grande de cada una.
+Varias aves salen de láminas pequeñas (unos 250 px). Antes de publicar conviene cambiarlas por las definitivas, con una imagen grande de cada una.

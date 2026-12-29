@@ -35,6 +35,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -46,6 +47,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.readium.r2.navigator.DecorableNavigator
@@ -56,6 +58,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.epub.css.Color as CssColor
 import org.readium.r2.navigator.html.HtmlDecorationTemplates
+import org.readium.r2.navigator.html.toCss
 import org.readium.r2.navigator.input.DragEvent
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
@@ -174,7 +177,13 @@ class ReaderFragment : Fragment() {
             }
             // Al 30 % de Readium los resaltados apenas se veían en los temas claros (docs/10, N-20). Afecta también a
             // la frase que lee la voz, que usa el mismo estilo.
-            decorationTemplates = HtmlDecorationTemplates.defaultTemplates(alpha = HIGHLIGHT_ALPHA)
+            decorationTemplates = HtmlDecorationTemplates.defaultTemplates(alpha = HIGHLIGHT_ALPHA).apply {
+                val plain = checkNotNull(this[Decoration.Style.Highlight::class])
+                // El resultado de la búsqueda lleva además un borde: no se confunde con un resaltado.
+                this[Decoration.Style.Highlight::class] = plain.copy(
+                    element = { if (it.id.startsWith(FOUND_DECORATION_ID)) foundMark(it) else plain.element(it) },
+                )
+            }
             selectionActionModeCallback = SelectionCallback(book)
             // Fijos para todos los temas: el azul de selección de Tinta azul (docs/08) con texto oscuro se lee sobre
             // cualquier fondo. Readium deja el color del texto, que en los temas oscuros es claro y no se leía.
@@ -221,6 +230,7 @@ class ReaderFragment : Fragment() {
             it.selecting.value = false
             // Al girar, el texto se reacomoda y el lugar del resaltado tocado ya no vale.
             it.tappedHighlight.value = null
+            it.foundArea.value = null
         }
         boundBook = null
         super.onDestroyView()
@@ -310,6 +320,8 @@ class ReaderFragment : Fragment() {
         boundNavigatorJob?.cancel()
         boundNavigatorJob = viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Tras girar, la primera ubicación llega antes que el salto de vuelta al resultado: no es un paso de página.
+                jumping = book.searchJump.value != null
                 launch { followSpeech(navigator, book) }
                 launch {
                     // Readium carga también los capítulos vecinos, pero solo deja preparar el que se ve.
@@ -343,6 +355,20 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
+                launch {
+                    val tints = settingsRepository.settings.map { it.theme.accent.toArgb() }.distinctUntilChanged()
+                    combine(book.found, tints) { found, tint ->
+                        listOfNotNull(found?.let { Decoration(it.foundId(), it, Decoration.Style.Highlight(tint)) })
+                    }.collect { navigator.applyDecorations(it, FOUND_DECORATION_GROUP) }
+                }
+                launch { book.searchJump.collectLatest { if (it != null) jumpToFound(navigator, book, it) } }
+                launch {
+                    // Tapado por la lista, el libro no debe quedar al alcance de TalkBack.
+                    book.searchOpen.collect {
+                        view?.importantForAccessibility =
+                            if (it) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                    }
+                }
                 launch { book.marginTaps.collect { onMarginTap(it, navigator, book) } }
                 launch { book.continueSelection.collectLatest { if (it) continueOnNextPage(navigator, book) } }
                 launch {
@@ -357,6 +383,12 @@ class ReaderFragment : Fragment() {
                 launch {
                     navigator.currentLocator.collect { locator ->
                         book.lastLocator = locator
+                        // Girar o cambiar la letra también recoloca el libro: solo cuenta que el resultado ya no se vea.
+                        val jump = book.searchJump.value
+                        if (jump != null && !jumping && !(jump.isHit && navigator.foundArea(book) != null)) {
+                            // Mientras se miraba pudo tocarse otro resultado.
+                            if (!jumping && book.searchJump.value === jump) book.leaveFound()
+                        }
                         // Otro capítulo, un salto o el modo continuo: onPageChanged solo ve las pantallas de un mismo capítulo.
                         val page = locator.locations.position
                         if (!movedByVoice() && page != null && page != book.progress.value.bookPage) ttsController.sleepTimer.clearEnded()
@@ -369,7 +401,8 @@ class ReaderFragment : Fragment() {
                         }
                         if (movedByVoice()) book.readingMeter.onJump()
                         book.readingMeter.onMoved(locator.locations.position)
-                        if (book.savesPosition) repository.savePosition(book.bookId, locator)
+                        // Mirar un resultado no mueve la página de lectura; seguir leyendo desde él, sí.
+                        if (book.savesPosition && book.searchJump.value?.isHit != true) repository.savePosition(book.bookId, locator)
                     }
                 }
                 val host = activity as? VolumeKeyHost
@@ -396,7 +429,13 @@ class ReaderFragment : Fragment() {
                             navigator.go(it, false)
                         }
                         host?.volumeKeyHandler = if (settings.volumeKeys) {
-                            { forward -> if (forward) goForwardOrFinish(navigator, book) else navigator.goBackward(false) }
+                            { forward ->
+                                when {
+                                    book.searchOpen.value -> Unit
+                                    forward -> goForwardOrFinish(navigator, book)
+                                    else -> navigator.goBackward(false)
+                                }
+                            }
                         } else {
                             null
                         }
@@ -515,6 +554,59 @@ class ReaderFragment : Fragment() {
         }
     }
 
+    /** Salto de la búsqueda (docs/14, MA-5): marca el resultado, lo deja a la vista y apunta dónde quedó. */
+    private suspend fun jumpToFound(navigator: EpubNavigatorFragment, book: OpenBook, jump: SearchJump) {
+        val target = jump.target
+        jumping = true
+        book.readingMeter.onJump()
+        try {
+            if (!jump.isHit || !navigator.currentLocator.value.href.isEquivalent(target.href)) navigator.go(target, false)
+            if (jump.isHit) {
+                withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) {
+                    navigator.currentLocator.first { it.href.isEquivalent(target.href) }
+                    // Recién girada la pantalla, la página aún no existe y Readium descartaría el salto.
+                    while (navigator.evaluateJavascript("1") == null) delay(FOUND_DRAWN_POLL_MS)
+                }
+                val exact = navigator.exactText(jump) ?: target
+                book.found.value = exact
+                // En continuo, a un tercio de la pantalla: la cabecera no lo tapa y se lee también lo de antes.
+                val placed = book.preferences.scroll == true && navigator.scrollBelow(exact, navigator.publicationView.height / 3)
+                if (!placed) navigator.go(exact, false)
+                measureFound(navigator, book)
+            }
+            // Recién pausada, la voz aún puede pedir su página.
+            delay(FOLLOW_INTERVAL_MS)
+        } finally {
+            jumping = false
+        }
+    }
+
+    /** El resultado de [jump] tal como está escrito en la página (ver [FOUND_TEXT_JS]); null si no se encuentra. */
+    private suspend fun EpubNavigatorFragment.exactText(jump: SearchJump): Locator? {
+        val quote = jump.target.text.run { JSONArray(listOf(before.orEmpty(), highlight, after.orEmpty())) }
+        return textLocator("($FOUND_TEXT_JS)(...$quote, ${jump.repeats})")
+    }
+
+    /** Espera a que el resultado esté dibujado; si no está en la página que se ve, no hay nada que apartar. */
+    private suspend fun measureFound(navigator: EpubNavigatorFragment, book: OpenBook) {
+        repeat(FOUND_DRAWN_TRIES) {
+            delay(FOUND_DRAWN_POLL_MS)
+            val area = navigator.foundArea(book)
+            if (area != null) {
+                book.foundArea.value = area.inWindow(navigator)
+                return
+            }
+        }
+    }
+
+    /** Recuadro del resultado en la página que se ve; null si no está en ella. */
+    private suspend fun EpubNavigatorFragment.foundArea(book: OpenBook): RectF? {
+        val id = book.found.value?.foundId() ?: return null
+        val sides = JSONTokener(evaluateJavascript("($FOUND_AREA_JS)('$id')") ?: "null").nextValue() as? JSONArray ?: return null
+        val (left, top, right, bottom) = List(4) { sides.getDouble(it).toFloat() }
+        return RectF(left, top, right, bottom)
+    }
+
     /** Frase bajo el toque. */
     private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? =
         textLocator("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})")
@@ -529,7 +621,11 @@ class ReaderFragment : Fragment() {
         val found = JSONTokener(result).nextValue() as? JSONObject ?: return null
         return currentLocator.value.copy(
             locations = Locator.Locations(otherLocations = mapOf("cssSelector" to found.getString("selector"))),
-            text = Locator.Text(before = found.getString("before"), highlight = found.getString("text")),
+            text = Locator.Text(
+                before = found.getString("before"),
+                highlight = found.getString("text"),
+                after = found.optString("after").ifEmpty { null },
+            ),
         )
     }
 
@@ -584,9 +680,12 @@ class ReaderFragment : Fragment() {
     private suspend fun EpubNavigatorFragment.scrollBelowHeader(locator: Locator, book: OpenBook): Boolean {
         val top = IntArray(2).also { (view ?: return false).getLocationInWindow(it) }[1]
         val covered = book.headerBottom - top
-        if (book.preferences.scroll != true || covered <= 0 || !currentLocator.value.href.isEquivalent(locator.href)) return false
-        return evaluateJavascript("($SCROLL_BELOW_JS)(${locator.toJSON()}, $covered / devicePixelRatio)") == "true"
+        return book.preferences.scroll == true && covered > 0 && scrollBelow(locator, covered)
     }
+
+    private suspend fun EpubNavigatorFragment.scrollBelow(locator: Locator, covered: Int): Boolean =
+        currentLocator.value.href.isEquivalent(locator.href) &&
+            evaluateJavascript("($SCROLL_BELOW_JS)(${locator.toJSON()}, $covered / devicePixelRatio)") == "true"
 
     /**
      * Si el área de lectura cambia de tamaño con el libro cargado (márgenes, ventana múltiple, plegables), Readium
@@ -648,6 +747,10 @@ class ReaderFragment : Fragment() {
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
         const val HIGHLIGHT_DECORATION_GROUP = "highlights"
+        const val FOUND_DECORATION_ID = "found"
+        const val FOUND_DECORATION_GROUP = "found"
+        const val FOUND_DRAWN_POLL_MS = 100L
+        const val FOUND_DRAWN_TRIES = 30
         const val SELECTION_POLL_MS = 300L
         const val FOLLOW_INTERVAL_MS = 1_000L
         const val HIGHLIGHT_ALPHA = 0.45
@@ -777,12 +880,77 @@ class ReaderFragment : Fragment() {
             return ($MARK_JS)(node, offset, range.endContainer, range.endOffset);
         })()"""
 
+        /**
+         * Lo que dio el buscador, con la forma de [MARK_JS] y lo que le sigue. Readium busca en el texto sin guiones ocultos y
+         * con los espacios arreglados, y al saltar compara con el de la página: podía elegir otra aparición cercana. Aquí se
+         * comparan los dos sin nada de eso; si el pasaje se repite entero, como en un estribillo, se saltan los repeats primeros.
+         */
+        const val FOUND_TEXT_JS = """function(before, text, after, repeats) {
+            const skipped = /[\s\u00ad\u200b]/, tight = part => part.replace(/[\s\u00ad\u200b]+/g, '');
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), nodes = [], starts = [];
+            let page = '';
+            while (walker.nextNode()) {
+                nodes.push(walker.currentNode);
+                starts.push(page.length);
+                page += tight(walker.currentNode.data);
+            }
+            const lead = tight(before), word = tight(text), passage = lead + word + tight(after);
+            let found = -1;
+            for (let at = page.indexOf(passage); at >= 0 && repeats >= 0; at = page.indexOf(passage, at + 1), repeats--) found = at;
+            if (found < 0 || !word) return null;
+            const place = at => {
+                let index = starts.length - 1;
+                while (starts[index] > at) index--;
+                const data = nodes[index].data;
+                let offset = 0;
+                for (let left = at - starts[index]; left > 0 || skipped.test(data[offset]); offset++) if (!skipped.test(data[offset])) left--;
+                return [nodes[index], offset];
+            };
+            const [first, start] = place(found + lead.length), [last, end] = place(found + lead.length + word.length - 1);
+            const range = document.createRange();
+            range.setStart(first, start);
+            range.setEnd(last, end + 1);
+            // Una frase puede empezar en un párrafo y acabar en otro.
+            let root = ($PARAGRAPH_JS)(first) || document.body;
+            if (!root.contains(last)) root = range.commonAncestorContainer;
+            const around = document.createRange();
+            around.selectNodeContents(root);
+            around.setEnd(first, start);
+            const previous = around.toString();
+            around.selectNodeContents(root);
+            around.setStart(last, end + 1);
+            return {
+                selector: ($PATH_JS)(root),
+                before: previous.slice(-200),
+                text: range.toString(),
+                after: around.toString().slice(0, 200),
+            };
+        }"""
+
+        /** Lo que ocupa en la página visible la marca del resultado id, en píxeles físicos, o null. Si va en dos renglones, los dos. */
+        const val FOUND_AREA_JS = """function(id) {
+            const boxes = [...document.querySelectorAll('[data-found="' + id + '"]')].map(e => e.getBoundingClientRect())
+                .filter(r => r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight);
+            if (!boxes.length) return null;
+            const side = (pick, name) => pick(...boxes.map(r => r[name])) * devicePixelRatio;
+            return [side(Math.min, 'left'), side(Math.min, 'top'), side(Math.max, 'right'), side(Math.max, 'bottom')];
+        }"""
+
         /** Si el subrayado de la marca cae en la página visible. Readium lo dibuja en un contenedor con el nombre del grupo. */
         const val MARK_VISIBLE_JS = """[...document.querySelectorAll('[data-group="$TTS_DECORATION_GROUP"] *')].some(e => {
             const r = e.getBoundingClientRect();
             return r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
         })"""
     }
+}
+
+/** Distinto en cada resultado: al pasar al siguiente, la marca anterior aún puede estar dibujada. */
+private fun Locator.foundId() = "${ReaderFragment.FOUND_DECORATION_ID}-${hashCode()}"
+
+/** Como en la maqueta: fondo suave y borde del color del tema. */
+private fun foundMark(decoration: Decoration): String {
+    val tint = (decoration.style as Decoration.Style.Tinted).tint
+    return """<div data-found="${decoration.id}" style="background-color: ${tint.toCss(0.18)} !important; outline: 2px solid ${tint.toCss()}; border-radius: 2px"/>"""
 }
 
 /** De las coordenadas del navegador a las de la ventana, que son las que usa Compose. */

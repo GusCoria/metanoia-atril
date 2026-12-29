@@ -1,0 +1,124 @@
+# Fase 6: buscar en el libro, marcadores y «Mis marcadores»
+
+Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; las demás, sin código.
+
+## Ya decidido
+
+| Tema | Decisión | Dónde |
+|---|---|---|
+| Pestaña | «Marcadores», la quinta de la barra inferior | `08`, M-1 |
+| Barra del lector | Seis iconos: índice, nueva nota, cinta, escuchar, marca y «Aa» | `08`, M-2 |
+| Aspecto | Cinta para los marcadores; bandera para la marca «dónde me quedé». La cinta roja sale solo en páginas marcadas | `08`, M-4 |
+| Colores propios | «+» con rojo, verde, azul y código; hasta cinco; mantener pulsado uno lo quita de la lista | `08`, M-6 |
+| Eliminar | Sin papelera, con Deshacer unos segundos | RF-MAR-008 |
+| Varios a la vez | Solo eliminar; no se exportan | RF-MAR-009 |
+| Libro eliminado o sin su archivo | Sus marcadores y resaltados se ocultan, y vuelven con él | RF-MAR-007 |
+| Resaltados | Ya existen en el lector: crear, cambiar el color, crear nota y eliminar con Deshacer | `10`, etapa 4 |
+
+## Lo que encontré al preparar el plan
+
+Medí el buscador que trae Readium (`StringSearchService`) con una prueba temporal, ya borrada, en el emulador de Android 17. Los libros eran inventados. Un teléfono puede tardar más.
+
+| Libro | Una palabra que sale una vez | Una frecuente | Primer resultado de la frecuente |
+|---|---|---|---|
+| 2,2 millones de letras, 130 capítulos (como el Quijote) | 1,9 s | 5420 resultados en 5 s | 0,04 s |
+| 5,3 millones, 300 capítulos | 4,1 s | 12 836 en 12,5 s | 0,03 s |
+| 2,1 millones en un solo capítulo | 0,6 s | 5182 en 4,8 s | 4,8 s |
+
+- **Va por capítulos,** así que los resultados pueden ir saliendo mientras busca.
+- **Lo lento es cada resultado, no el libro:** «de» no terminó en 25 s. Hace falta un tope (MA-4).
+- **No distingue mayúsculas ni acentos,** y sí la «ñ» de la «n» en un libro en español. En la Biblioteca y en Mis notas, «n» encuentra también «ñ»; aquí no.
+- **Encuentra** palabras partidas por cursivas o guiones ocultos, con cualquier apóstrofo y también dentro de otras. **No** cambia unas comillas por otras: «"» no encuentra «“».
+- **El salto exacto,** que era la duda, funciona: ver «Etapa 1», al final.
+
+## Decisiones aprobadas (2026-12-28)
+
+| # | Tema | Decisión | Alternativa descartada |
+|---|---|---|---|
+| MA-1 | **Dónde va la lupa** | Arriba a la derecha, junto al título, cuando se ven los controles. En la barra de abajo no cabe un séptimo icono en un teléfono de ancho normal. | Dentro del índice: un toque más y menos a la vista. |
+| MA-2 | **Cuándo busca** | Al pulsar la lupa del teclado, desde dos letras; desde una con «Palabra completa» (0.3.54). | Mientras escribes, como en la Biblioteca: cada letra leería otra vez el libro entero. |
+| MA-3 | **Qué encuentra** | Sin importar mayúsculas ni acentos, y también partes de palabras: «gigante» en «gigantes». Con «Palabra completa», solo palabras enteras (0.3.53). | Solo palabras enteras: dejaría fuera los plurales. |
+| MA-4 | **Tope** | Los primeros 500 resultados, con un aviso para escribir algo más. | Sin tope: con «de», más de medio minuto y una lista inútil. |
+| MA-5 | **Al tocar un resultado** | El libro se abre ahí, con la palabra marcada y una barra: lista, anterior, «3 de 41», siguiente y ✕. «Volver a la página 18» te devuelve adonde leías. | Solo saltar, como el índice: perderías tu página. |
+| MA-6 | **Si suena la voz** | Se pausa al abrir un resultado. | Que salte contigo, como desde el índice: con cada flecha empezaría a leer en otro sitio. |
+| MA-7 | **Poner y quitar la cinta** | Un toque en la cinta marca la página; otro la quita, con Deshacer. Guarda el principio de lo que se ve, así que al cambiar la letra la cinta sale en la página donde haya quedado ese texto. | Abrir siempre una hoja para escribir el título: interrumpe la lectura. |
+| MA-8 | **Título y descripción** | Opcionales, desde «Editar» en el aviso o en los tres puntos. Sin título sale el principio de la página. | Un título automático con el capítulo: todos los de un capítulo se llamarían igual. |
+| MA-9 | **Los del libro abierto** | El índice gana una pestaña, «Marcadores», con las cintas y los resaltados de ese libro. **La especificación no lo pide:** sin ella habría que salir del libro para ir de una cinta a otra. | Solo en «Mis marcadores». |
+| MA-10 | **Marca «dónde me quedé»** (pendiente de `03`, §9) | «Quitar la marca», con Deshacer, en la hoja de la bandera. No sale en «Mis marcadores»: es una por libro y la mueve la voz. | Sacarla también en la lista. |
+| MA-11 | **Tocar uno en «Mis marcadores»** | Abre el libro ahí sin mover tu página de lectura, igual que desde una nota. | Abrirlo y mover la página de lectura. |
+| MA-12 | **Vista y filtros** | Color, arriba. Vista (recientes o por libro), fecha y libro, en una hoja. Fechas: última semana, mes o año. No se guardan al cerrar, como en la Biblioteca. | Elegir dos fechas en un calendario. |
+| MA-13 | **Eliminar varios** | Sin preguntar y con Deshacer para todos, como en Mis notas. | Preguntar antes. |
+| MA-14 | **Copias de seguridad** | Los marcadores y la lista de colores propios entran en la copia. Al restaurar se combinan como los resaltados. | — |
+
+## Cómo se hará
+
+- **Buscar:** con Readium, sin biblioteca nueva ni guardar nada. La búsqueda vive con el libro abierto: girar la pantalla no la repite.
+- **Marcadores:** una tabla nueva, `bookmarks` (base de datos, versión 21, migración automática que solo añade): identificador estable, huella del libro, ubicación, principio de la página, título, descripción, capítulo, página y fechas. Antes de migrar, Atril ya guarda una copia de la base.
+- **Borrados:** su disparador en `DeletionMarks`, para que al restaurar una copia no vuelva lo que eliminaste (`12`, C-1).
+- **Copias:** las de antes se restauran igual. Una copia nueva no se abre en un Atril más antiguo, que avisa; ya funciona así.
+- **«Mis marcadores»:** se apoya en lo que ya hay para Mis notas (tarjetas, selección, búsqueda) y en los chips de la Biblioteca. La golondrina, que solo está en la maqueta, se añade a la app.
+- **Barra con seis iconos:** mide 332 dp; en pantallas de 320 dp se quita la separación entre iconos.
+- **Sin** permisos, dependencias ni Internet.
+
+## Etapas
+
+Cada una termina con un APK y tus pruebas en el teléfono.
+
+| Etapa | Contenido |
+|---|---|
+| 1 | **Buscar en el libro** (MA-1 a MA-6). **Hecha en la 0.3.51;** pruebas 251 a 260 pasadas en el teléfono (usuario, 2026-12-29). Después, «Palabra completa» en la 0.3.53 y dos correcciones en la 0.3.54: pruebas 263 a 267 pasadas en el teléfono (usuario, 2026-12-29). |
+| 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. |
+| 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. |
+| 4 | **Colores propios** (M-6). |
+| 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. |
+
+**Riesgo:** saber si la página que se ve tiene cinta cuando cambian la letra o el modo (etapa 2). Si falla, lo consulto antes de cambiar el diseño.
+
+## Fuera de esta fase
+
+- Buscar en todos los libros a la vez y buscar lo seleccionado: no están pedidos.
+- Exportar marcadores: la especificación lo descarta (RF-MAR-009).
+- Ampliar un resaltado con tiradores (`10`, N-18): Readium no deja poner una selección desde la app. Sigue como hoy: eliminar, Deshacer si hace falta y volver a resaltar.
+
+## Etapa 1: buscar en el libro (0.3.51, 2026-12-29)
+
+**El salto.** Readium encuentra el texto, pero al saltar elegía a veces otra aparición cercana: en capítulos con guiones ocultos o sangrías en el archivo, y en frases repetidas, como un estribillo. Atril busca ahora el pasaje en la propia página (`FOUND_TEXT_JS`), sin contar espacios ni guiones ocultos, y sabe cuál de los repetidos es. Medido en Android 17, abriendo cada resultado:
+
+| | Paginado | Continuo |
+|---|---|---|
+| Libro normal de prueba | 63 de 63 | 42 de 42 |
+| Una frase repetida 28 veces | 28 de 28 | — |
+| Casos raros (cursivas, tablas, guiones ocultos…) | 27 de 28 | 27 de 28 |
+| Una novela real | 45 de 45 | 26 de 26 |
+
+El que falla es un texto que el propio libro esconde: se encuentra, pero no hay nada que enseñar.
+
+**Cómo se comporta, además de MA-1 a MA-6:**
+- **La página de lectura no se mueve mientras miras un resultado:** si cierras el libro, vuelve adonde leías. Pasa a ser la nueva si sigues leyendo desde ahí (pasas de página o la palabra deja de verse) o si terminas la búsqueda con la ✕ o con Atrás.
+- Al girar la pantalla o cambiar la letra del teléfono, la palabra marcada sigue a la vista.
+- La barra va abajo; si taparía la palabra, sube bajo la cabecera, y si la taparía la cabecera, se esconde la cabecera. Un toque en el centro oculta y muestra todo.
+- La lista se abre otra vez por donde ibas. Una búsqueda nueva conserva la página a la que vuelve «Volver a la página N».
+
+**Limitaciones:**
+- La página de la lista puede diferir en una de la del pie: Readium da la del texto por su fracción del capítulo, no por la pantalla.
+- Las comillas hay que escribirlas como en el libro («"» no encuentra «“»).
+- Con TalkBack, al deslizar desde la barra hacia el texto se empieza por el principio del capítulo, no por la palabra marcada. Se revisa en la etapa 5.
+
+**Palabra completa (0.3.53, 2026-12-29).** Pedido por el usuario: «si buscas he te devuelve noche, hecho y que tal si yo estoy buscando he del verbo hacer». Aprobado por el usuario en la sesión de escritorio: un interruptor en la pantalla de búsqueda, apagado al principio. Afina MA-3 sin quitarla.
+- Encendido, lo buscado tiene que empezar y acabar en palabra; en una frase, sus extremos. En una novela, «he» pasa de más de 500 resultados a 32, todos «he». El tope cuenta solo los que valen.
+- Al cambiarlo se repite la búsqueda. *Decisión técnica:* dura mientras el libro está abierto y no se guarda; no se habló de recordarlo más.
+- **No** distingue significados ni busca otras formas del verbo.
+- **Límite:** un apóstrofo no separa palabras: en inglés, «he» no encuentra «he's».
+- Usa `wholeWord` de Readium, comprobado con acentos, «ñ», rayas, comillas y guiones ocultos (`WholeWordSearchTest`) en Android 17, y a mano con el APK firmado en Android 10.
+
+También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin abrir ninguno, la página que se ve pasa a ser la de lectura.
+
+**Correcciones de la 0.3.54 (2026-12-29).** El usuario buscó «he», escribió «a» y siguió viendo los resultados de «he»; y pidió que con «Palabra completa» se pueda buscar «a», «porque es una palabra completa de una sola letra».
+- La lista solo enseña los resultados de lo que dice el campo, con el interruptor como está. Si no coinciden, pone «Pulsa la lupa del teclado para buscar»; al volver a escribir lo mismo, reaparecen sin buscar otra vez.
+- Con «Palabra completa» basta una letra (ajusta MA-2). Al apagarlo con una sola letra no se busca: sale el aviso de las dos letras. Al encenderlo, el aviso se va y se busca.
+- El interruptor repite solo lo que ya se había mandado buscar; lo que aún se está escribiendo espera a la lupa.
+- **Confirmado por el usuario:** salir de la lista con la flecha conserva la búsqueda; solo la termina la ✕ de la barra o cerrar el libro.
+- «a» llega enseguida al tope de 500 (MA-4): en un libro largo solo salen las primeras.
+
+**Comprobado:** 151 pruebas unitarias y 113 de Android sin fallos (109 en la 0.3.51); lint, 0 errores. A mano, en Android 17: temas claro y oscuro, horizontal, letra del sistema al doble en 320 dp, voz (se pausa y no arrastra la página) y TalkBack. En Android 10, con el APK firmado instalado sobre la 0.3.50: buscar, saltar, girar y reabrir. En el emulador, 439 resultados de una novela tardaron 2,35 s.

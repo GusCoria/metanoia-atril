@@ -53,6 +53,32 @@ class OpenBook(
     /** Saltos pedidos desde el índice (RF-LECT-002) o para volver a la marca. */
     val jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
 
+    /** La lista de resultados tapa el libro (docs/14, etapa 1). */
+    val searchOpen = MutableStateFlow(false)
+
+    /** Resultado de la búsqueda abierto en la página: lo pone el fragmento al llegar, y lo marca. */
+    val found = MutableStateFlow<Locator?>(null)
+
+    /** Dónde ha quedado [found] en la ventana, para no taparlo; null si no se sabe o ya no importa. */
+    val foundArea = MutableStateFlow<RectF?>(null)
+
+    /**
+     * Salto de la búsqueda, a un resultado o de vuelta: al revés que [jumpRequests], no lleva la voz (MA-6). Se conserva
+     * mientras no se pase de página, para volver al resultado al girar la pantalla.
+     */
+    val searchJump = MutableStateFlow<SearchJump?>(null)
+
+    fun clearFound() {
+        found.value = null
+        leaveFound()
+    }
+
+    /** Se ha pasado de página: el resultado sigue marcado, pero ya no hay que apartarse ni volver a él. */
+    fun leaveFound() {
+        searchJump.value = null
+        foundArea.value = null
+    }
+
     /** Deslizar hacia arriba en modo paginado: abre el panel de ajustes. */
     val settingsGestures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -125,6 +151,15 @@ class ReaderSession @Inject constructor() {
 interface VolumeKeyHost {
     /** Recibe true para avanzar (volumen abajo) y false para retroceder; null desactiva la función. */
     var volumeKeyHandler: ((forward: Boolean) -> Unit)?
+}
+
+/**
+ * Salto de la búsqueda; [repeats], cuántas veces ha salido ya ese mismo pasaje en el capítulo, como en un estribillo. No
+ * es data class: tocar otra vez el mismo resultado también es un salto.
+ */
+class SearchJump(val target: Locator, val repeats: Int = 0) {
+    /** false: de vuelta a donde se leía. */
+    val isHit = target.text.highlight != null
 }
 
 /** Resaltado tocado y su zona en la ventana (null si Readium no la da). */

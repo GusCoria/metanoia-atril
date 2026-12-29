@@ -23,10 +23,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import io.github.guscoria.metanoiaatril.R
 
-/** Campo de búsqueda en lugar de la barra superior; la flecha lo cierra y quita la búsqueda. */
+/**
+ * Campo de búsqueda en lugar de la barra superior; la flecha lo cierra. Donde la lista ya se filtra al escribir, la tecla
+ * de buscar solo deja ver los resultados; si no, [onSearch] busca y dice si se puede esconder el teclado.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: () -> Unit) {
+internal fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, onClose: () -> Unit, onSearch: () -> Boolean = { true }) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     // Al abrirla se escribe; al volver a una búsqueda ya hecha, se miran los resultados sin teclado.
@@ -47,8 +50,7 @@ internal fun SearchBar(query: String, hint: String, onChange: (String) -> Unit, 
                 singleLine = true,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                // La lista ya se filtra al escribir: la tecla solo deja ver los resultados.
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                keyboardActions = KeyboardActions(onSearch = { if (onSearch()) keyboard?.hide() }),
                 decorationBox = { field ->
                     if (query.isEmpty()) Text(hint, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     field()

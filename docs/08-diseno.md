@@ -34,7 +34,7 @@ Reglas: docs/03, §1.1 y RF-LECT-003. Columna `finished_at` (base de datos, vers
 **Confirmado por el usuario e implementado (2026-12-17):**
 - Tema predeterminado: **Tinta azul**. Letra de los títulos: **Newsreader**.
 - Las tres paletas (Tinta azul, Lacre y Nogal) quedan como temas elegibles, y el selector enseña la paleta de cada uno.
-- Icono: el cuervo en negro sobre blanco, con versión de un color para los iconos temáticos de Android.
+- Icono: el cuervo en negro sobre blanco, con versión de un color para los iconos temáticos de Android. El icono y las aves de ahora están creados con IA y son provisionales (`diseno/DISENO.md`).
 
 | Tema | Fondo | Texto | Acento |
 |---|---|---|---|
@@ -116,9 +116,9 @@ El usuario pidió que la app se parezca a `diseno/atril-aves.html`. Se comparó 
 
 **Pendiente de decidir:**
 1. Cómo se pausa el cronómetro a mano (M-19). Propuesta: tocar el tiempo en el pie del lector.
-2. Los datos de contacto: el correo de Atril y el enlace de PayPal (M-12).
+2. Los datos de contacto (M-12): **resuelto el 2026-12-29.**
 
-**Pendiente de hacer:** imágenes de las aves en mayor tamaño (miden entre 344 y 496 px de ancho). Las portadas sin imagen ya muestran su título en la cuadrícula desde el 2026-12-18 (tela con filete, arriba).
+**Pendiente de hacer:** las aves y el icono definitivos, creados por una persona, y en mayor tamaño (las aves de ahora miden entre 344 y 496 px de ancho). Las portadas sin imagen ya muestran su título en la cuadrícula desde el 2026-12-18 (tela con filete, arriba).
 
 ## Maqueta v2 del usuario y decisiones (2026-12-22)
 El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y donaciones y la pestaña Voz del lector con solo las voces fijadas (`diseno/atril-aves-v2.html`). Se comparó pantalla por pantalla con la app 0.3.5 y se decidió por cuestionario. Las decisiones con «(R)» son las que yo recomendé.
@@ -136,7 +136,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-9 | **Voz: chip «Del sistema»** | Primero entre las fijadas, para volver siempre a la voz predeterminada (R). |
 | M-10 | **Voz: propuestas de la maqueta** | Aprobadas las tres (R): al cambiar de voz mientras se escucha, la frase en curso se repite con la voz nueva; nombre propio para cada voz desde Ajustes; frase de prueba fija por idioma y, para un idioma sin frase, su nombre en ese idioma («Deutsch»). |
 | M-11 | **«Lectura» en Ajustes** | No por ahora (R): se crea cuando tenga algo propio, como «Sumar la voz al tiempo leído». Llega con la Fase 9 (M-16). |
-| M-12 | **Contacto y donaciones** | GitHub (`GusCoria/metanoia-atril`, público), un enlace de donación de PayPal y un correo creado solo para la app. La pantalla se prepara ya; **el enlace de PayPal y el correo los da el usuario antes de distribuir la app** (pendiente). Mientras falten, sus filas no salen. |
+| M-12 | **Contacto y donaciones** | GitHub (`GusCoria/metanoia-atril`, público), un enlace de donación de PayPal y un correo creado solo para la app. La pantalla se prepara ya; el enlace de PayPal (`paypal.me/AtrilApp`) y el correo (`metanoia.atril@outlook.com`) los dio el usuario el 2026-12-29. **Hecho en la 0.3.52:** cada fila abre otra app, así que Atril sigue sin permiso de Internet. |
 | M-13 | **Orden** | Actualizar la maqueta; luego lo pequeño (voz fijada, contacto y donaciones, interruptor de la marca y cronómetro, M-19); después Fase 7 (copias), Fase 5 (diccionario), Fase 6 (Mis marcadores, con los colores propios) y Fase 9 (estadísticas y metas, M-18) (R). |
 | M-14 | **Archivo de referencia** | Los cambios de la v2 pasan a `diseno/atril-aves.html`, que sigue siendo la referencia, y la v2 se borra. |
 | M-15 | **Dónde entran las estadísticas** | Un icono de gráfica arriba en la Biblioteca, junto a buscar, filtrar y vista (R). |

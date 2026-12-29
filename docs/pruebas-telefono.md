@@ -460,6 +460,27 @@ El diccionario con TalkBack y las siglas al final (`13`, al final). Probar con l
 249. Con TalkBack, en el pie del panel, cambiar a un idioma en el que no esté la palabra: dice «No está en este diccionario». «Buscar en…» lleva a la palabra encontrada. Al cerrar, vuelve a «Diccionario».
 250. Sin TalkBack, en un libro en inglés: buscar una palabra corta que empiece una frase («No», «It», «He»): las siglas («NO», «IT», «HE») quedan al final de la lista. Delante de la palabra normal puede salir un nombre propio («No»).
 
+## Cambios de los APK 0.3.51 a 0.3.54 (pasaron, usuario, 2026-12-29)
+Buscar en el libro (`14`, etapa 1), Contacto y donaciones (`08`, M-12) y «Palabra completa» en la búsqueda. Probar con la 0.3.54, que lleva todo. Se instala encima, sin borrar nada.
+
+251. Abrir un libro y mostrar los controles: arriba a la derecha sale la lupa. Escribir una palabra que se repita y pulsar la lupa del teclado: salen los resultados por capítulos, con la palabra marcada. Con una sola letra, avisa.
+252. Buscar sin acentos ni mayúsculas («corazon»): encuentra «corazón». Buscar algo que no esté: sale el carpintero. Buscar «de»: avisa de que solo salen los primeros 500.
+253. Tocar un resultado: el libro se abre ahí, con la palabra marcada y sin que la barra la tape. Pasar varios con las flechas, también de un capítulo a otro.
+254. «Volver a la página N»: vuelve adonde se leía. El botón de la lista la abre por donde se iba.
+255. Con un resultado abierto, cerrar el libro y volver a abrirlo: sigue en la página que se leía, no en la del resultado.
+256. Abrir otro resultado, tocar la ✕ y cerrar el libro: al abrirlo, está en la página del resultado. Igual si, en vez de la ✕, se pasa de página. Pero si el libro se abrió desde una cita de Mis notas, la página de lectura no cambia en ningún caso.
+257. Con la voz sonando, buscar y abrir un resultado: la voz se pausa y la página no se mueve sola.
+258. Con un resultado abierto, girar el teléfono y volver: la palabra marcada sigue a la vista.
+259. En modo continuo: abrir resultados y pasar con las flechas; la palabra queda hacia la parte alta de la pantalla.
+260. En el libro más largo que haya: los primeros resultados salen enseguida. Anotar si tarda demasiado en terminar.
+261. Ajustes › Contacto y donaciones › Correo: se abre la app de correo con `metanoia.atril@outlook.com` ya puesto. Enviar un mensaje de prueba y comprobar que llega.
+262. En la misma pantalla, «GitHub» abre la página del proyecto y «Donar por PayPal», la de `paypal.me/AtrilApp`. Comprobar que es la cuenta correcta y qué nombre enseña.
+263. Buscar «he» en un libro: como antes, salen también «noche» y «hecho». Encender «Palabra completa»: la búsqueda se repite sola y queda solo «he», también junto a comillas o rayas. Abrir varios resultados con las flechas.
+264. Con el interruptor encendido, buscar una frase («he visto») y una palabra a medias («hech»): la primera sale; con la segunda, el carpintero sugiere quitar «Palabra completa».
+265. Terminar la búsqueda y abrirla otra vez: el interruptor sigue encendido. Cerrar el libro y volver a abrirlo: está apagado. Al salir de la lista con la flecha, la búsqueda se conserva para la próxima vez (el usuario prefiere dejarlo así).
+266. Buscar «he», borrar y escribir «a» sin pulsar la lupa: ya no salen los resultados de «he», sino «Pulsa la lupa del teclado para buscar». Escribir otra vez «he»: reaparecen.
+267. Con «Palabra completa» encendida, buscar «a»: sale solo la palabra «a». Apagar el interruptor: pide dos letras. Encenderlo: vuelve a buscar «a».
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

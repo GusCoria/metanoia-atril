@@ -1,7 +1,6 @@
 package io.github.guscoria.metanoiaatril.ui.settings
 
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -47,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -83,7 +81,8 @@ fun DictionariesScreen(viewModel: DictionariesViewModel, onBack: () -> Unit) {
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::pick) }
     // Sin filtrar por tipo: así se puede decir por qué no sirve el archivo elegido.
     val install = { pickFile.launch(arrayOf("*/*")) }
-    val openWeb = rememberOpenDictionariesWeb()
+    // Lo abre el navegador: Atril no se conecta ni descarga nada (docs/13, D-14).
+    val openWeb = rememberOpenLink("https://www.reader-dict.com/es/list", R.string.dictionaries_no_browser)
 
     Scaffold(
         topBar = { SubscreenTopBar(R.string.dictionaries_title, onBack) },
@@ -230,7 +229,7 @@ private fun DictionaryList(
 }
 
 @Composable
-private fun GroupTitle(text: String) = Text(
+internal fun GroupTitle(text: String) = Text(
     text,
     Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
     color = MaterialTheme.colorScheme.primary,
@@ -442,21 +441,6 @@ private fun WorkingDialog(title: String, onCancel: () -> Unit, content: @Composa
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { content() } },
         confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
     )
-}
-
-/** Lo abre el navegador: Atril no se conecta ni descarga nada (docs/13, D-14). */
-@Composable
-private fun rememberOpenDictionariesWeb(): () -> Unit {
-    val context = LocalContext.current
-    val web = LocalUriHandler.current
-    return {
-        try {
-            web.openUri("https://www.reader-dict.com/es/list")
-        } catch (e: IllegalArgumentException) {
-            // Así avisa Compose de que no hay ningún navegador.
-            Toast.makeText(context, R.string.dictionaries_no_browser, Toast.LENGTH_LONG).show()
-        }
-    }
 }
 
 @Composable

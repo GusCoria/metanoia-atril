@@ -39,6 +39,7 @@ import io.github.guscoria.metanoiaatril.tts.TtsController
 import io.github.guscoria.metanoiaatril.tts.TtsProblem
 import io.github.guscoria.metanoiaatril.tts.speechLocale
 import java.util.Locale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,6 +60,8 @@ import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positions
+import org.readium.r2.shared.publication.services.search.SearchService
+import org.readium.r2.shared.publication.services.search.search
 
 sealed interface ReaderUiState {
     data object Loading : ReaderUiState
@@ -72,6 +75,8 @@ sealed interface ReaderUiState {
         val readingMeter: SessionMeter,
         /** Páginas del libro, para ir a cualquiera desde la barra de progreso; vacía hasta que Readium las calcula. */
         val positions: StateFlow<List<BookPosition>>,
+        val searchOpen: StateFlow<Boolean>,
+        val foundArea: StateFlow<RectF?>,
         val picking: StateFlow<SentencePick?>,
         val selecting: StateFlow<Boolean>,
         val highlights: StateFlow<List<HighlightEntity>>,
@@ -446,6 +451,98 @@ class ReaderViewModel @AssistedInject constructor(
         mark.value?.let { openBook?.jumpRequests?.tryEmit(it) }
     }
 
+    private val _search = MutableStateFlow<BookSearch?>(null)
+
+    /** Búsqueda en curso o terminada; null si no se busca nada. */
+    val search: StateFlow<BookSearch?> = _search.asStateFlow()
+
+    private var searchJob: Job? = null
+
+    fun openSearch() {
+        // Pudo cambiarse el interruptor sin llegar a buscar: la lista se abre como la búsqueda que enseña.
+        _search.value?.let { _wholeWord.value = it.wholeWord }
+        openBook?.searchOpen?.value = true
+    }
+
+    fun closeSearch() {
+        openBook?.searchOpen?.value = false
+        // Sin resultado abierto se sigue leyendo aquí: la próxima vez se vuelve a donde se esté entonces.
+        val search = _search.value ?: return
+        if (search.current != null || search.origin == null) return
+        _search.value = search.copy(origin = null)
+        saveHere()
+    }
+
+    /** Mirar resultados no mueve la página de lectura; al dejar de mirarlos, es la que se ve. */
+    private fun saveHere() {
+        val open = openBook ?: return
+        if (open.savesPosition) open.lastLocator?.let { repository.savePosition(bookId, it) }
+    }
+
+    private val _wholeWord = MutableStateFlow(false)
+
+    /** Buscar solo palabras completas; dura mientras el libro está abierto. */
+    val wholeWord: StateFlow<Boolean> = _wholeWord.asStateFlow()
+
+    fun setWholeWord(on: Boolean) {
+        _wholeWord.value = on
+    }
+
+    fun search(query: String) {
+        val open = openBook ?: return
+        searchJob?.cancel()
+        open.clearFound()
+        val wholeWord = _wholeWord.value
+        _search.value = BookSearch(query, wholeWord, origin = _search.value?.origin)
+        searchJob = viewModelScope.launch {
+            val pages = open.publication.positions().groupBy({ it.href }, { it.locations.position })
+            val results = open.publication.search(query, SearchService.Options(wholeWord = wholeWord))
+            var found = emptyList<SearchHit>()
+            var failed = results == null
+            while (found.size <= MAX_SEARCH_HITS) {
+                val chapter = results?.next()?.onFailure {
+                    Log.w(TAG, "Búsqueda interrumpida en el libro $bookId: ${it.message}")
+                    failed = true
+                }?.getOrNull() ?: break
+                found = found + chapter.locators.map { SearchHit(it, hitPage(it.locations.progression ?: 0.0, pages[it.href].orEmpty().filterNotNull())) }
+                _search.update { it?.copy(hits = found.take(MAX_SEARCH_HITS)) }
+            }
+            _search.update { it?.copy(running = false, limited = found.size > MAX_SEARCH_HITS, failed = failed) }
+        }
+    }
+
+    /** Abre un resultado en la página, con la voz en pausa (MA-6). */
+    fun openHit(index: Int) {
+        val open = openBook ?: return
+        val hits = _search.value?.hits ?: return
+        val target = hits.getOrNull(index)?.locator ?: return
+        if (listenState.value == ListenState.PLAYING) ttsController.pause()
+        _search.update { it?.copy(current = index, origin = it.origin ?: open.lastLocator) }
+        open.searchOpen.value = false
+        open.clearFound()
+        val repeats = hits.take(index).count { it.locator.href == target.href && it.locator.text == target.text }
+        open.searchJump.value = SearchJump(target, repeats)
+    }
+
+    fun returnFromSearch() {
+        val open = openBook ?: return
+        val origin = _search.value?.origin ?: return
+        open.clearFound()
+        _search.update { it?.copy(current = null, origin = null) }
+        open.searchJump.value = SearchJump(origin)
+    }
+
+    fun endSearch() {
+        searchJob?.cancel()
+        _search.value = null
+        openBook?.clearFound()
+        saveHere()
+    }
+
+    fun onFoundSeen() {
+        openBook?.foundArea?.value = null
+    }
+
     private val _justFinished = MutableStateFlow(false)
 
     /** El libro se acaba de marcar como terminado al pasar la última página: se avisa y se puede deshacer. */
@@ -507,6 +604,8 @@ class ReaderViewModel @AssistedInject constructor(
                     progress = openBook.progress,
                     readingMeter = openBook.readingMeter,
                     positions = positions,
+                    searchOpen = openBook.searchOpen,
+                    foundArea = openBook.foundArea,
                     picking = openBook.picking,
                     selecting = openBook.selecting,
                     highlights = openBook.highlights,

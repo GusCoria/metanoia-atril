@@ -424,6 +424,18 @@
     <string name="dictionary_unreadable">No se pudo leer este diccionario. Instálalo otra vez desde su archivo.</string>
     <string name="dictionary_unsupported">Atril no puede mostrar el contenido de esta entrada.</string>
 
+    <!-- Ajustes > Contacto y donaciones -->
+    <string name="contact_title">Contacto y donaciones</string>
+    <string name="contact_detail">GitHub, correo y PayPal</string>
+    <string name="contact_section">Contacto</string>
+    <string name="contact_email">Correo</string>
+    <string name="contact_github">GitHub</string>
+    <string name="contact_donations">Donaciones</string>
+    <string name="contact_donations_body">Atril es gratis. Si te sirve y quieres apoyarme, puedes donar por PayPal.</string>
+    <string name="contact_donate">Donar por PayPal</string>
+    <string name="contact_no_email_app">No hay ninguna app de correo para escribir a Atril</string>
+    <string name="contact_no_browser">No hay ningún navegador para abrir el enlace</string>
+
     <!-- Ajustes > App -->
     <string name="settings_app">App</string>
     <string name="settings_app_detail">Sonidos y marca de lectura</string>
@@ -730,6 +742,32 @@
 
     <!-- Índice (RF-LECT-002) -->
     <string name="reader_toc">Índice</string>
+
+    <!-- Buscar en el libro (docs/14, etapa 1) -->
+    <string name="reader_search">Buscar en el libro</string>
+    <string name="reader_search_help">Busca una palabra o una frase de este libro.</string>
+    <string name="reader_search_press_key">Pulsa la lupa del teclado para buscar.</string>
+    <string name="reader_search_too_short">Escribe al menos dos letras o enciende «Palabra completa».</string>
+    <string name="reader_search_running">Buscando…</string>
+    <string name="reader_search_running_count">Buscando… %1$d hasta ahora</string>
+    <plurals name="reader_search_count">
+        <item quantity="one">%1$d resultado</item>
+        <item quantity="many">%1$d resultados</item>
+        <item quantity="other">%1$d resultados</item>
+    </plurals>
+    <string name="reader_search_limited">Solo salen los primeros %1$d resultados. Escribe algo más para acotar.</string>
+    <string name="reader_search_failed">No se pudo leer todo el libro: pueden faltar resultados.</string>
+    <string name="reader_search_whole_word">Palabra completa</string>
+    <string name="reader_search_empty_whole_word">Prueba con otra palabra o sin «Palabra completa».</string>
+    <string name="reader_search_empty_hint">Prueba con otra palabra o con una frase más corta.</string>
+    <string name="reader_search_page">Página %1$d</string>
+    <string name="reader_search_list">Lista de resultados</string>
+    <string name="reader_search_previous">Resultado anterior</string>
+    <string name="reader_search_next">Resultado siguiente</string>
+    <string name="reader_search_position">%1$d de %2$d</string>
+    <string name="reader_search_position_description">Resultado %1$d de %2$d</string>
+    <string name="reader_search_return">Volver a la página %1$d</string>
+    <string name="reader_search_end">Terminar la búsqueda</string>
 
     <!-- Lectura en voz alta -->
     <string name="reader_finished">Libro terminado</string>

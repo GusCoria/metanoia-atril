@@ -4,14 +4,18 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono.** APK actual: 0.3.50. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hecha la búsqueda.** APK actual: 0.3.54. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
 > voz alta, las notas (citas, editor con formato, etiquetas, búsqueda, papelera, resaltados en cinco colores y
 > exportación a Markdown) y las copias de seguridad: manuales y automáticas, con los libros y con contraseña si se quiere.
 > Planes, decisiones y limitaciones: `docs/06-plan-fase-1.md`, `docs/07-propuesta-fase-2.md`, `docs/10-plan-notas.md`,
-> `docs/11-plan-fase-4.md`, `docs/12-plan-fase-7.md` y `docs/13-plan-fase-5.md`.
+> `docs/11-plan-fase-4.md`, `docs/12-plan-fase-7.md`, `docs/13-plan-fase-5.md` y `docs/14-plan-fase-6.md`.
+
+## Imágenes
+Las aves y el icono que usa Atril ahora **están creados con inteligencia artificial y son provisionales**: se cambiarán
+cuando una persona cree los definitivos.
 
 ## Requisitos
 - Android Studio estable reciente (que soporte AGP 9.2) y Git.
@@ -77,7 +81,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 | Dependencias | Compose + Material 3, activity-compose, core-ktx, Hilt, Readium 3.4.0 (shared, streamer, navigator, navigator-media-tts), Room, DataStore, lifecycle, Navigation 3, fragment-compose, Media3 (session), jsoup (la versión que ya trae Readium) y desugaring | Aprobadas en su fase (`docs/05`, `docs/07`, `docs/13`). Versiones: `gradle/libs.versions.toml`. WorkManager, en su fase. |
 | Permisos | Solo los de leer en voz alta en segundo plano: `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `WAKE_LOCK` y `POST_NOTIFICATIONS` (`docs/07`). Sin `INTERNET` ni acceso global a los archivos | Privacidad y funcionamiento local. `ACCESS_NETWORK_STATE`, que añade Media3 vía Readium, se elimina en el manifiesto con `tools:node="remove"`. |
 | `allowBackup` / `dataExtractionRules` | `false` / excluir todo | Las copias de seguridad serán propias y controladas por la app. En Android 12+ `allowBackup` ya no impide la transferencia entre dispositivos; `res/xml/data_extraction_rules.xml` la bloquea junto con la nube. |
-| Icono | Cuervo sobre un libro | Diseño aprobado (`docs/08-diseno.md`). |
+| Icono | Cuervo sobre un libro (**provisional**, creado con IA) | Diseño aprobado (`docs/08-diseno.md`). |
 | Letra de la app | «De Atril»: Newsreader en los títulos y la del sistema en lo demás; se cambia en Ajustes › Letra | Newsreader va incluida, con licencia OFL, que permite distribuirla: `app/src/main/assets/licenses/`. Las otras vienen en Readium o en Android. Sin descargas ni Internet. |
 
 ## Verificación
@@ -95,6 +99,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 ## Pendientes
 - Prueba en un teléfono real: `docs/pruebas-telefono.md`.
 - Licencia del repositorio (por decidir).
+- Aves e icono definitivos, creados por una persona.
 - Siguiente fase: hoja de ruta en `docs/03-propuesta-v1-app-duradera.md`, sección 8.
 
 ## Documentación

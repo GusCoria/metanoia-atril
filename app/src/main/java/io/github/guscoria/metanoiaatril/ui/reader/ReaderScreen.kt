@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.content.pm.ActivityInfo
+import android.graphics.RectF
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -128,6 +130,10 @@ fun ReaderScreen(
             val listeningMeter by viewModel.listeningMeter.collectAsStateWithLifecycle()
             val sleepTimerEnded by viewModel.sleepTimerEnded.collectAsStateWithLifecycle()
             val hasMark by viewModel.hasMark.collectAsStateWithLifecycle()
+            val search by viewModel.search.collectAsStateWithLifecycle()
+            val wholeWord by viewModel.wholeWord.collectAsStateWithLifecycle()
+            val searchOpen by current.searchOpen.collectAsStateWithLifecycle()
+            val foundArea by current.foundArea.collectAsStateWithLifecycle()
             ReaderContent(
                 state = current,
                 settings = it,
@@ -144,6 +150,20 @@ fun ReaderScreen(
                     onCustomSleep = viewModel::setCustomSleep,
                     onPick = viewModel::pickSentence,
                     onGoToMark = viewModel::goToMark.takeIf { hasMark },
+                ),
+                search = SearchControls(
+                    search = search,
+                    open = searchOpen,
+                    foundArea = foundArea,
+                    wholeWord = wholeWord,
+                    onOpen = viewModel::openSearch,
+                    onClose = viewModel::closeSearch,
+                    onSearch = viewModel::search,
+                    onWholeWord = viewModel::setWholeWord,
+                    onHit = viewModel::openHit,
+                    onReturn = viewModel::returnFromSearch,
+                    onEnd = viewModel::endSearch,
+                    onFoundSeen = viewModel::onFoundSeen,
                 ),
                 listeningMeter = listeningMeter,
                 sleepTimerEnded = sleepTimerEnded,
@@ -204,6 +224,7 @@ private fun ReaderContent(
     settings: ReaderSettings,
     onSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     listen: ListenControls,
+    search: SearchControls,
     listeningMeter: SessionMeter?,
     sleepTimerEnded: Boolean,
     onMarginTap: (Float) -> Unit,
@@ -227,16 +248,25 @@ private fun ReaderContent(
     val selecting by state.selecting.collectAsStateWithLifecycle()
     val tappedHighlight by state.tappedHighlight.collectAsStateWithLifecycle()
 
-    LaunchedEffect(state.centerTaps) { state.centerTaps.collect { controlsVisible = !controlsVisible } }
+    LaunchedEffect(state.centerTaps) {
+        state.centerTaps.collect {
+            controlsVisible = !controlsVisible
+            search.onFoundSeen()
+        }
+    }
     LaunchedEffect(state.settingsGestures) {
         state.settingsGestures.collect { panel = ReaderPanel.SETTINGS }
     }
+    val currentHit = search.search?.current
+    // Al abrir un resultado se ven los controles, aunque estuvieran ocultos.
+    LaunchedEffect(currentHit) { if (currentHit != null) controlsVisible = true }
+    BackHandler(enabled = search.open || currentHit != null) { if (search.open) search.onClose() else search.onEnd() }
     BackHandler(enabled = panel != null || picking != null) {
         panel = null
         listen.onPick(null)
     }
     // Al seleccionar, la pantalla se despeja: solo quedan el texto y la hoja de acciones (S-8).
-    WindowBehavior(settings, systemBarsVisible = (!settings.distractionFree || controlsVisible) && !selecting)
+    WindowBehavior(settings, systemBarsVisible = (!settings.distractionFree || controlsVisible || search.open) && !selecting)
 
     // El pie (página y progreso) siempre está a la vista salvo en modo sin distracciones, donde acompaña a los
     // controles. Solo cuando está fijo se le reserva espacio: si apareciera y desapareciera reservándolo, el área de
@@ -264,8 +294,9 @@ private fun ReaderContent(
                 .windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal))
                 .absolutePadding(left = settings.marginLeftDp.dp, right = settings.marginRightDp.dp),
         )
-        val headerVisible = controlsVisible && !selecting
         var headerHeight by remember { mutableIntStateOf(0) }
+        val underHeader = currentHit != null && search.foundArea != null && search.foundArea.top < headerHeight
+        val headerVisible = controlsVisible && !selecting && !underHeader && !search.open
         LaunchedEffect(headerVisible, headerHeight) { onHeader(if (headerVisible) headerHeight else 0) }
         AnimatedVisibility(
             headerVisible,
@@ -280,11 +311,12 @@ private fun ReaderContent(
                 background = Color(palette.background),
                 content = Color(palette.text),
                 onBack = onBack,
+                onSearch = search.onOpen.takeIf { currentHit == null },
             )
         }
         // Oculto al seleccionar, su espacio sigue reservado: el texto no se mueve.
         AnimatedVisibility(
-            (footerPinned || controlsVisible) && !selecting,
+            (footerPinned || controlsVisible) && !selecting && !search.open,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -306,7 +338,7 @@ private fun ReaderContent(
             .align(Alignment.BottomCenter)
             .windowInsetsPadding(fixedNavigationBars())
         AnimatedVisibility(
-            controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null,
+            controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null && currentHit == null && !search.open,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = bottomOverlay.padding(bottom = footerHeight() + 12.dp),
@@ -319,6 +351,11 @@ private fun ReaderContent(
                 onSleepTimer = { panel = ReaderPanel.SLEEP },
                 onMark = { panel = ReaderPanel.MARK },
             )
+        }
+        if (search.search != null && currentHit != null && !search.open) {
+            SearchPillLayer(controlsVisible && panel == null && !selecting && tappedHighlight == null, search.foundArea, headerHeight) {
+                SearchPill(search, search.search, currentHit, it)
+            }
         }
         picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + 12.dp)) }
         if (panel != null) {
@@ -377,8 +414,40 @@ private fun ReaderContent(
                 side = side,
             )
         }
+        if (search.open) BookSearchScreen(search, state.toc, pages, positions.size)
     }
 }
+
+/**
+ * Pone la barra de los resultados abajo o, si allí taparía el que se acaba de abrir ([area]), bajo la cabecera. No vuelve
+ * abajo hasta que hace falta: al pasar varios seguidos, las flechas no se mueven de sitio más que lo justo.
+ */
+@Composable
+private fun SearchPillLayer(visible: Boolean, area: RectF?, headerHeight: Int, pill: @Composable (Modifier) -> Unit) {
+    var onTop by remember { mutableStateOf(false) }
+    var height by remember { mutableIntStateOf(0) }
+    var pillHeight by remember { mutableIntStateOf(0) }
+    val below = with(LocalDensity.current) { (footerHeight() + PILL_MARGIN).toPx() } + fixedNavigationBars().getBottom(LocalDensity.current)
+    LaunchedEffect(area, height, pillHeight) {
+        if (area == null || pillHeight == 0) return@LaunchedEffect
+        if (onTop && area.top < headerHeight + pillHeight) onTop = false
+        if (!onTop && area.bottom > height - below - pillHeight) onTop = true
+    }
+    Box(Modifier.fillMaxSize().onSizeChanged { height = it.height }) {
+        AnimatedVisibility(
+            visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = if (onTop) {
+                Modifier.align(Alignment.TopCenter).offset { IntOffset(0, headerHeight) }.padding(top = PILL_MARGIN)
+            } else {
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(fixedNavigationBars()).padding(bottom = footerHeight() + PILL_MARGIN)
+            },
+        ) { pill(Modifier.onSizeChanged { pillHeight = it.height }) }
+    }
+}
+
+private val PILL_MARGIN = 12.dp
 
 /**
  * Pie del lector: "Pág. 18 de 714 · Capítulo 12/18", porcentaje y barra de progreso del libro. Con [positions], la barra
@@ -677,6 +746,7 @@ private fun ReaderTopBar(
     background: Color,
     content: Color,
     onBack: () -> Unit,
+    onSearch: (() -> Unit)?,
 ) {
     // También a los lados: en horizontal, la barra de los tres botones de Android tapaba el capítulo.
     val bars = fixedSystemBars().only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -693,6 +763,11 @@ private fun ReaderTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            onSearch?.let {
+                IconButton(onClick = it) {
+                    Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.reader_search), tint = content)
+                }
+            }
         }
         val muted = content.copy(alpha = 0.65f)
         val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily, fontStyle = FontStyle.Italic)

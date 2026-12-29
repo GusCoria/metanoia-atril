@@ -191,7 +191,7 @@ internal fun FloatingCard(modifier: Modifier, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun BarButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
+internal fun BarButton(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(painterResource(icon), contentDescription = stringResource(label)) }
 }
 

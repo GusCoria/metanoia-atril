@@ -85,6 +85,39 @@ class PageAnchorTest {
         assertTrue("$tops", tops[2] >= 40 && tops[3] >= 0)
     }
 
+    /** El buscador da el texto sin guiones ocultos y con los espacios arreglados; la página lo tiene como venga en el libro. */
+    @Test
+    fun elResultadoDeUnaBusquedaSeEncuentraTalComoEstaEnLaPagina() {
+        val refrain = "<p>baila la\n   luna</p>".repeat(6)
+        val found = JSONArray(
+            evaluate(
+                """(function () {
+                    document.body.innerHTML = `<p>un dragón</p><p>otro dra\u00adgón <i>ver</i>de</p><p>fin</p><p>de todo</p>$refrain`;
+                    const refrain = 'baila la luna ', find = ${ReaderFragment.FOUND_TEXT_JS};
+                    return [
+                        find('un dragón otro ', 'dragón', ' verde', 0),
+                        find('dragón ', 'verde', ' fin', 0),
+                        find('verde ', 'fin de', ' todo', 0),
+                        find(refrain + 'baila la ', 'luna', ' ' + refrain, 2),
+                        find('', 'gato', '', 0),
+                    ].map(it => it && [it.before, it.text, it.after, it.selector].join('|'));
+                })()""",
+            ),
+        ).let { list -> List(list.length()) { if (list.isNull(it)) null else list.getString(it) } }
+        assertEquals(
+            listOf(
+                "otro |dra\u00adgón| verde|body > :nth-child(2)",
+                "otro dra\u00adgón |verde||body > :nth-child(2)",
+                // En dos párrafos: el elemento que contiene los dos.
+                "un dragónotro dra\u00adgón verde|finde| todo" + "baila la\n   luna".repeat(6) + "|body",
+                // La primera repetición con ese mismo pasaje es la segunda estrofa; dos después, la cuarta.
+                "baila la\n   |luna||body > :nth-child(8)",
+                null,
+            ),
+            found,
+        )
+    }
+
     /** Pasa dos páginas, cambia la letra varias veces volviendo cada vez al ancla ([go]) y luego pasa otra ([turn]). */
     private fun check(scroll: Boolean, prepare: String, go: String, turn: String) {
         val anchors = JSONArray(

@@ -73,6 +73,7 @@ import io.github.guscoria.metanoiaatril.ui.notes.TrashViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderScreen
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.AppSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.settings.ContactScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppFontScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupReportScreen
@@ -118,6 +119,9 @@ sealed interface Route {
 
     /** Ajustes > App. */
     data object AppSettings : Route
+
+    /** Ajustes > Contacto y donaciones. */
+    data object Contact : Route
 
     /** Ajustes > Copias de seguridad (docs/12). */
     data object Backups : Route
@@ -166,6 +170,7 @@ internal fun Route.key(): String = when (this) {
     Route.Dictionaries -> "dictionaries"
     Route.ReadingSettings -> "reading"
     Route.AppSettings -> "app"
+    Route.Contact -> "contact"
     Route.Backups -> "backups"
     Route.Restore -> "restore"
     Route.BackupReport -> "backup-report"
@@ -188,6 +193,7 @@ internal fun routeOf(key: String): Route {
         "dictionaries" -> Route.Dictionaries
         "reading" -> Route.ReadingSettings
         "app" -> Route.AppSettings
+        "contact" -> Route.Contact
         "backups" -> Route.Backups
         "restore" -> Route.Restore
         "backup-report" -> Route.BackupReport
@@ -384,6 +390,7 @@ private fun Screens(
                     onOpenDictionaries = dropUnlessResumed { open(Route.Dictionaries) },
                     onOpenBackups = dropUnlessResumed { open(Route.Backups) },
                     onOpenApp = dropUnlessResumed { open(Route.AppSettings) },
+                    onOpenContact = dropUnlessResumed { open(Route.Contact) },
                 )
             }
             entry<Route.VoiceSettings> {
@@ -407,6 +414,9 @@ private fun Screens(
             }
             entry<Route.AppSettings> {
                 AppSettingsScreen(hiltViewModel<SettingsViewModel>(), onBack = dropUnlessResumed { back() })
+            }
+            entry<Route.Contact> {
+                ContactScreen(onBack = dropUnlessResumed { back() })
             }
             entry<Route.Backups> {
                 BackupScreen(
