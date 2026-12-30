@@ -58,6 +58,10 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!isTaskRoot) {
+            moveToOwnTask()
+            return
+        }
         enableEdgeToEdge()
         savedInstanceState?.let { pendingImport = BundleCompat.getParcelableArrayList(it, PENDING_IMPORT, Uri::class.java).orEmpty() }
         // Al recrearse (rotación) el intent original ya se procesó. Desde Recientes, o tras una actualización,
@@ -88,6 +92,20 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
                 )
             }
         }
+    }
+
+    /**
+     * Telegram y otras abren el archivo con startActivityForResult: Android ignora entonces singleTask y crea otro Atril
+     * dentro de su ventana. Se reenvía el intent a la ventana propia, con el permiso temporal sobre el archivo.
+     */
+    private fun moveToOwnTask() {
+        // Antes de reenviar: si no, con Atril cerrado, Android 10 entrega el intent a esta misma instancia y el libro se pierde.
+        finish()
+        startActivity(
+            Intent(intent)
+                .setClass(this, MainActivity::class.java)
+                .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION),
+        )
     }
 
     /** También al volver a Atril: puede seguir abierta de un mes a otro. */

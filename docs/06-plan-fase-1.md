@@ -76,6 +76,7 @@ Mover un libro entre ubicaciones y eliminar libros (RF-IMP-006): Fase 4. Reparac
 - **`connectedDebugAndroidTest` desinstala la app** (y sus datos) al terminar. Las pruebas manuales que vengan después deben reinstalarla y comprobar que la app está en primer plano.
 
 ## Corrección fuera del lector
+- **Atril dentro de otra app (0.3.63):** Telegram abre los archivos con `startActivityForResult`; Android ignora entonces `singleTask` y crea un segundo Atril en la ventana de Telegram. Si `MainActivity` no es la raíz de su ventana, se cierra y reenvía el intent a la propia, con el permiso sobre el archivo. En ese orden: al revés, Android 10 perdía el libro si Atril estaba cerrado. Probado en Android 10 y 17 con una app mínima que abre archivos igual que Telegram.
 - **Intent de Compartir repetido:** tras una actualización o un cierre forzado, Android recrea la actividad con el intent que abrió la tarea (un Compartir antiguo) y el libro se volvía a importar. `HandledIntents` recuerda en DataStore la firma del último intent externo procesado.
 
 ## Mejoras del lector tras la revisión (2026-12-17, pedidas por el usuario)

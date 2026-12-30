@@ -575,6 +575,15 @@ Estadísticas (`15`, etapa 1). Se instala encima, sin borrar nada. Usa los datos
 
 A partir del 1 de enero: el mes empieza de cero y la flecha de la izquierda lleva a diciembre.
 
+## Cambios del APK 0.3.63 (pasadas: 327 a 329, usuario, 2026-12-30)
+Corrige el segundo Atril que salía en recientes al abrir un libro desde Telegram. Se instala encima, sin borrar nada.
+
+Antes de empezar, cerrar en recientes el Atril que salga con el nombre de Telegram.
+
+327. Con Atril abierto, abrir un libro desde Telegram: sale «Se importó el libro», y en recientes hay un solo Atril, con su nombre. Telegram queda aparte.
+328. Cerrar Atril en recientes y abrir otro libro desde Telegram: entra igual, con un solo Atril.
+329. Compartir un libro con Atril desde otra app, como Mis archivos: entra igual que antes.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.
