@@ -21,6 +21,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withStarted
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
@@ -42,6 +43,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -117,7 +119,17 @@ class ReaderFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val book = session.current ?: return
-        navigator()?.let { bind(it, book) }
+        navigator()?.let {
+            bind(it, book)
+            // Al girar o volver de otra pantalla, no: puede haber encima un panel o la búsqueda.
+            if (savedInstanceState == null) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    // Antes, el navegador aún no tiene páginas a las que preguntar.
+                    viewLifecycleOwner.withStarted {}
+                    it.readFromHere()
+                }
+            }
+        }
         recreateNavigatorOnResize(view, book)
         measureReading(book)
     }
@@ -394,7 +406,10 @@ class ReaderFragment : Fragment() {
                 launch {
                     // Readium carga también los capítulos vecinos, pero solo deja preparar el que se ve.
                     merge(navigator.currentLocator.map { it.href }.distinctUntilChanged(), chapterLoads)
-                        .collect { launch { navigator.keepHandlesInPlace() } }
+                        .collect {
+                            launch { navigator.keepHandlesInPlace() }
+                            launch { navigator.keepPagesWhole() }
+                        }
                 }
                 launch {
                     book.selecting.collectLatest { selecting ->
@@ -438,9 +453,14 @@ class ReaderFragment : Fragment() {
                     }.collect { navigator.applyDecorations(it, FOUND_DECORATION_GROUP) }
                 }
                 launch { book.searchJump.collectLatest { if (it != null) jumpToFound(navigator, book, it) } }
+                // Al irse la hoja de una selección o de un resaltado, con el foco de TalkBack en ella.
                 launch {
-                    // Tapado por la lista, el libro no debe quedar al alcance de TalkBack.
-                    book.searchOpen.collect {
+                    combine(book.selecting, book.tappedHighlight) { selecting, tapped -> selecting || tapped != null }
+                        .distinctUntilChanged().drop(1).collect { open -> if (!open) navigator.readFromHere() }
+                }
+                launch { book.searchClosed.collect { navigator.readFromHere(book.found.value.takeIf { book.searchJump.value?.isHit == true }) } }
+                launch {
+                    book.covered.collect {
                         view?.importantForAccessibility =
                             if (it) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                     }
@@ -618,6 +638,7 @@ class ReaderFragment : Fragment() {
         book.readingMeter.onJump()
         try {
             navigator.go(target, false)
+            navigator.readFromHere(target)
             val speech = ttsController.session.value?.takeIf { it.bookId == book.bookId } ?: return
             withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) { navigator.currentLocator.first { it.href == target.href } } ?: return
             delay(REFLOW_SETTLE_MS)
@@ -650,6 +671,7 @@ class ReaderFragment : Fragment() {
                 if (!placed) navigator.go(exact, false)
                 measureFound(navigator, book)
             }
+            if (jump.read) navigator.readFromHere(book.found.value ?: target)
             // Recién pausada, la voz aún puede pedir su página.
             delay(FOLLOW_INTERVAL_MS)
         } finally {

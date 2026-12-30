@@ -58,6 +58,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
@@ -97,7 +101,7 @@ fun ReaderSettingsPanel(
 ) {
     // Se conserva al girar y al volver de Ajustes. Cerrar el panel la olvida: siempre vuelve a abrir en Texto.
     var tab by rememberSaveable { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
-    ReaderSheet(onDismiss, PANEL_MAX_HEIGHT_FRACTION, side, expandable = true) {
+    ReaderSheet(stringResource(R.string.reader_settings), onDismiss, PANEL_MAX_HEIGHT_FRACTION, side, expandable = true) {
         val tabs = @Composable {
             SettingsTab.entries.forEach { entry ->
                 Tab(
@@ -273,16 +277,24 @@ internal fun SettingSlider(
 ) {
     var current by remember(value) { mutableFloatStateOf(value.toFloat()) }
     val interaction = remember { MutableInteractionSource() }
+    val name = stringResource(label)
+    val shown = format(current.toDouble())
     Column {
-        Row(Modifier.fillMaxWidth()) {
-            Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(format(current.toDouble()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        // Para TalkBack, nombre y valor los dice el propio deslizador.
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(shown, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
             value = current,
             onValueChange = {
                 current = it
                 onMove(it.toDouble())
+            },
+            modifier = Modifier.semantics {
+                // Con contentDescription, TalkBack hace dos paradas.
+                text = AnnotatedString(name)
+                stateDescription = shown
             },
             onValueChangeFinished = { onCommit(current.toDouble()) },
             valueRange = range.start.toFloat()..range.endInclusive.toFloat(),

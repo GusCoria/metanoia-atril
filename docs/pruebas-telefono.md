@@ -536,6 +536,31 @@ Colores propios de resaltado (`14`, etapa 4). Se instala encima, sin borrar nada
 305. Probar un color con un tema claro y con uno oscuro: la muestra se parece a cómo queda en el libro.
 306. Hacer una copia, quitar un color propio y restaurarla sin marcar «Ajustes»: el color vuelve y los demás no se repiten.
 
+## Cambios del APK 0.3.60 (pasadas en el emulador: 307 a 313, 315 y 316, 2026-12-29; la 314, con la 0.3.61)
+A petición del usuario, estas las hizo Claude en el emulador de Android 17, con TalkBack en inglés; no se han hecho en un teléfono. La 314 falló en la 0.3.60 (al mover una barra, TalkBack leía antes el cambio del campo «Código», «D4 replaced C7», y el valor llegaba casi 3 segundos después) y pasó en la 0.3.61. En la 307, el APK se reinstaló sobre la misma 0.3.60, no sobre la 0.3.59.
+
+TalkBack en lo nuevo de la Fase 6 (`14`, etapa 5). Se instala encima, sin borrar nada. Cómo se enciende y se usa TalkBack: antes de la prueba 247.
+
+307. Sin TalkBack: siguen los marcadores, los resaltados y los colores propios. El índice, «Aa», la búsqueda y resaltar se ven y responden como antes.
+
+Con TalkBack:
+
+308. Abrir un libro a medias: empieza por la página que se ve, sin moverla. Deslizar a la derecha varias veces: sigue por el párrafo siguiente, y nunca quedan a la vista dos medias páginas.
+309. Buscar una palabra y activar un resultado: lee su párrafo, y deslizar a la derecha sigue desde ahí.
+310. En la barra de resultados, activar las flechas: dice «Resultado 2 de 26» y el pasaje. Tocar «2 de 26» y activarlo: pasa al texto, a ese párrafo.
+311. «Volver a la página N», y otra vez con la ✕: sigue en la página que se ve.
+312. Seleccionar una palabra y resaltarla: vuelve a su párrafo sin cambiar de página.
+313. Activar «Índice»: dice «Índice» y entra en la hoja. En «Marcadores», cada resaltado dice su color y su página. Cerrarla: vuelve al botón «Índice».
+314. «Color propio»: cada barra dice su color y su valor de una vez. Con el foco en ella, deslizar un dedo hacia arriba la sube y hacia abajo la baja, y dice el valor nuevo.
+315. «Mis marcadores» › «Resaltados»: cada uno dice su color. En los tres puntos, el color actual se anuncia como elegido. Eliminarlo: avisa y ofrece «Deshacer».
+316. «Aa»: cada barra dice su nombre y su valor («100 %, Tamaño del texto»). Al cerrar, vuelve al botón «Aa».
+
+## Cambios del APK 0.3.61 (pasadas: 317 y 318, usuario, 2026-12-29)
+Corrige la 314. Sin TalkBack. Se instala encima, sin borrar nada.
+
+317. Instalar encima de la anterior: siguen los libros, los marcadores, los resaltados y los colores propios.
+318. Color propio: mover una barra, escribir después un código en el campo, volver a mover una barra y guardar. El código y la muestra cambian siempre, y el libro sigue en su página con el texto seleccionado.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

@@ -88,7 +88,7 @@ internal fun DictionaryPanel(
     val height = if (isMessage) PANEL_MAX_HEIGHT_FRACTION else (PANEL_HEIGHT_FRACTION * textScale()).coerceIn(PANEL_HEIGHT_FRACTION, PANEL_MAX_HEIGHT_FRACTION)
     // Al pasar de un aviso a las definiciones, sin que la hoja se quede alta un momento.
     key(height) {
-        ReaderSheet(onDismiss, height, side, expandable = true) { tall ->
+        ReaderSheet(title = null, onDismiss, height, side, expandable = true) { tall ->
             // Para TalkBack, la palabra antes que el asa, que dice «Cerrar».
             val first = Modifier.semantics {
                 isTraversalGroup = true

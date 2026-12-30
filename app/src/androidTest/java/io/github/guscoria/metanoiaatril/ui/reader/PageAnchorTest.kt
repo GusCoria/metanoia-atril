@@ -86,6 +86,24 @@ class PageAnchorTest {
         assertTrue("$tops", tops[2] >= 40 && tops[3] >= 0)
     }
 
+    /** TalkBack centra lo que enfoca: entre dos páginas, se vuelve a la que se veía (docs/14, etapa 5). */
+    @Test
+    fun conTalkBackNoQuedanDosMediasPaginasYSeVuelveALoSeleccionado() {
+        fun page(js: String): Double {
+            evaluate("(function () { $js; window.dispatchEvent(new Event('scroll')); })()")
+            Thread.sleep(400)
+            return evaluate("scrollX / visualViewport.width").toDouble()
+        }
+        page("document.body.innerHTML = '<p>' + 'una '.repeat(300) + '</p><p id=b>' + 'dos '.repeat(3000) + '</p>'; document.documentElement.style.cssText = 'height:100vh;column-width:100vw;column-gap:0'; $WHOLE_PAGES_JS")
+        assertEquals(2.0, page("scrollTo(2 * visualViewport.width, 0)"), 0.01)
+        assertEquals("a medias hacia delante", 2.0, page("scrollTo(2.5 * visualViewport.width, 0)"), 0.01)
+        assertEquals("a medias hacia atrás", 2.0, page("scrollTo(1.5 * visualViewport.width, 0)"), 0.01)
+        assertEquals("un párrafo lejano", 5.0, page("scrollTo(5.5 * visualViewport.width, 0)"), 0.01)
+        page("scrollTo(0, 0); getSelection().setBaseAndExtent(b.firstChild, 0, b.firstChild, 3)")
+        assertEquals("la página no se mueve", 0.0, page("getSelection().removeAllRanges(); ($READ_FROM_JS)(null)"), 0.01)
+        assertEquals("\"b\"", evaluate("document.activeElement.id"))
+    }
+
     /** El buscador da el texto sin guiones ocultos y con los espacios arreglados; la página lo tiene como venga en el libro. */
     @Test
     fun elResultadoDeUnaBusquedaSeEncuentraTalComoEstaEnLaPagina() {

@@ -57,6 +57,9 @@ class OpenBook(
     /** La lista de resultados tapa el libro (docs/14, etapa 1). */
     val searchOpen = MutableStateFlow(false)
 
+    /** Esa lista o una hoja del lector están abiertas: TalkBack no debe seguir por el libro, que queda detrás. */
+    val covered = MutableStateFlow(false)
+
     /** Resultado de la búsqueda abierto en la página: lo pone el fragmento al llegar, y lo marca. */
     val found = MutableStateFlow<Locator?>(null)
 
@@ -68,6 +71,9 @@ class OpenBook(
      * mientras no se pase de página, para volver al resultado al girar la pantalla.
      */
     val searchJump = MutableStateFlow<SearchJump?>(null)
+
+    /** Se ha cerrado la lista o la barra de resultados sin ir a otra página: TalkBack sigue por la que se ve. */
+    val searchClosed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     fun clearFound() {
         found.value = null
@@ -173,9 +179,9 @@ interface VolumeKeyHost {
 
 /**
  * Salto de la búsqueda; [repeats], cuántas veces ha salido ya ese mismo pasaje en el capítulo, como en un estribillo. No
- * es data class: tocar otra vez el mismo resultado también es un salto.
+ * es data class: tocar otra vez el mismo resultado también es un salto. [read]: con TalkBack, el foco pasa al texto.
  */
-class SearchJump(val target: Locator, val repeats: Int = 0) {
+class SearchJump(val target: Locator, val repeats: Int = 0, val read: Boolean = true) {
     /** false: de vuelta a donde se leía. */
     val isHit = target.text.highlight != null
 }

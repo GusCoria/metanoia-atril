@@ -51,7 +51,7 @@ internal fun TocPanel(
     // Un libro sin índice solo tiene la otra. Como en los ajustes, se conserva al girar y se olvida al cerrar.
     var showPlaces by rememberSaveable { mutableStateOf(entries.isEmpty()) }
     val accent = MaterialTheme.colorScheme.primary
-    ReaderSheet(onDismiss, TOC_MAX_HEIGHT_FRACTION) {
+    ReaderSheet(stringResource(R.string.reader_toc), onDismiss, TOC_MAX_HEIGHT_FRACTION) {
         SecondaryTabRow(if (showPlaces) 1 else 0, containerColor = Color.Transparent, contentColor = accent) {
             listOf(R.string.toc_chapters, R.string.bookmarks_title).forEachIndexed { index, label ->
                 Tab(

@@ -154,7 +154,7 @@ fun ReaderBottomBar(
 /** Marca "dónde me quedé": volver a ella o quitarla, si el libro tiene una, o ponerla en otra frase (docs/08, M-35; docs/14, MA-10). */
 @Composable
 internal fun MarkPanel(listen: ListenControls, onRemove: () -> Unit, onDismiss: () -> Unit) {
-    ReaderSheet(onDismiss, MARK_MAX_HEIGHT_FRACTION) {
+    ReaderSheet(stringResource(R.string.mark), onDismiss, MARK_MAX_HEIGHT_FRACTION) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
                 stringResource(R.string.mark),

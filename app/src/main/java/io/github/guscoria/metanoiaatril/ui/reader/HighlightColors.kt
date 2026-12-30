@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -117,14 +119,21 @@ internal fun HighlightColors(
                             val touch = if (color in own) {
                                 Modifier.combinedClickable(
                                     role = Role.Button,
-                                    onClickLabel = label,
                                     onLongClickLabel = stringResource(R.string.own_color_remove),
                                     onLongClick = { ownColors.remove(color) },
                                 ) { onPick(color) }
                             } else {
-                                Modifier.clickable(role = Role.Button, onClickLabel = label) { onPick(color) }
+                                Modifier.clickable(role = Role.Button) { onPick(color) }
                             }
-                            ColorDot(color, ringed = color == selected, touch.semantics { contentDescription = label })
+                            val current = color == selected
+                            ColorDot(
+                                color,
+                                ringed = current,
+                                touch.semantics {
+                                    contentDescription = label
+                                    if (current) this.selected = true
+                                },
+                            )
                         }
                     }
                 }
@@ -181,6 +190,7 @@ internal fun OwnColorSheet(ownColors: OwnColorsViewModel, onDismiss: () -> Unit)
     var color by rememberSaveable { mutableIntStateOf(colorOf(FIRST_CODE)) }
     // A medio escribir, la muestra sigue con el último color completo.
     var code by rememberSaveable { mutableStateOf(FIRST_CODE) }
+    var slid by rememberSaveable { mutableIntStateOf(0) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         // Los botones, fuera de lo que se desplaza: con el teclado abierto siguen a la vista.
@@ -197,29 +207,35 @@ internal fun OwnColorSheet(ownColors: OwnColorsViewModel, onDismiss: () -> Unit)
                             color = color and (0xFF shl shift).inv() or (value.roundToInt() shl shift)
                             code = colorCode(color)
                         }
-                        SettingSlider(label, (color shr shift and 0xFF).toDouble(), 0.0..255.0, { it.roundToInt().toString() }, onMove = ::set, onCommit = ::set)
+                        SettingSlider(label, (color shr shift and 0xFF).toDouble(), 0.0..255.0, { it.roundToInt().toString() }, onMove = ::set) {
+                            set(it)
+                            slid++
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Box(Modifier.size(32.dp).background(Color(color), CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
-                    OutlinedTextField(
-                        value = code,
-                        onValueChange = { typed ->
-                            // Sin pasarlo a mayúsculas: cambiar lo que se escribe reinicia el teclado, y se perdían letras.
-                            code = typed.filter { it in HEX_DIGITS }.take(CODE_LENGTH)
-                            if (code.length == CODE_LENGTH) color = colorOf(code)
-                        },
-                        label = { Text(stringResource(R.string.own_color_code)) },
-                        prefix = { Text("#") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            autoCorrectEnabled = false,
-                            keyboardType = KeyboardType.Ascii,
-                            imeAction = ImeAction.Done,
-                        ),
-                        modifier = Modifier.weight(1f),
-                    )
+                    // Tras mover una barra, un campo nuevo: en el mismo, TalkBack leería el cambio del código antes que el valor.
+                    key(slid) {
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { typed ->
+                                // Sin pasarlo a mayúsculas: cambiar lo que se escribe reinicia el teclado, y se perdían letras.
+                                code = typed.filter { it in HEX_DIGITS }.take(CODE_LENGTH)
+                                if (code.length == CODE_LENGTH) color = colorOf(code)
+                            },
+                            label = { Text(stringResource(R.string.own_color_code)) },
+                            prefix = { Text("#") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Characters,
+                                autoCorrectEnabled = false,
+                                keyboardType = KeyboardType.Ascii,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 if (own.isNotEmpty()) {
                     val hint = if (own.size < MAX_OWN_COLORS) R.string.own_color_hint else R.string.own_color_hint_full

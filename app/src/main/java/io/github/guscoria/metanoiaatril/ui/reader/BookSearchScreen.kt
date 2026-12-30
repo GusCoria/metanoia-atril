@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -106,7 +107,7 @@ internal fun BookSearchScreen(controls: SearchControls, toc: List<TocEntry>, toc
                 )
                 else -> {
                     SearchStatus(search, bookPages)
-                    SearchHits(search, toc, tocPages, controls.onHit)
+                    SearchHits(search, toc, tocPages, onHit = { controls.onHit(it, true) })
                 }
             }
         }
@@ -182,12 +183,13 @@ private sealed interface SearchRow {
 @Composable
 private fun ChapterRow(chapter: SearchRow.Chapter) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
+        // Con TalkBack, una sola parada: el capítulo y cuántos hay.
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
             chapter.title,
-            Modifier.weight(1f).semantics { heading() },
+            Modifier.weight(1f),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleSmall,
         )
@@ -240,22 +242,29 @@ internal fun SearchPill(controls: SearchControls, search: BookSearch, current: I
     val steps = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BarButton(R.drawable.ic_list, R.string.reader_search_list, controls.onOpen)
-            IconButton({ controls.onHit(current - 1) }, enabled = current > 0) {
+            IconButton({ controls.onHit(current - 1, false) }, enabled = current > 0) {
                 Icon(painterResource(R.drawable.ic_expand_less), stringResource(R.string.reader_search_previous))
             }
-            val description = stringResource(R.string.reader_search_position_description, current + 1, search.hits.size)
+            // Las flechas dejan el foco en la barra: sin el pasaje, TalkBack no diría qué se ha encontrado.
+            val passage = search.hits[current].locator.text.run { hitLead(before.orEmpty()) + highlight.orEmpty() + after.orEmpty() }
+            val description = stringResource(R.string.reader_search_position_description, current + 1, search.hits.size, passage)
+            val read = stringResource(R.string.reader_search_read)
             Text(
                 stringResource(R.string.reader_search_position, current + 1, search.hits.size),
                 Modifier.weight(1f, fill = false).padding(horizontal = 4.dp).semantics {
                     contentDescription = description
                     liveRegion = LiveRegionMode.Polite
+                    onClick(read) {
+                        controls.onHit(current, true)
+                        true
+                    }
                 },
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = TextUnit.Unspecified),
                 autoSize = MaterialTheme.typography.bodyLarge.shrinkToFit(),
             )
-            IconButton({ controls.onHit(current + 1) }, enabled = current < search.hits.lastIndex) {
+            IconButton({ controls.onHit(current + 1, false) }, enabled = current < search.hits.lastIndex) {
                 Icon(painterResource(R.drawable.ic_expand_more), stringResource(R.string.reader_search_next))
             }
             BarButton(R.drawable.ic_close, R.string.reader_search_end, controls.onEnd)

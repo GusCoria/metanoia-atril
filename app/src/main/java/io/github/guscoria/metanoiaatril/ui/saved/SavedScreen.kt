@@ -374,18 +374,23 @@ private fun CardRow(card: SavedCard, selected: Boolean?, showBook: Boolean, onTo
                         )
                     }
                 }
-                is SavedCard.Passage -> Text(
-                    buildAnnotatedString {
-                        val background = Color(card.highlight.color)
-                        withStyle(SpanStyle(color = if (background.luminance() < DARK_LUMINANCE) Color.White else HIGHLIGHTED_TEXT, background = background)) {
-                            // Con la sangría que tenga el archivo entre párrafos se vería un hueco.
-                            append(card.highlight.text.replace(WHITESPACE, " "))
-                        }
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                is SavedCard.Passage -> {
+                    // Con la sangría que tenga el archivo entre párrafos se vería un hueco.
+                    val text = card.highlight.text.replace(WHITESPACE, " ")
+                    val description = stringResource(R.string.highlight_of, highlightColorName(card.highlight.color)) + ". " + text
+                    Text(
+                        buildAnnotatedString {
+                            val background = Color(card.highlight.color)
+                            withStyle(SpanStyle(color = if (background.luminance() < DARK_LUMINANCE) Color.White else HIGHLIGHTED_TEXT, background = background)) {
+                                append(text)
+                            }
+                        },
+                        Modifier.semantics { contentDescription = description },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val place = if (showBook) {
                 listOf(card.book.title, card.chapter)

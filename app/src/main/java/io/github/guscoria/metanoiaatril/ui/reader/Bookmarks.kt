@@ -113,7 +113,7 @@ internal fun SavedPlaces(places: List<SavedPlace>, onSelect: (SavedPlace) -> Uni
                     if (place.color == null) {
                         Icon(painterResource(R.drawable.ic_bookmark), contentDescription = stringResource(R.string.bookmark), tint = colors.primary)
                     } else {
-                        val description = stringResource(R.string.highlight)
+                        val description = stringResource(R.string.highlight_of, highlightColorName(place.color))
                         Box(Modifier.size(6.dp, 36.dp).background(Color(place.color), CircleShape).semantics { contentDescription = description })
                     }
                 }
@@ -128,7 +128,10 @@ internal fun SavedPlaces(places: List<SavedPlace>, onSelect: (SavedPlace) -> Uni
                         Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                place.page?.let { Text(it.toString(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium) }
+                place.page?.let {
+                    val description = stringResource(R.string.reader_search_page, it)
+                    Text(it.toString(), Modifier.semantics { contentDescription = description }, color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
+                }
             }
             HorizontalDivider(Modifier.padding(horizontal = 24.dp), color = colors.outlineVariant)
         }

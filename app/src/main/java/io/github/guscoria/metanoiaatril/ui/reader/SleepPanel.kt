@@ -48,7 +48,7 @@ internal fun SleepPanel(listen: ListenControls, onDismiss: () -> Unit) {
         listen.onSleepLimit(limit)
         onDismiss()
     }
-    ReaderSheet(onDismiss, SLEEP_MAX_HEIGHT_FRACTION) {
+    ReaderSheet(stringResource(R.string.sleep_timer_title), onDismiss, SLEEP_MAX_HEIGHT_FRACTION) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
             Text(
                 stringResource(R.string.sleep_timer_title),

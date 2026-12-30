@@ -38,7 +38,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
@@ -46,10 +49,12 @@ import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
 /**
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
  * lateral de toda la altura, para horizontal (S-6). Con [expandable], arrastrar el asa la sube hasta arriba. [content]
- * recibe si la hoja es más alta de lo que pide su contenido, por si algo debe quedar abajo.
+ * recibe si la hoja es más alta de lo que pide su contenido, por si algo debe quedar abajo. [title]: con lo que TalkBack
+ * avisa de que ha salido; null si va en una ventana, que ya lo dice.
  */
 @Composable
 internal fun ReaderSheet(
+    title: String?,
     onDismiss: () -> Unit,
     maxHeightFraction: Float,
     side: Boolean = false,
@@ -70,16 +75,26 @@ internal fun ReaderSheet(
         if (dragged == 0f) spring() else snap(),
     )
     val heightDp = with(density) { height.toDp() }
+    val pane = if (title == null) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            paneTitle = title
+            // TalkBack entra en ella, y no en la cabecera del libro.
+            isTraversalGroup = true
+            traversalIndex = -1f
+        }
+    }
     Surface(
         modifier = if (side) {
-            Modifier
+            pane
                 .windowInsetsPadding(fixedSystemBars())
                 .padding(12.dp)
                 .fillMaxHeight()
                 .fillMaxWidth(SIDE_PANEL_WIDTH_FRACTION)
                 .widthIn(max = 560.dp)
         } else {
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = if (height > base) heightDp else 0.dp, max = heightDp)
+            pane.widthIn(max = 640.dp).fillMaxWidth().heightIn(min = if (height > base) heightDp else 0.dp, max = heightDp)
         },
         shape = if (side) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -87,6 +102,8 @@ internal fun ReaderSheet(
         border = sheetEdge(),
     ) {
         Column(if (side) Modifier else Modifier.windowInsetsPadding(fixedNavigationBars())) {
+            // Para TalkBack, el contenido antes que el asa, que dice «Cerrar».
+            val last = if (title == null) Modifier else Modifier.semantics { traversalIndex = 1f }
             DragHandle(
                 onDismiss = onDismiss,
                 onDrag = { dragged += it },
@@ -100,9 +117,9 @@ internal fun ReaderSheet(
                 },
                 // Para TalkBack, que no puede arrastrar.
                 modifier = if (full == base) {
-                    Modifier
+                    last
                 } else {
-                    Modifier.semantics {
+                    last.semantics {
                         if (expanded) collapse { expanded = false; true } else expand { expanded = true; true }
                     }
                 },

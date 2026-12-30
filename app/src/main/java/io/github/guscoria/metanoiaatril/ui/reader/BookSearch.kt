@@ -39,8 +39,8 @@ data class SearchControls(
     val onClose: () -> Unit,
     val onSearch: (String) -> Unit,
     val onWholeWord: (Boolean) -> Unit,
-    /** Abre en la página el resultado de ese índice. */
-    val onHit: (Int) -> Unit,
+    /** Abre en la página el resultado de ese índice. Con read, TalkBack pasa a leer el texto; sin él, sigue en la barra. */
+    val onHit: (index: Int, read: Boolean) -> Unit,
     /** Vuelve a donde se leía; los resultados siguen en la lista. */
     val onReturn: () -> Unit,
     /** Termina la búsqueda sin moverse de la página. */

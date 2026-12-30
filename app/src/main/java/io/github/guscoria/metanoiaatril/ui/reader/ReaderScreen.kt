@@ -170,6 +170,7 @@ fun ReaderScreen(
                 sleepTimerEnded = sleepTimerEnded,
                 onMarginTap = viewModel::onMarginTap,
                 onHeader = viewModel::onHeader,
+                onCovered = viewModel::onCovered,
                 onChapter = viewModel::goToChapter,
                 onPosition = viewModel::goToPosition,
                 onBookmark = viewModel::toggleBookmark,
@@ -236,6 +237,8 @@ private fun ReaderContent(
     sleepTimerEnded: Boolean,
     onMarginTap: (Float) -> Unit,
     onHeader: (bottom: Int) -> Unit,
+    /** Algo tapa el libro: la búsqueda o una hoja. */
+    onCovered: (Boolean) -> Unit,
     onChapter: (Link) -> Unit,
     onPosition: (BookPosition) -> Unit,
     onBookmark: () -> Unit,
@@ -269,6 +272,8 @@ private fun ReaderContent(
     LaunchedEffect(state.settingsGestures) {
         state.settingsGestures.collect { panel = ReaderPanel.SETTINGS }
     }
+    val covered = panel != null || search.open
+    LaunchedEffect(covered) { onCovered(covered) }
     val currentHit = search.search?.current
     // Al abrir un resultado se ven los controles, aunque estuvieran ocultos.
     LaunchedEffect(currentHit) { if (currentHit != null) controlsVisible = true }

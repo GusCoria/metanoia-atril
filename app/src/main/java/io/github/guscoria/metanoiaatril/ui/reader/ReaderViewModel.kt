@@ -510,6 +510,10 @@ class ReaderViewModel @AssistedInject constructor(
         openBook?.headerBottom = bottom
     }
 
+    fun onCovered(covered: Boolean) {
+        openBook?.covered?.value = covered
+    }
+
     fun onMarginTap(x: Float) {
         openBook?.marginTaps?.tryEmit(x)
     }
@@ -557,6 +561,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     fun closeSearch() {
         openBook?.searchOpen?.value = false
+        openBook?.searchClosed?.tryEmit(Unit)
         // Sin resultado abierto se sigue leyendo aquí: la próxima vez se vuelve a donde se esté entonces.
         val search = _search.value ?: return
         if (search.current != null || search.origin == null) return
@@ -602,8 +607,8 @@ class ReaderViewModel @AssistedInject constructor(
         }
     }
 
-    /** Abre un resultado en la página, con la voz en pausa (MA-6). */
-    fun openHit(index: Int) {
+    /** Abre un resultado en la página, con la voz en pausa (MA-6). [read]: ver [SearchJump]. */
+    fun openHit(index: Int, read: Boolean) {
         val open = openBook ?: return
         val hits = _search.value?.hits ?: return
         val target = hits.getOrNull(index)?.locator ?: return
@@ -612,7 +617,7 @@ class ReaderViewModel @AssistedInject constructor(
         open.searchOpen.value = false
         open.clearFound()
         val repeats = hits.take(index).count { it.locator.href == target.href && it.locator.text == target.text }
-        open.searchJump.value = SearchJump(target, repeats)
+        open.searchJump.value = SearchJump(target, repeats, read)
     }
 
     fun returnFromSearch() {
@@ -627,6 +632,7 @@ class ReaderViewModel @AssistedInject constructor(
         searchJob?.cancel()
         _search.value = null
         openBook?.clearFound()
+        openBook?.searchClosed?.tryEmit(Unit)
         saveHere()
     }
 

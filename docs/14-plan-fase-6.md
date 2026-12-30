@@ -1,7 +1,7 @@
 # Fase 6: buscar en el libro, marcadores y «Mis marcadores»
 
 Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
-**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; etapa 4 hecha en la 0.3.59 y probada en el teléfono; falta el cierre.
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; etapa 4 hecha en la 0.3.59 y probada en el teléfono; etapa 5 (TalkBack) hecha en la 0.3.60 y la 0.3.61, y probada en el emulador.
 
 ## Ya decidido
 
@@ -71,7 +71,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 | 2 | **Marcadores en el lector** (MA-7 a MA-10 y MA-14): la cinta, editar, la pestaña del índice, quitar la marca y las copias. **Hecha en la 0.3.57;** pruebas 272 a 284 pasadas en el teléfono (usuario, 2026-12-29). |
 | 3 | **«Mis marcadores»** (MA-11 a MA-13): la pestaña, vistas, búsqueda, filtros, opciones y eliminar varios. **Hecha en la 0.3.58;** pruebas 285 a 296 pasadas en el teléfono (usuario, 2026-12-29). |
 | 4 | **Colores propios** (M-6). **Hecha en la 0.3.59;** pruebas 297 a 306 pasadas en el teléfono (usuario, 2026-12-29). |
-| 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. |
+| 5 | **Cierre:** TalkBack en lo nuevo, commit y, si lo apruebas, subirlo. **TalkBack hecho en la 0.3.60;** pruebas 307 a 316 pasadas en el emulador (2026-12-29), la 314 con la 0.3.61; la 317 y la 318, pasadas en el teléfono (usuario, 2026-12-29). |
 
 **Riesgo:** saber si la página que se ve tiene cinta cuando cambian la letra o el modo (etapa 2). Si falla, lo consulto antes de cambiar el diseño. **Resuelto en la etapa 2:** ver las medidas al final.
 
@@ -103,7 +103,7 @@ El que falla es un texto que el propio libro esconde: se encuentra, pero no hay 
 **Limitaciones:**
 - La página de la lista puede diferir en una de la del pie: Readium da la del texto por su fracción del capítulo, no por la pantalla.
 - Las comillas hay que escribirlas como en el libro («"» no encuentra «“»).
-- Con TalkBack, al deslizar desde la barra hacia el texto se empieza por el principio del capítulo, no por la palabra marcada. Se revisa en la etapa 5.
+- Con TalkBack, al deslizar desde la barra hacia el texto se empieza por el principio del capítulo. Desde la 0.3.60, activar «N de M» lleva a la palabra marcada; ver la etapa 5.
 
 **Palabra completa (0.3.53, 2026-12-29).** Pedido por el usuario: «si buscas he te devuelve noche, hecho y que tal si yo estoy buscando he del verbo hacer». Aprobado por el usuario en la sesión de escritorio: un interruptor en la pantalla de búsqueda, apagado al principio. Afina MA-3 sin quitarla.
 - Encendido, lo buscado tiene que empezar y acabar en palabra; en una frase, sus extremos. En una novela, «he» pasa de más de 500 resultados a 32, todos «he». El tope cuenta solo los que valen.
@@ -202,3 +202,27 @@ El «+», al final de los colores, abre la hoja «Color propio»: una frase de m
 - Android 10, con el APK firmado sobre la 0.3.58: crear cinco, resaltar, cambiar el color de un resaltado, y 320 dp con la letra al doble.
 
 **Sin comprobar:** TalkBack (etapa 5) y tableta.
+
+## Etapa 5: TalkBack en lo nuevo (0.3.60, 2026-12-29)
+
+Se recorrió con TalkBack, en el emulador de Android 17, todo lo de esta fase y «Contacto y donaciones». Sin TalkBack no cambia nada a la vista.
+
+**Corregido en el libro** (`ui/reader/ScreenReader.kt`; solo actúa con TalkBack encendido):
+- **Se perdía la página.** Al abrir un libro o un resultado, al resaltar y al cerrar la búsqueda, TalkBack se quedaba en el libro entero, y el siguiente deslizamiento iba al principio del capítulo. Ahora sigue por el párrafo encontrado, por el seleccionado o, si no hay, por el primero de la página.
+- **Medias páginas.** Un párrafo partido entre dos páginas dejaba a la vista media de cada una. Ocurría desde antes de esta fase. Ahora se queda siempre en una entera.
+
+**Corregido en las pantallas:**
+- **Hojas del lector** (índice, «Aa», temporizador y marca): TalkBack seguía en el libro de detrás y no llegaba a ellas. Ahora dice su nombre y entra; al cerrarlas vuelve al botón de antes.
+- **Barra de resultados:** las flechas leen el pasaje sin salir de la barra, y activar «N de M» lleva a ese párrafo («Leer desde aquí»). En la lista, el capítulo y su cuenta son una sola parada.
+- **Barras de «Color propio» y de «Aa»:** no decían qué eran («159.0»). Ahora, «159, Rojo», en una sola parada. Al moverlas en «Color propio», leía antes el cambio del campo «Código»; desde la 0.3.61, el campo se crea de nuevo tras cada movimiento y solo se oye el valor.
+- **Colores:** el que ya tiene el resaltado se anuncia como elegido, y la lista del índice y «Mis marcadores» dicen de qué color es cada uno.
+
+**Límites con TalkBack:**
+- Al deslizar desde la barra de abajo o la cabecera hacia el texto, no se entra por la página que se ve, sino por el principio del capítulo o por el capítulo vecino, que Readium tiene cargado al lado. Para seguir leyendo, tocar la página. Corregirlo exige interceptar el foco de TalkBack en toda la pantalla.
+- Al girar la pantalla o volver de otra, y al pasar página con las teclas de volumen, el foco no va a la página nueva: hay que tocarla.
+- La hoja de selección se anuncia, pero hay que buscarla con el dedo, como desde la 0.3.49.
+- En una de cinco pruebas al resaltar, justo después de instalar, el foco no volvió al párrafo.
+
+**Comprobado:** 165 pruebas unitarias y 118 de Android (1 nueva), sin fallos; lint, 0 errores. En Android 10, con el APK firmado sobre la 0.3.59 y sin TalkBack: índice, «Aa», resaltar y buscar, como antes.
+
+**Sin comprobar:** tableta, y TalkBack en Android 10 (esa imagen no lo trae).
