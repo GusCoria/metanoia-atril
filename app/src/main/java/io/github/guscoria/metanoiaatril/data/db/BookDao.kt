@@ -17,6 +17,10 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE deleted_at IS NULL ORDER BY finished_at IS NOT NULL, last_read_at DESC, added_at DESC")
     fun observeAll(): Flow<List<BookEntity>>
 
+    /** Los que se han leído en la pantalla, también los eliminados; lo último, primero (docs/15, ES-16). */
+    @Query("SELECT * FROM books WHERE content_hash IN (SELECT book_hash FROM reading_sessions WHERE kind = 'READ') ORDER BY last_read_at DESC")
+    fun observeRead(): Flow<List<BookEntity>>
+
     /** Todos, también los eliminados. */
     @Query("SELECT * FROM books")
     suspend fun getAll(): List<BookEntity>

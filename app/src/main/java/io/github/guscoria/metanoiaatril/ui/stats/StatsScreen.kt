@@ -54,8 +54,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.reading.BookWords
 import io.github.guscoria.metanoiaatril.data.reading.PeriodStats
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
 import io.github.guscoria.metanoiaatril.data.reading.ReadingTime
@@ -76,6 +78,10 @@ import java.util.Locale
 private val BAR_HEIGHT = 96.dp
 private const val FAINT = 0.4f
 
+/** Lo que no se sabe y lo que aún se está contando. */
+private const val NOTHING = "—"
+private const val COUNTING = "…"
+
 // En español, como los textos de la app, aunque el teléfono esté en otro idioma.
 internal val SPANISH = Locale.forLanguageTag("es")
 private val MONTH_AND_YEAR = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", SPANISH)
@@ -84,12 +90,25 @@ private val MONTH_AND_YEAR = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", SPANI
 internal val StatsPeriod.title: String
     get() = if (byYear) start.year.toString() else MONTH_AND_YEAR.format(start).replaceFirstChar { it.titlecase(SPANISH) }
 
-/** Estadísticas: el mes o el año en cifras (docs/15, ES-1 a ES-4). */
+/** «Diciembre» y «Dic»: Android abrevia septiembre con cuatro letras. */
+internal val StatsPeriod.monthName: String get() = start.month.getDisplayName(TextStyle.FULL_STANDALONE, SPANISH).replaceFirstChar { it.titlecase(SPANISH) }
+internal val StatsPeriod.shortMonth: String get() = monthName.take(3)
+
+/** Estadísticas: el mes o el año en cifras (docs/15, ES-1 a ES-4). [opened]: el que se ve al entrar; null, este mes. */
 @Composable
-fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (StatsPeriod) -> Unit, onOpenGoals: () -> Unit) {
+fun StatsScreen(
+    viewModel: StatsViewModel,
+    opened: StatsPeriod?,
+    onBack: () -> Unit,
+    onOpenFinished: (StatsPeriod) -> Unit,
+    onOpenPace: (StatsPeriod) -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenPastGoals: () -> Unit,
+) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val sumListening by viewModel.sumListening.collectAsStateWithLifecycle()
+    val words by viewModel.bookWords.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf<GoalEdit?>(null) }
     Scaffold(topBar = { SubscreenTopBar(R.string.stats_title, onBack) }, snackbarHost = { GoalNotice(viewModel) }) { padding ->
         val loaded = stats ?: return@Scaffold
@@ -105,7 +124,9 @@ fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (
             val first = listOfNotNull(loaded.firstDay, set.months.firstOrNull()?.start, today).min()
             Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(bottom = 24.dp)) {
-                    Summary(loaded, first, onOpenFinished) { period, shown -> GoalsSection(set, period, shown, sum, onEdit = { editing = it }, onOpenGoals) }
+                    Summary(loaded, words, first, opened, onOpenFinished, onOpenPace) { period, shown ->
+                        GoalsSection(set, period, shown, sum, onEdit = { editing = it }, onOpenGoals, onOpenPastGoals)
+                    }
                 }
             }
         }
@@ -115,15 +136,24 @@ fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (
 
 /** [goals] va debajo, con el mes o el año a la vista. */
 @Composable
-private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (StatsPeriod) -> Unit, goals: @Composable (StatsPeriod, PeriodStats) -> Unit) {
-    var byYear by rememberSaveable { mutableStateOf(false) }
+private fun Summary(
+    stats: ReadingStats,
+    words: BookWords,
+    first: LocalDate,
+    opened: StatsPeriod?,
+    onOpenFinished: (StatsPeriod) -> Unit,
+    onOpenPace: (StatsPeriod) -> Unit,
+    goals: @Composable (StatsPeriod, PeriodStats) -> Unit,
+) {
+    var byYear by rememberSaveable { mutableStateOf(opened?.byYear ?: false) }
     // null: el mes o el año en curso, aunque cambie con la pantalla abierta.
-    var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(opened?.start) }
     val today = LocalDate.now()
     val period = StatsPeriod.of(chosen ?: today, byYear)
     // Al cambiar de año a mes, o en los extremos, nunca se sale de lo que hay.
     val show = { day: LocalDate -> chosen = maxOf(first, minOf(today, day)) }
     val shown = stats.of(period)
+    val pace = stats.pace(period, words)
     Column(Modifier.padding(horizontal = 16.dp)) {
         Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.stats_month }, oneLine = true) { byYear = it }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -153,9 +183,17 @@ private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (Stat
             Figure(
                 count(shown.finished),
                 pluralStringResource(R.plurals.stats_finished, shown.finished),
+                stringResource(R.string.stats_show_finished),
                 onClick = if (shown.finished > 0) ({ onOpenFinished(period) }) else null,
             ),
             Figure(count(shown.pages), pluralStringResource(R.plurals.stats_pages, shown.pages)),
+            Figure(
+                pace.msPerPage?.asPace ?: NOTHING,
+                stringResource(R.string.stats_page_time),
+                stringResource(R.string.pace_show),
+                onClick = if (pace.msPerPage != null) ({ onOpenPace(period) }) else null,
+            ),
+            Figure(if (pace.counting) COUNTING else pace.wordsPerMinute?.let { count(it) } ?: NOTHING, stringResource(R.string.stats_words)),
         )
         // Con letra muy grande en una pantalla estrecha, de dos en dos se partían las palabras.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -179,7 +217,8 @@ internal fun Arrow(@StringRes label: Int, back: Boolean, enabled: Boolean, onCli
     }
 }
 
-private class Figure(val value: String, val label: String, val onClick: (() -> Unit)? = null)
+/** [action]: lo que dice TalkBack que hace [onClick]. */
+private class Figure(val value: String, val label: String, val action: String? = null, val onClick: (() -> Unit)? = null)
 
 /** Una cifra en su recuadro. Si abre algo, lleva una flecha. */
 @Composable
@@ -187,7 +226,7 @@ private fun FigureCard(figure: Figure, modifier: Modifier) {
     val shape = RoundedCornerShape(12.dp)
     val onClick = figure.onClick
     val click = if (onClick != null) {
-        Modifier.clickable(onClickLabel = stringResource(R.string.stats_show_finished), role = Role.Button, onClick = onClick)
+        Modifier.clickable(onClickLabel = figure.action, role = Role.Button, onClick = onClick)
     } else {
         Modifier.semantics(mergeDescendants = true) {}
     }
@@ -201,7 +240,13 @@ private fun FigureCard(figure: Figure, modifier: Modifier) {
     ) {
         Row {
             val style = MaterialTheme.typography.headlineSmall
-            Text(figure.value, Modifier.weight(1f), style = style, maxLines = 1, autoSize = style.shrinkToFit())
+            // TalkBack no dice nada de una raya ni de unos puntos.
+            val spoken = when (figure.value) {
+                NOTHING -> stringResource(R.string.pace_none)
+                COUNTING -> stringResource(R.string.pace_counting)
+                else -> figure.value
+            }
+            Text(figure.value, Modifier.weight(1f).semantics { contentDescription = spoken }, style = style, maxLines = 1, autoSize = style.shrinkToFit())
             if (onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(figure.label, style = MaterialTheme.typography.bodyMedium)
@@ -253,7 +298,7 @@ private fun FinishedPerMonth(months: List<Int>) {
 }
 
 @Composable
-private fun ChartTitle(@StringRes title: Int, detail: String?) {
+internal fun ChartTitle(@StringRes title: Int, detail: String?) {
     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(title, Modifier.weight(1f))
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -266,11 +311,11 @@ internal fun SectionTitle(@StringRes title: Int, modifier: Modifier) {
 }
 
 /** [solid] y, encima y en claro, [faint]. [label] va debajo de la línea y [value], sobre la barra. */
-private class ChartBar(val solid: Float, val faint: Float, val label: String?, val value: String? = null)
+internal class ChartBar(val solid: Float, val faint: Float, val label: String?, val value: String? = null)
 
 /** Barras hasta la más alta. TalkBack oye [description] en lugar de cada una. */
 @Composable
-private fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
+internal fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
     val highest = bars.maxOf { it.solid + it.faint }
     val color = MaterialTheme.colorScheme.primary
     val small = MaterialTheme.typography.labelSmall
@@ -278,7 +323,8 @@ private fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
         Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT), Arrangement.spacedBy(gap), Alignment.Bottom) {
             bars.forEach { bar ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (bar.value != null) Text(bar.value, style = small, maxLines = 1, autoSize = small.shrinkToFit())
+                    // Con doce barras en 320 dp y la letra de Android al doble, 6 sp cortaban «200» en «20».
+                    if (bar.value != null) Text(bar.value, style = small, maxLines = 1, autoSize = small.shrinkToFit(min = 4.sp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))) {
                         BarPart(bar.faint / highest, color.copy(alpha = FAINT))
                         BarPart(bar.solid / highest, color)
@@ -320,6 +366,9 @@ private val Long.asMinutes: Int get() = (this / 60_000L).toInt()
 
 /** «25 min», «1 h 05», como en el cronómetro del lector. */
 internal val Long.asTime: String get() = shortTime(asMinutes)
+
+/** «1:37»: minutos y segundos. */
+internal val Long.asPace: String get() = "%d:%02d".format(this / 60_000, this / 1000 % 60)
 
 /** «7 h leídas», «25 min leídos». */
 @Composable

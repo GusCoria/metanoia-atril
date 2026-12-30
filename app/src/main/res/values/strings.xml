@@ -656,7 +656,7 @@
         <item quantity="many">%1$d no estaban en la copia.</item>
         <item quantity="other">%1$d no estaban en la copia.</item>
     </plurals>
-    <string name="restore_settings_detail">Tema, letra, voces y márgenes de la copia</string>
+    <string name="restore_settings_detail">Tema, letra, voces, márgenes y metas de la copia</string>
     <string name="restore_protective">Primero se guardará una copia de tus datos de ahora, sin los libros.</string>
     <string name="restore_replaces_undo">Solo se puede deshacer la última restauración: la anterior ya no se podrá.</string>
     <string name="restore_conflict_title">Conflicto %1$d de %2$d</string>
@@ -1166,9 +1166,22 @@
     <string name="stats_uncount">Quitar de la cuenta «%1$s»</string>
     <string name="stats_uncounted">«%1$s» ya no cuenta como terminado</string>
 
+    <string name="stats_page_time">minutos por página</string>
+    <string name="stats_words">palabras por minuto</string>
+    <!-- Ritmo de lectura (docs/15, ES-16) -->
+    <string name="pace_title">Tu ritmo</string>
+    <string name="pace_show">Ver tu ritmo</string>
+    <string name="pace_per_month">Palabras por minuto, cada mes</string>
+    <string name="pace_per_book">Por libro, en %1$s</string>
+    <string name="pace_page">%1$s min por página</string>
+    <string name="pace_words">%1$s palabras por minuto</string>
+    <string name="pace_counting">Contando las palabras de tus libros…</string>
+    <string name="pace_none">Sin datos</string>
+    <string name="pace_note">Las palabras son aproximadas. Una página no trae las mismas palabras en todos los libros; para comparar libros, mira las palabras por minuto.</string>
     <!-- Metas (docs/15, etapa 2 y metas por mes) -->
     <string name="goals_title">Metas</string>
     <string name="goals_next">Próximos meses</string>
+    <string name="goals_past">Metas pasadas</string>
     <string name="goals_none_month">Sin metas este mes</string>
     <string name="goals_none_year">Sin metas este año</string>
     <string name="goals_none_next">Sin metas para los próximos meses</string>

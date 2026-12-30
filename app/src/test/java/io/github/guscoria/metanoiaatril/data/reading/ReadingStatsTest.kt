@@ -82,12 +82,39 @@ class ReadingStatsTest {
         assertEquals("Si te pasas, la barra se queda llena", 3L to 1f, year.progress(ofTime = false, 2, sumListening = false).run { done to fraction })
     }
 
+    @Test
+    fun `el ritmo sale de lo leido, y las palabras solo de los libros contados`() {
+        val stats = ReadingStats(
+            listOf(
+                session("2026-12-05T10:00", minutes = 10, pages = 5),
+                session("2026-12-06T10:00", minutes = 10, pages = 0),
+                session("2026-12-07T10:00", minutes = 40, pages = 3, kind = SessionKind.LISTEN),
+                session("2026-12-08T10:00", minutes = 25, pages = 5, book = "h2"),
+                session("2026-12-09T10:00", minutes = 3, pages = 0, book = "h3"),
+                // Hojear, a tres segundos por página: ni cuenta ni sale en la lista.
+                session("2026-12-10T10:00", minutes = 1, pages = 20),
+                session("2026-12-11T10:00", minutes = 1, pages = 20, book = "h4"),
+            ),
+            emptyList(),
+            zone,
+        )
+        val half = BookWords(mapOf("h1" to 400.0))
+        val all = BookWords(mapOf("h1" to 400.0, "h2" to 250.0), complete = true)
+
+        assertEquals("Quedan libros por contar", Pace(minutes(48) / 10, 100, counting = true), stats.pace(december, half))
+        assertEquals("El tercero no se pudo contar", Pace(minutes(48) / 10, 72, counting = false), stats.pace(december, all))
+        assertEquals(Pace(minutes(5), 50, counting = false), stats.pace(december, all, "h2"))
+        assertEquals("Un rato sin pasar página no es un ritmo", Pace(null, null, counting = false), stats.pace(december, all, "h3"))
+        assertEquals(listOf("h2", "h1"), stats.booksReadIn(december))
+        assertEquals(Pace(null, null, counting = false), stats.pace(StatsPeriod(LocalDate.of(2027, 1, 1), byYear = false), BookWords()))
+    }
+
     private fun minutes(n: Int) = n * 60_000L
 
     private fun time(text: String) = LocalDateTime.parse(text).atZone(zone).toInstant().toEpochMilli()
 
-    private fun session(start: String, minutes: Int, pages: Int, kind: SessionKind = SessionKind.READ) =
-        ReadingSessionEntity("h1", kind, time(start), minutes(minutes), pages)
+    private fun session(start: String, minutes: Int, pages: Int, kind: SessionKind = SessionKind.READ, book: String = "h1") =
+        ReadingSessionEntity(book, kind, time(start), minutes(minutes), pages)
 
     private fun finished(at: String, number: Int) =
         FinishedBook(BookEntity(1, "h1", "Niebla", null, null, null, null, StorageLocation.PRIVATE, "", 1), time(at), number)

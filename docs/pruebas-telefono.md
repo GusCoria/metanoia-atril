@@ -614,6 +614,22 @@ Metas por mes (`15`, ES-11 a ES-15 y ES-17). Se instala encima, sin borrar nada.
 
 A partir del 1 de enero: diciembre y 2026 enseñan sus metas y si se cumplieron, sin poder cambiarlas. Enero sale con el colibrí si no le pusiste ninguna. Cambiar la meta de 2027 no cambia la de 2026.
 
+## Cambios del APK 0.3.66 (pasadas: 348 a 354, usuario, 2026-12-30; 355 y 356, desde el 1 de enero)
+Ritmo de lectura, «Metas pasadas» y el texto de restaurar (`15`, ES-16 y ES-18). Se instala encima, sin borrar nada.
+
+348. Instalar encima de la 0.3.65: siguen los libros, las notas, las estadísticas y las metas.
+349. Estadísticas: hay dos cifras más, «minutos por página» y «palabras por minuto». La primera vez, la segunda puede decir «…» unos segundos, mientras cuenta las palabras de tus libros. Al salir y volver a entrar sale enseguida.
+350. Tocar «minutos por página»: se abre «Tu ritmo», con la gráfica de cada mes y tus libros. Volver regresa a Estadísticas.
+351. Lo mismo desde «Año»: la gráfica enseña los doce meses, y la lista, los libros del año.
+352. Leer unas páginas a tu ritmo y volver a Estadísticas: las cifras cambian. Escuchar con la voz no las cambia.
+353. Abrir un libro que no estés leyendo, pasar unas quince páginas muy deprisa y cerrarlo: ese libro no sale en «Tu ritmo».
+354. Ajustes › Copias de seguridad › Restaurar: el interruptor de ajustes dice «Tema, letra, voces, márgenes y metas de la copia».
+
+A partir del 1 de enero, si tenías alguna meta en diciembre o en 2026:
+
+355. Estadísticas: al final sale «Metas pasadas», con diciembre y «Todo el año» debajo de 2026. Las cumplidas lo dicen.
+356. Tocar una abre sus estadísticas, con su gráfica y sus metas, sin poder cambiarlas. Las flechas funcionan y Volver regresa a la lista.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

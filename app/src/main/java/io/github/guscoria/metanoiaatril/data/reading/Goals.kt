@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.reading
 
 import java.io.Serializable
+import java.time.LocalDate
 
 /** Una meta de libros o de tiempo, para un mes o para un año (docs/15, ES-11 a ES-14). */
 data class Goal(val ofTime: Boolean, val period: StatsPeriod) : Serializable
@@ -22,6 +23,14 @@ data class Goals(private val saved: Map<Goal, Int>) {
 
     /** Los meses con alguna meta, por orden. */
     val months: List<StatsPeriod> = saved.keys.map { it.period }.filter { !it.byYear }.distinct().sortedBy { it.start }
+
+    /** Los meses y los años terminados con metas (ES-18): lo más nuevo arriba y, en cada año, primero la del año entero. */
+    fun past(today: LocalDate): List<StatsPeriod> {
+        val firstYear = saved.keys.filter { it.period.byYear }.minOfOrNull { it.period.start.year } ?: today.year
+        val years = (firstYear until today.year).map { StatsPeriod(LocalDate.of(it, 1, 1), byYear = true) }.filter { of(it).isNotEmpty() }
+        return (years + months.filter { it.end <= today })
+            .sortedWith(compareByDescending<StatsPeriod> { it.start.year }.thenByDescending { it.byYear }.thenByDescending { it.start })
+    }
 
     val isEmpty: Boolean get() = saved.values.all { it == 0 }
 }

@@ -43,8 +43,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -93,7 +94,7 @@ fun GoalsScreen(viewModel: StatsViewModel, onBack: () -> Unit) {
                     months.forEach { month ->
                         val own = set.of(month)
                         val amounts = own.map { goalAmount(it.ofTime, set[it] ?: 0) }
-                        LinkRow(month.title, amounts.joinToString(" · ")) { editing = GoalEdit(own.first(), new = false) }
+                        LinkRow(month.title, onClick = { editing = GoalEdit(own.first(), new = false) }, AnnotatedString(amounts.joinToString(" · ")))
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
@@ -112,6 +113,7 @@ internal fun GoalsSection(
     sumListening: Boolean,
     onEdit: (GoalEdit) -> Unit,
     onOpenNext: () -> Unit,
+    onOpenPast: () -> Unit,
 ) {
     val today = LocalDate.now()
     val current = today in period
@@ -154,7 +156,11 @@ internal fun GoalsSection(
     }
     if (current && goals.months.any { it.start > today }) {
         HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-        LinkRow(stringResource(R.string.goals_next), null, onOpenNext)
+        LinkRow(stringResource(R.string.goals_next), onOpenNext)
+    }
+    if (current && goals.past(today).isNotEmpty()) {
+        HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+        LinkRow(stringResource(R.string.goals_past), onOpenPast)
     }
 }
 
@@ -166,21 +172,12 @@ private fun GoalRow(goal: GoalProgress, onClick: (() -> Unit)?) {
     } else {
         Modifier.semantics(mergeDescendants = true) {}
     }
-    val done = stringResource(R.string.goals_done_of, if (goal.ofTime) goal.done.asTime else goal.done.toString(), if (goal.ofTime) stringResource(R.string.goals_hours, goal.target) else goal.target.toString())
-    val met = stringResource(R.string.goals_met)
-    val color = MaterialTheme.colorScheme.primary
     Column(Modifier.fillMaxWidth().then(click).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Con letra grande, lo que va de la meta baja a otra línea en vez de partir el título.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(if (goal.ofTime) R.string.goals_time_label else R.string.goals_books_label), style = MaterialTheme.typography.titleMedium)
             Text(
-                buildAnnotatedString {
-                    append(done)
-                    if (goal.met) {
-                        append(" · ")
-                        withStyle(SpanStyle(color = color)) { append(met) }
-                    }
-                },
+                goal.told(if (goal.ofTime) stringResource(R.string.goals_hours, goal.target) else goal.target.toString()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -197,22 +194,37 @@ private fun GoalRow(goal: GoalProgress, onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun LinkRow(title: String, detail: String?, onClick: () -> Unit) {
+internal fun LinkRow(title: String, onClick: () -> Unit, vararg details: AnnotatedString) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** «3 de 2 · Cumplida», con lo que hay que llegar a leer en [target]. */
+@Composable
+internal fun GoalProgress.told(target: String): AnnotatedString {
+    val progress = stringResource(R.string.goals_done_of, if (ofTime) done.asTime else done.toString(), target)
+    val reached = stringResource(R.string.goals_met)
+    val color = MaterialTheme.colorScheme.primary
+    return buildAnnotatedString {
+        append(progress)
+        if (met) {
+            append(" · ")
+            withStyle(SpanStyle(color = color)) { append(reached) }
+        }
+    }
+}
+
 /** «2 libros» o «10 h». */
 @Composable
-private fun goalAmount(ofTime: Boolean, amount: Int) =
+internal fun goalAmount(ofTime: Boolean, amount: Int) =
     if (ofTime) stringResource(R.string.goals_hours, amount) else pluralStringResource(R.plurals.stats_books, amount, amount)
 
 /** «Meta quitada · Deshacer» (ES-8). */

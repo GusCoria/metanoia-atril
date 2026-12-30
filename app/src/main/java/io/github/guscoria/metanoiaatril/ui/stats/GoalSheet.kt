@@ -85,7 +85,6 @@ import io.github.guscoria.metanoiaatril.ui.reader.Label
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 import java.io.Serializable
 import java.time.LocalDate
-import java.time.format.TextStyle as NameStyle
 
 private const val DISABLED = 0.38f
 
@@ -220,7 +219,7 @@ internal fun GoalSheet(
 @Composable
 private fun monthsMessage(chosen: List<Goal>, goals: Goals, today: LocalDate): String {
     if (chosen.isEmpty()) return stringResource(R.string.goals_choose_month)
-    val names = { list: List<Goal> -> ListFormatter.getInstance(SPANISH).format(list.map { it.period.name }) }
+    val names = { list: List<Goal> -> ListFormatter.getInstance(SPANISH).format(list.map { it.period.monthName.lowercase(SPANISH) }) }
     val replaced = chosen.filter { goals[it] != null }
     val replaces = if (replaced.isEmpty()) null else pluralStringResource(R.plurals.goals_replaces, replaced.size, names(replaced).replaceFirstChar { it.titlecase(SPANISH) })
     if (replaces != null && chosen.size == 1) return replaces
@@ -277,10 +276,8 @@ private fun MonthPicker(
 @Composable
 private fun MonthChip(month: StatsPeriod, on: Boolean, enabled: Boolean, hasGoal: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(8.dp)
-    val name = month.name
+    val name = month.monthName
     val spoken = if (hasGoal) stringResource(R.string.goals_month_has, name) else name
-    // Android abrevia septiembre con cuatro letras.
-    val short = name.take(3).replaceFirstChar { it.titlecase(SPANISH) }
     val style = MaterialTheme.typography.labelLarge
     Box(
         modifier
@@ -294,7 +291,7 @@ private fun MonthChip(month: StatsPeriod, on: Boolean, enabled: Boolean, hasGoal
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (hasGoal) "$short •" else short,
+            if (hasGoal) "${month.shortMonth} •" else month.shortMonth,
             Modifier.clearAndSetSemantics { contentDescription = spoken },
             color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
             style = style,
@@ -303,8 +300,6 @@ private fun MonthChip(month: StatsPeriod, on: Boolean, enabled: Boolean, hasGoal
         )
     }
 }
-
-private val StatsPeriod.name: String get() = start.month.getDisplayName(NameStyle.FULL_STANDALONE, SPANISH)
 
 /** El número, con −10, −, + y +10 a los lados; al tocarlo se escribe (ES-7). [amount]: null si lo escrito no vale. */
 @Composable

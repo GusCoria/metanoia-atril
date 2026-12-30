@@ -4,35 +4,42 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.db.FinishedBook
+import io.github.guscoria.metanoiaatril.data.reading.BookWords
 import io.github.guscoria.metanoiaatril.data.reading.Goal
 import io.github.guscoria.metanoiaatril.data.reading.Goals
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
+import io.github.guscoria.metanoiaatril.data.reading.WordCounter
 import io.github.guscoria.metanoiaatril.data.settings.GoalSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Estadísticas, la lista de libros terminados y las metas (docs/15). */
+/** Estadísticas, los libros terminados, las metas y el ritmo de lectura (docs/15). */
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     log: ReadingLog,
     private val books: BookRepository,
     private val goalSettings: GoalSettings,
+    private val words: WordCounter,
     readerSettings: ReaderSettingsRepository,
 ) : ViewModel() {
 
@@ -40,6 +47,25 @@ class StatsViewModel @Inject constructor(
     val stats: StateFlow<ReadingStats?> = combine(log.observeAll(), books.observeFinishedBooks()) { sessions, finished ->
         ReadingStats(sessions, finished, ZoneId.systemDefault())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Los libros leídos, para el ritmo de cada uno; null mientras cargan. */
+    val readBooks: StateFlow<List<BookEntity>?> = books.observeReadBooks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Se completa según se cuentan los libros; los ya contados salen enseguida (ES-16). */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val bookWords: StateFlow<BookWords> = books.observeReadBooks()
+        .distinctUntilChangedBy { read -> read.map { it.contentHash to it.fileUri } }
+        .transformLatest { read ->
+            val counted = mutableMapOf<String, Double>()
+            read.forEach { book ->
+                words.perPage(book)?.let {
+                    counted[book.contentHash] = it
+                    emit(BookWords(counted.toMap()))
+                }
+            }
+            emit(BookWords(counted.toMap(), complete = true))
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BookWords())
 
     private val _uncounted = MutableStateFlow<FinishedBook?>(null)
 

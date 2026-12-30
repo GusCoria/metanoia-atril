@@ -98,6 +98,8 @@ import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.VoiceSettingsScreen
 import io.github.guscoria.metanoiaatril.ui.stats.FinishedBooksScreen
 import io.github.guscoria.metanoiaatril.ui.stats.GoalsScreen
+import io.github.guscoria.metanoiaatril.ui.stats.PaceScreen
+import io.github.guscoria.metanoiaatril.ui.stats.PastGoalsScreen
 import io.github.guscoria.metanoiaatril.ui.stats.StatsScreen
 import io.github.guscoria.metanoiaatril.ui.stats.StatsViewModel
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
@@ -148,13 +150,19 @@ sealed interface Route {
 
     data object Trash : Route
 
-    /** Desde la Biblioteca (docs/15). */
-    data object Stats : Route
+    /** Desde la Biblioteca, en este mes, o desde Metas pasadas, en [period] (docs/15). */
+    data class Stats(val period: StatsPeriod? = null) : Route
 
     /** Los libros terminados en ese mes o año. */
     data class FinishedBooks(val period: StatsPeriod) : Route
 
+    /** El ritmo de lectura hasta ese mes o en ese año. */
+    data class Pace(val period: StatsPeriod) : Route
+
+    /** Las metas de los próximos meses. */
     data object Goals : Route
+
+    data object PastGoals : Route
 
     data object Collections : Route
 
@@ -200,14 +208,20 @@ internal fun Route.key(): String = when (this) {
     Route.Restore -> "restore"
     Route.BackupReport -> "backup-report"
     Route.Trash -> "trash"
-    Route.Stats -> "stats"
-    is Route.FinishedBooks -> "finished:${period.start}:${if (period.byYear) "year" else "month"}"
+    is Route.Stats -> if (period == null) "stats" else "stats:${period.key()}"
+    is Route.FinishedBooks -> "finished:${period.key()}"
+    is Route.Pace -> "pace:${period.key()}"
     Route.Goals -> "goals"
+    Route.PastGoals -> "past-goals"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}:${placeId.orEmpty()}"
     is Route.Note -> "note:$id:${if (isNew) "new" else ""}"
 }
+
+private fun StatsPeriod.key() = "$start:${if (byYear) "year" else "month"}"
+
+private fun periodOf(parts: List<String>) = StatsPeriod(LocalDate.parse(parts[1]), byYear = parts[2] == "year")
 
 internal fun routeOf(key: String): Route {
     val parts = key.split(":", limit = 4)
@@ -227,9 +241,11 @@ internal fun routeOf(key: String): Route {
         "restore" -> Route.Restore
         "backup-report" -> Route.BackupReport
         "trash" -> Route.Trash
-        "stats" -> Route.Stats
-        "finished" -> Route.FinishedBooks(StatsPeriod(LocalDate.parse(parts[1]), byYear = parts[2] == "year"))
+        "stats" -> Route.Stats(if (parts.size > 1) periodOf(parts) else null)
+        "finished" -> Route.FinishedBooks(periodOf(parts))
+        "pace" -> Route.Pace(periodOf(parts))
         "goals" -> Route.Goals
+        "past-goals" -> Route.PastGoals
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null }, parts[3].ifEmpty { null })
@@ -399,19 +415,26 @@ private fun Screens(
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
                     onOpenBook = { bookId -> open(Route.Reader(bookId)) },
-                    onOpenStats = dropUnlessResumed { open(Route.Stats) },
+                    onOpenStats = dropUnlessResumed { open(Route.Stats()) },
                 )
             }
-            entry<Route.Stats> {
+            entry<Route.Stats> { route ->
                 StatsScreen(
                     hiltViewModel<StatsViewModel>(),
+                    route.period,
                     onBack = dropUnlessResumed { back() },
                     onOpenFinished = { open(Route.FinishedBooks(it)) },
+                    onOpenPace = { open(Route.Pace(it)) },
                     onOpenGoals = dropUnlessResumed { open(Route.Goals) },
+                    onOpenPastGoals = dropUnlessResumed { open(Route.PastGoals) },
                 )
             }
             entry<Route.FinishedBooks> { route ->
                 FinishedBooksScreen(hiltViewModel<StatsViewModel>(), route.period, onBack = dropUnlessResumed { back() })
+            }
+            entry<Route.Pace> { route -> PaceScreen(hiltViewModel<StatsViewModel>(), route.period, onBack = dropUnlessResumed { back() }) }
+            entry<Route.PastGoals> {
+                PastGoalsScreen(hiltViewModel<StatsViewModel>(), onBack = dropUnlessResumed { back() }, onOpen = { open(Route.Stats(it)) })
             }
             entry<Route.Goals> { GoalsScreen(hiltViewModel<StatsViewModel>(), onBack = dropUnlessResumed { back() }) }
             entry<Route.Collections> {

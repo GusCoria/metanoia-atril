@@ -1,7 +1,7 @@
 # Fase 9: estadísticas y metas
 
 Base: requisito nuevo aprobado (`08`, M-15, M-16 y M-18) y el registro de sesiones, que ya funciona (`09`). Maqueta: `diseno/atril-aves.html`, sección «Metas y estadísticas».
-**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Metas por mes (ES-11 a ES-18), pedidas después: hechas en la 0.3.65 y probadas, menos el ritmo de lectura (ES-16) y las metas pasadas (ES-18), que van en la 0.3.66. Al final, la 3.
+**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Metas por mes (ES-11 a ES-18), pedidas después: hechas en la 0.3.65 y probadas; el ritmo de lectura (ES-16) y las metas pasadas (ES-18), hechas en la 0.3.66 y probadas (348 a 354; la 355 y la 356 esperan al 1 de enero). Al final, la 3.
 
 ## Ya decidido
 
@@ -95,7 +95,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 
 **Confirmado:** además de − y +, botones de −10 y +10; elegir los meses y poner a cada uno una meta distinta. Cambia ES-6: la meta del mes deja de repetirse sola.
 
-**Aprobado (usuario, 2026-12-30).** En dos versiones: **0.3.65**, metas (ES-11 a ES-15 y ES-17), hecha y probada en el teléfono (339 a 347); **0.3.66**, ritmo de lectura (ES-16) y metas pasadas (ES-18), sin programar (maqueta: «Tu ritmo en el resumen», «Tu ritmo», «Metas pasadas en el resumen», «Metas pasadas» y «Un mes de Metas pasadas»).
+**Aprobado (usuario, 2026-12-30).** En dos versiones: **0.3.65**, metas (ES-11 a ES-15 y ES-17), hecha y probada en el teléfono (339 a 347); **0.3.66**, ritmo de lectura (ES-16) y metas pasadas (ES-18), hecha (maqueta: «Tu ritmo en el resumen», «Tu ritmo», «Metas pasadas en el resumen», «Metas pasadas» y «Un mes de Metas pasadas»).
 
 | # | Tema | Decisión | Alternativa descartada |
 |---|---|---|---|
@@ -114,7 +114,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 
 Los límites no cambian: de 1 a 999. −10 y +10 se detienen en 1 y en 999.
 
-**También en la 0.3.66 (aprobado por el usuario, 2026-12-30), sin programar:** al restaurar una copia, el texto del interruptor de ajustes dirá también «metas»: «Tema, letra, voces, márgenes y metas de la copia». Solo vuelven con él encendido (ES-10), y hoy no lo dice.
+**También en la 0.3.66 (aprobado por el usuario, 2026-12-30):** al restaurar una copia, el texto del interruptor de ajustes dice «Tema, letra, voces, márgenes y metas de la copia». Las metas solo vuelven con él encendido (ES-10).
 
 **Cómo se comporta la 0.3.65, además de lo anterior:**
 - La hoja enseña un año cada vez. Al pasar a otro se quitan las marcas, para no guardar en meses que no están a la vista.
@@ -126,6 +126,20 @@ Los límites no cambian: de 1 a 999. −10 y +10 se detienen en 1 y en 999.
 **Detalles míos, que la maqueta no tenía:** «Próximos meses» sale solo si hay alguna meta puesta para después. Desde esa pantalla, «+ Meta» empieza por el mes siguiente. Al tocar una meta, la hoja deja pasar de libros a tiempo, para poner la que falte en ese mes.
 
 **Cómo está hecho:** cada meta va en su clave de los ajustes (`goal_books_month_2027-01`, `goal_time_year_2027`); un 0 en un año dice que desde ahí ya no hay. `OldGoalsMigration` pasa las claves antiguas al abrir la app, y `BackupArchive.settings`, al leer una copia. La base de datos no cambia.
+
+### Ritmo de lectura y metas pasadas (0.3.66, 2026-12-30)
+
+**Cómo se comporta, además de ES-16 y ES-18:**
+- El ritmo es el tiempo leído dividido entre las páginas avanzadas. Las palabras por minuto usan la media de palabras por página de cada libro.
+- La primera vez, la cifra de palabras dice «…» mientras se cuentan los libros leídos: de 0,3 a 4 segundos por novela en el emulador. Después sale enseguida.
+- Un libro eliminado sigue en «Tu ritmo». Conserva las palabras por minuto si se contaron antes de eliminarlo; si no, solo los minutos por página.
+- «Tu ritmo» enseña los seis meses que acaban en el que se estaba viendo o, desde «Año», los doce. La lista de libros es la de ese mes o año.
+- Sin lectura en ese periodo, las dos cifras dicen «—» y no se pueden tocar.
+- «Metas pasadas» sale solo en el mes y el año en curso. Las flechas llegan hasta el primer mes con metas, aunque sea anterior a la primera lectura.
+
+**Confirmado (usuario, 2026-12-30):** no cuentan para el ritmo las sesiones de menos de 10 segundos por página (más de 1500 palabras por minuto): hojear un libro para buscar un sitio daba cifras absurdas. Sí siguen en el tiempo y las páginas leídas. Si en la misma sesión se lee y se hojea, cuenta entera.
+
+**Cómo está hecho:** `data/reading/WordCounter.kt` abre el EPUB, cuenta las palabras con `BreakIterator` y guarda solo la media en un archivo privado (`no_backup/words-per-page`: huella del libro y número). No va en las copias, porque se puede volver a contar. `ReadingStats.pace` hace la media y `Goals.past` ordena las metas pasadas. Ni la base de datos ni las dependencias cambian. Contrastado con otra cuenta en 10 novelas: difiere menos del 0,2 %.
 
 ## Fuera de esta fase
 
