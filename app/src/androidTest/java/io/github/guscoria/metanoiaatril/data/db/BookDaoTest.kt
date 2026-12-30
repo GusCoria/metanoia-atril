@@ -102,6 +102,25 @@ class BookDaoTest {
         assertEquals(listOf(FinishedReadingEntity("aaa", 20)), dao.getFinishedReadings())
     }
 
+    @Test
+    fun lasLecturasTerminadasDicenCualSonYSePuedenQuitarSinTocarElLibro() = runTest {
+        val id = dao.insert(book("aaa", "Niebla", addedAt = 1))
+        dao.markFinished(id, finishedAt = 20)
+        dao.restart(id)
+        dao.markFinished(id, finishedAt = 30)
+        dao.markDeleted(id, deletedAt = 40)
+        fun FinishedBook.told() = Triple(book.title, readAt, number)
+        assertEquals("Un libro eliminado sigue contando", listOf(Triple("Niebla", 30L, 2), Triple("Niebla", 20L, 1)), dao.observeFinishedBooks().first().map { it.told() })
+
+        val first = FinishedReadingEntity("aaa", 20)
+        dao.deleteFinishedReading(first)
+        assertEquals(listOf(Triple("Niebla", 30L, 1)), dao.observeFinishedBooks().first().map { it.told() })
+        assertEquals("Sigue terminado", 30L, dao.findByHash("aaa")?.finishedAt)
+
+        dao.saveFinishedReading(first)
+        assertEquals(listOf(2, 1), dao.observeFinishedBooks().first().map { it.number })
+    }
+
     private fun note(id: String, hash: String?, trashedAt: Long? = null) = NoteEntity(
         id, hash, null, null, null, null, null, null, title = id, createdAt = 1, modifiedAt = 1, deletedAt = trashedAt, linkedBookHash = hash,
     )

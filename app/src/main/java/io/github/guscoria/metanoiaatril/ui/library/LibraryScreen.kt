@@ -90,6 +90,7 @@ fun LibraryScreen(
     pendingImport: List<Uri>,
     onPendingImportConsumed: () -> Unit,
     onOpenBook: (Long) -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     val books by viewModel.books.collectAsStateWithLifecycle()
     val grid by viewModel.grid.collectAsStateWithLifecycle()
@@ -225,6 +226,10 @@ fun LibraryScreen(
                         IconButton(onClick = { filterSheet = true }) {
                             Icon(painterResource(R.drawable.ic_filter), contentDescription = stringResource(R.string.library_sort_and_filter))
                         }
+                    }
+                    // Siempre: lo leído sigue contando aunque se eliminen los libros (docs/15).
+                    IconButton(onClick = onOpenStats) {
+                        Icon(painterResource(R.drawable.ic_stats), contentDescription = stringResource(R.string.stats_title))
                     }
                     grid?.let { GridToggle(it, viewModel::setGrid) }
                 }

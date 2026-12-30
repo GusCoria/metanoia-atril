@@ -561,6 +561,20 @@ Corrige la 314. Sin TalkBack. Se instala encima, sin borrar nada.
 317. Instalar encima de la anterior: siguen los libros, los marcadores, los resaltados y los colores propios.
 318. Color propio: mover una barra, escribir después un código en el campo, volver a mover una barra y guardar. El código y la muestra cambian siempre, y el libro sigue en su página con el texto seleccionado.
 
+## Cambios del APK 0.3.62 (pasadas: 319 a 326, usuario, 2026-12-30)
+Estadísticas (`15`, etapa 1). Se instala encima, sin borrar nada. Usa los datos que Atril ya tenía guardados de tu lectura.
+
+319. Instalar encima de la anterior: siguen los libros, las notas, los marcadores y los ajustes.
+320. Biblioteca: arriba sale el icono de la gráfica, entre los filtros y la vista, y el título cabe entero.
+321. Tocar la gráfica: sale diciembre de 2026, con tu tiempo leído y escuchado, los libros terminados y las páginas. Comprobar que las cifras te cuadran. Leer unos minutos, volver a entrar y ver que lo leído sube.
+322. Escuchar unos minutos con la voz: sube lo escuchado, y no lo leído ni las páginas.
+323. «Año»: los libros terminados salen en su mes. Las flechas están apagadas si no hay nada antes ni después.
+324. Tocar «libros terminados»: salen cuáles y cuándo. Quitar uno con la ✕ y «Deshacer»: vuelve. Quitar uno y salir: la cifra baja, y en la Biblioteca el libro sigue «Terminado».
+325. Marcar un libro como terminado, usar «Empezar a leer de nuevo» y volver a marcarlo: sale dos veces, la segunda como «2.ª lectura». Después, quitar las dos si eran de prueba.
+326. Girar la pantalla y mirarlo con tu tema y tu letra: nada se corta.
+
+A partir del 1 de enero: el mes empieza de cero y la flecha de la izquierda lleva a diciembre.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

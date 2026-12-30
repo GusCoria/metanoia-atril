@@ -3,6 +3,8 @@ package io.github.guscoria.metanoiaatril.data.book
 import android.util.Log
 import io.github.guscoria.metanoiaatril.data.db.BookDao
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
+import io.github.guscoria.metanoiaatril.data.db.FinishedBook
+import io.github.guscoria.metanoiaatril.data.db.FinishedReadingEntity
 import io.github.guscoria.metanoiaatril.di.ApplicationScope
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,6 +46,17 @@ class BookRepository @Inject constructor(
 
     /** Deshace [markFinished] sin tocar la posición. */
     suspend fun unmarkFinished(bookId: Long) = bookDao.unmarkFinished(bookId)
+
+    /** Cada lectura terminada, con su libro, también los eliminados (docs/15). */
+    fun observeFinishedBooks(): Flow<List<FinishedBook>> = bookDao.observeFinishedBooks()
+
+    /** Quita [reading] de la cuenta; el libro sigue terminado en la Biblioteca (docs/15, ES-5). */
+    suspend fun uncountFinished(reading: FinishedBook) = bookDao.deleteFinishedReading(reading.entity)
+
+    /** Deshace [uncountFinished]. */
+    suspend fun countFinished(reading: FinishedBook) = bookDao.saveFinishedReading(reading.entity)
+
+    private val FinishedBook.entity get() = FinishedReadingEntity(book.contentHash, readAt)
 
     suspend fun restart(bookId: Long) = bookDao.restart(bookId)
 

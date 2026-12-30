@@ -1,6 +1,7 @@
 package io.github.guscoria.metanoiaatril.data.db
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 
 /**
@@ -11,4 +12,11 @@ import androidx.room.Entity
 data class FinishedReadingEntity(
     @ColumnInfo(name = "book_hash") val bookHash: String,
     @ColumnInfo(name = "finished_at") val finishedAt: Long,
+)
+
+/** Una lectura terminada con la ficha de su libro, que puede estar eliminado. [number]: 2 en la segunda lectura. */
+data class FinishedBook(
+    @Embedded val book: BookEntity,
+    @ColumnInfo(name = "read_at") val readAt: Long,
+    val number: Int,
 )

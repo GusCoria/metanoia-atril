@@ -9,13 +9,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.Duration
 
 /** Lo que deja marca al borrarse. Los libros no: su ficha se conserva, con la fecha en `books.deleted_at`. */
-enum class DeletedKind { NOTE, HIGHLIGHT, BOOKMARK, TAG, COLLECTION, COLLECTION_BOOK }
+enum class DeletedKind { NOTE, HIGHLIGHT, BOOKMARK, TAG, COLLECTION, COLLECTION_BOOK, FINISHED }
 
 /**
  * Marca de algo borrado del todo (docs/12, C-1): al restaurar una copia que aún lo tenga, no vuelve por sí solo.
  * Si lo borrado existe otra vez (se deshizo, o se creó de nuevo con la misma clave), la marca no cuenta.
  * [item]: el id; en las etiquetas, su clave; en un libro quitado de una colección, el id de esta y la huella del libro,
- * separados por un espacio.
+ * separados por un espacio; en una lectura terminada, la huella y la fecha, igual.
  */
 @Entity(tableName = "deletions", primaryKeys = ["kind", "item"])
 data class DeletionEntity(
@@ -43,6 +43,7 @@ internal object DeletionMarks : RoomDatabase.Callback() {
             "collection_books", DeletedKind.COLLECTION_BOOK, "OLD.collection_id || ' ' || OLD.book_hash",
             condition = "WHEN EXISTS (SELECT 1 FROM collections WHERE id = OLD.collection_id)",
         )
+        db.markDeleted("finished_readings", DeletedKind.FINISHED, "OLD.book_hash || ' ' || OLD.finished_at")
         try {
             db.execSQL("DELETE FROM deletions WHERE deleted_at < ?", arrayOf<Any>(System.currentTimeMillis() - KEPT_MS))
         } catch (e: SQLiteFullException) {

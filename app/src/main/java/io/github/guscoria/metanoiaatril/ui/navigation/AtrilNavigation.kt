@@ -58,6 +58,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.FolderState
+import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
 import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
 import io.github.guscoria.metanoiaatril.ui.folder.FolderViewModel
 import io.github.guscoria.metanoiaatril.ui.hideKeyboard
@@ -95,7 +96,11 @@ import io.github.guscoria.metanoiaatril.ui.settings.RestoreViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsScreen
 import io.github.guscoria.metanoiaatril.ui.settings.SettingsViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.VoiceSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.stats.FinishedBooksScreen
+import io.github.guscoria.metanoiaatril.ui.stats.StatsScreen
+import io.github.guscoria.metanoiaatril.ui.stats.StatsViewModel
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import java.time.LocalDate
 
 /** Pantallas de la app. */
 sealed interface Route {
@@ -142,6 +147,12 @@ sealed interface Route {
 
     data object Trash : Route
 
+    /** Desde la Biblioteca (docs/15). */
+    data object Stats : Route
+
+    /** Los libros terminados en ese mes o año. */
+    data class FinishedBooks(val period: StatsPeriod) : Route
+
     data object Collections : Route
 
     /** Los libros de una colección, abierta desde la pestaña Colecciones. */
@@ -186,6 +197,8 @@ internal fun Route.key(): String = when (this) {
     Route.Restore -> "restore"
     Route.BackupReport -> "backup-report"
     Route.Trash -> "trash"
+    Route.Stats -> "stats"
+    is Route.FinishedBooks -> "finished:${period.start}:${if (period.byYear) "year" else "month"}"
     Route.Collections -> "collections"
     is Route.CollectionBooks -> "collection:$id"
     is Route.Reader -> "reader:$bookId:${noteId.orEmpty()}:${placeId.orEmpty()}"
@@ -210,6 +223,8 @@ internal fun routeOf(key: String): Route {
         "restore" -> Route.Restore
         "backup-report" -> Route.BackupReport
         "trash" -> Route.Trash
+        "stats" -> Route.Stats
+        "finished" -> Route.FinishedBooks(StatsPeriod(LocalDate.parse(parts[1]), byYear = parts[2] == "year"))
         "collections" -> Route.Collections
         "collection" -> Route.CollectionBooks(parts[1])
         "reader" -> Route.Reader(parts[1].toLong(), parts[2].ifEmpty { null }, parts[3].ifEmpty { null })
@@ -379,7 +394,14 @@ private fun Screens(
                     pendingImport = pendingImport,
                     onPendingImportConsumed = onPendingImportConsumed,
                     onOpenBook = { bookId -> open(Route.Reader(bookId)) },
+                    onOpenStats = dropUnlessResumed { open(Route.Stats) },
                 )
+            }
+            entry<Route.Stats> {
+                StatsScreen(hiltViewModel<StatsViewModel>(), onBack = dropUnlessResumed { back() }, onOpenFinished = { open(Route.FinishedBooks(it)) })
+            }
+            entry<Route.FinishedBooks> { route ->
+                FinishedBooksScreen(hiltViewModel<StatsViewModel>(), route.period, onBack = dropUnlessResumed { back() })
             }
             entry<Route.Collections> {
                 CollectionsScreen(hiltViewModel<CollectionsViewModel>(), onOpen = { id -> open(Route.CollectionBooks(id)) })

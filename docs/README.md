@@ -18,6 +18,7 @@ Contexto reunido para continuar el desarrollo (también para Claude Code). Orden
 | `12-plan-fase-7.md` | Fase 7 (copias de seguridad): decisiones aprobadas, combinación y etapas. Modifica 03, §5 | Máxima para la Fase 7 |
 | `13-plan-fase-5.md` | Fase 5 (diccionario sin conexión): plan, decisiones D-1 a D-17 y etapas | Máxima para la Fase 5 |
 | `14-plan-fase-6.md` | Fase 6 (buscar en el libro, marcadores y «Mis marcadores»): plan, decisiones MA-1 a MA-14 y etapas | Máxima para la Fase 6 |
+| `15-plan-fase-9.md` | Fase 9 (estadísticas y metas): plan, decisiones ES-1 a ES-10 y etapas | Máxima para la Fase 9 |
 | `pruebas-telefono.md` | Qué ya se comprobó y qué falta probar en el teléfono real (APK 0.2.0) | Pruebas pendientes |
 | `00-descripcion-proyecto.md` | Descripción y alcance de la primera etapa | Contexto |
 

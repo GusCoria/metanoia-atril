@@ -32,10 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 
 /**
  * Cabecera de las pestañas: título grande con un filete doble debajo (docs/diseno/atril-aves.html). Con [onBack], la
@@ -46,7 +48,11 @@ import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Column {
         TopAppBar(
-            title = { Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                // Con cuatro iconos, «Biblioteca» no cabe a su tamaño en un teléfono estrecho.
+                val style = MaterialTheme.typography.headlineMedium
+                Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = style.shrinkToFit(min = 14.sp))
+            },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {

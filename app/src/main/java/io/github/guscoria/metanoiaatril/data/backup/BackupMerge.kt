@@ -158,7 +158,7 @@ class BackupMerge(private val here: Snapshot, private val copy: Snapshot, privat
         val rows = Snapshot(
             books = books,
             sessions = mergedSessions(),
-            finished = copy.finished - here.finished.toSet(),
+            finished = (copy.finished - here.finished.toSet()).filter { recover || (DeletedKind.FINISHED to "${it.bookHash} ${it.finishedAt}") !in marks },
             tags = tags,
             notes = addedNotes.map { it.withLinkOf(null) } + recoveredNotes +
                 copy.notes.filter { it.id in chosen }.map { it.copy(deletedAt = null).withLinkOf(notesHere[it.id]) },

@@ -1,0 +1,82 @@
+# Fase 9: estadísticas y metas
+
+Base: requisito nuevo aprobado (`08`, M-15, M-16 y M-18) y el registro de sesiones, que ya funciona (`09`). Maqueta: `diseno/atril-aves.html`, sección «Metas y estadísticas».
+**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono. Siguen la 2 y la 3.
+
+## Ya decidido
+
+| Tema | Decisión | Dónde |
+|---|---|---|
+| Entrada | Una gráfica arriba en la Biblioteca, junto a buscar, filtrar y vista | `08`, M-15 |
+| Leído y escuchado | El resumen los enseña siempre por separado | `08`, M-16 |
+| Voz en las metas | «Sumar la voz al tiempo leído», apagado al principio. El ajuste ya existe | `08`, M-16 y M-31 |
+| Metas | Libros terminados o tiempo, por mes o por año, con una barra de avance | Maqueta |
+| Tono | Sin rachas, avisos ni notificaciones | Maqueta |
+| Relecturas | Cuentan como otro libro terminado; la Biblioteca dice «Releyendo, 2.ª lectura» | `09` y maqueta |
+| Medianoche | Una sesión pertenece entera al día en que empezó | `09` |
+| Libro eliminado | Su tiempo y sus lecturas terminadas siguen contando | `09` |
+
+## Lo que encontré al preparar el plan
+
+- **No se empieza de cero.** Atril guarda el tiempo, las páginas y los libros terminados desde el 17 de diciembre de 2026, y van en las copias de seguridad. El resumen saldrá con esos datos.
+- **Un libro marcado como terminado por error cuenta para siempre.** Solo se puede deshacer en los segundos que dura el aviso; después, «Empezar a leer de nuevo» le quita la marca, pero no la lectura anotada. Tampoco se distinguen los que leíste hace años y marcas hoy: contarían como terminados este mes. Hasta ahora daba igual, porque no se enseñaba. Lo resuelve ES-5.
+- **La maqueta no cuadraba:** el año dibujaba dos libros en diciembre y la meta decía «1 de 2». Corregido.
+- **Faltaban por dibujar** el resumen del mes, cómo ver otros meses, y cómo cambiar o quitar una meta.
+
+## Decisiones aprobadas (2026-12-29)
+
+| # | Tema | Decisión | Alternativa descartada |
+|---|---|---|---|
+| ES-1 | **Qué abre primero** | El mes en curso. Las flechas van a meses o años anteriores, hasta el primero con datos. | Solo el mes y el año en curso: lo anterior no se podría ver. |
+| ES-2 | **Gráfica del mes** | Tiempo por día, con lo leído y lo escuchado en dos tonos. La del año sigue como estaba: libros terminados por mes, ahora con los doce. | El mes sin gráfica, solo las cifras. |
+| ES-3 | **Páginas** | Solo las leídas; las que pasa la voz no suman. | Sumarlas cuando «Sumar la voz» está encendido, como en el pie. |
+| ES-4 | **Qué es un libro terminado** | Cada vez que se marca, a mano o al llegar al final, en la fecha en que se marcó. | — |
+| ES-5 | **Lista de libros terminados** | Al tocar la cifra, cuáles son y cuándo. La ✕ quita uno de la cuenta, con Deshacer; en la Biblioteca sigue terminado. **No estaba pedida:** sin ella no hay forma de corregir la cuenta. | No hacerla y aceptar la cuenta como esté. |
+| ES-6 | **Cuántas metas** | Una de cada: libros al mes, libros al año, tiempo al mes y tiempo al año. Se repiten solas y empiezan de cero cada mes o cada año. | Metas distintas para cada mes concreto. |
+| ES-7 | **Poner el número** | Con − y +, o tocándolo para escribirlo; de 1 a 999 libros u horas. Se puede poner una meta sin haber leído nada. | Solo − y +: para 120 horas habría que tocar mucho. |
+| ES-8 | **Meta cumplida y quitar una** | La barra se llena y pone «Cumplida»; si te pasas, «13 de 12». «Quitar meta» no pregunta y tiene Deshacer. | Preguntar antes de quitar. |
+| ES-9 | **Dónde sale la relectura** | En la lista de la Biblioteca y en las opciones del libro. En la cuadrícula no cabe: sigue solo el porcentaje. | También en la cuadrícula, con letra muy pequeña. |
+| ES-10 | **Copias de seguridad** | Las metas van con los ajustes: vuelven si al restaurar está encendido el interruptor de ajustes. Una lectura quitada de la cuenta no vuelve al combinar una copia. | Combinarlas siempre, como los colores propios. |
+
+## Cómo se hará
+
+- **Resumen:** se calcula al abrirlo, con las tablas que ya existen (`reading_sessions` y `finished_readings`). El mes y el día son los del teléfono.
+- **Metas:** cuatro números en los ajustes que ya se guardan (DataStore). Sin tabla nueva.
+- **Quitar una lectura de la cuenta:** borra su fila de `finished_readings` y deja una marca de borrado, como las notas (`12`, C-1). Las tablas no cambian, pero la base sube a la versión 22: así un Atril anterior avisa de que la copia es más nueva, en vez de darla por dañada.
+- **Gráficas:** dibujadas con Compose, sin biblioteca nueva. TalkBack leerá las cifras, no solo «gráfica».
+- **Sin** permisos, dependencias ni Internet.
+
+**Riesgo:** con la gráfica, la cabecera de la Biblioteca lleva cuatro iconos. En pantallas de 320 dp el título podría cortarse; si pasa, se encoge la letra del título.
+
+## Etapas
+
+Cada una termina con un APK y tus pruebas en el teléfono.
+
+| Etapa | Contenido |
+|---|---|
+| 1 | **Estadísticas** (ES-1 a ES-5): la gráfica en la Biblioteca, mes, año y libros terminados. **Hecha en la 0.3.62;** pruebas 319 a 326 pasadas en el teléfono (usuario, 2026-12-30). |
+| 2 | **Metas y relectura** (ES-6 a ES-10). |
+| 3 | **Cierre:** TalkBack, letra grande y pantallas estrechas en lo nuevo, commit y, si lo apruebas, subirlo. |
+
+## Etapa 1: estadísticas (0.3.62, 2026-12-29)
+
+**Cómo se comporta, además de ES-1 a ES-5:**
+- La gráfica de la Biblioteca sale siempre, también con la biblioteca vacía: lo leído sigue contando aunque se eliminen los libros.
+- Al pasar de un año a «Mes» se queda en ese año. Las flechas se apagan en el primer periodo con datos y en el actual.
+- Menos de un minuto cuenta como 0 min en las cifras; la suma se hace antes de redondear.
+- «2.ª lectura» cuenta solo las lecturas anotadas: al quitar una, las siguientes bajan un número.
+- Quitar una lectura de la cuenta no cambia el libro. Si se sale de la lista con el aviso en pantalla, ya no se puede deshacer.
+- Las fechas salen como en Mis notas («Hoy», «Ayer», «1 oct»).
+
+**Detalles míos, que la maqueta no tenía:** «Máximo: 1 h 09» junto al título de la gráfica del mes, porque sin él las barras no dicen cuánto es, y las cifras en una columna con letra muy grande en una pantalla estrecha, para no partir palabras.
+
+**Cuatro iconos en la cabecera:** «Biblioteca» cabe a su tamaño en un teléfono normal. En 320 dp, o con letra grande, encoge en vez de cortarse; vale para todas las cabeceras.
+
+**TalkBack:** la gráfica es una sola parada que dice los días con lectura («Día 2: 20 min leídos, 23 min escuchados»). Al cambiar de mes dice el nuevo.
+
+**Límite:** un libro terminado antes del 17 de diciembre de 2026 y desmarcado antes de esa fecha no está en el historial (`09`).
+
+## Fuera de esta fase
+
+- Estadísticas de cada libro, exportar o compartir el resumen, y cambiar la fecha de una lectura terminada: no están pedidos.
+- Rachas, avisos y notificaciones: descartados en la maqueta.

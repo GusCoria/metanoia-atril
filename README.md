@@ -4,14 +4,15 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro y marcadores), en curso: hechos la búsqueda, los marcadores en el lector, «Mis marcadores», los colores propios y TalkBack en todo ello; faltan tus pruebas de la 0.3.60 y el cierre.** APK actual: 0.3.61. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro, marcadores, «Mis marcadores» y colores propios), terminada; Fase 9 (estadísticas y metas), en curso.** APK actual: 0.3.62. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en
 > voz alta, las notas (citas, editor con formato, etiquetas, búsqueda, papelera, resaltados en cinco colores y
 > exportación a Markdown) y las copias de seguridad: manuales y automáticas, con los libros y con contraseña si se quiere.
 > Planes, decisiones y limitaciones: `docs/06-plan-fase-1.md`, `docs/07-propuesta-fase-2.md`, `docs/10-plan-notas.md`,
-> `docs/11-plan-fase-4.md`, `docs/12-plan-fase-7.md`, `docs/13-plan-fase-5.md` y `docs/14-plan-fase-6.md`.
+> `docs/11-plan-fase-4.md`, `docs/12-plan-fase-7.md`, `docs/13-plan-fase-5.md`, `docs/14-plan-fase-6.md` y
+> `docs/15-plan-fase-9.md`.
 
 ## Imágenes
 Las aves y el icono que usa Atril ahora **están creados con inteligencia artificial y son provisionales**: se cambiarán
@@ -55,7 +56,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 │   ├── bookmark/          Marcadores: guardar, editar y quitar
 │   ├── highlight/         Resaltados: guardar, unir y quitar
 │   ├── note/              Repositorio de notas, título automático, formato de cita y exportación
-│   ├── reading/           Medición y registro de las sesiones de lectura
+│   ├── reading/           Medición y registro de las sesiones de lectura, y las cuentas de Estadísticas
 │   └── settings/          DataStore: ubicación de los libros, ajustes del lector, último intent externo
 ├── epub/                  EpubOpener: único punto que abre publicaciones con Readium
 ├── tts/                   Lectura en voz alta: control, servicio multimedia, voces y temporizador
@@ -66,6 +67,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
     ├── notes/             Mis notas, detalle y editor de una nota, papelera
     ├── reader/            Lector: pantalla, panel de ajustes, hoja de selección, ViewModel, sesión y fragmento de Readium
     ├── saved/             Mis marcadores: las cintas y los resaltados de todos los libros
+    ├── stats/             Estadísticas: el mes, el año y los libros terminados
     ├── settings/          Ajustes generales: tema, voces, letras, carpeta de Atril y copias de seguridad
     └── theme/             Tema Material 3, letra de la app, muestras de los temas y color de las aves
 ```
@@ -100,7 +102,7 @@ app/src/main/java/io/github/guscoria/metanoiaatril/
 
 ## Pendientes
 - Prueba en un teléfono real: `docs/pruebas-telefono.md`.
-- Licencia del repositorio (por decidir).
+- Licencia del repositorio: GPL-3.0, decidida el 2026-12-29; falta el archivo `LICENSE`.
 - Aves e icono definitivos, creados por una persona.
 - Siguiente fase: hoja de ruta en `docs/03-propuesta-v1-app-duradera.md`, sección 8.
 

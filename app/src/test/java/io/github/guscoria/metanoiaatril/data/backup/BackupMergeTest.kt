@@ -119,10 +119,12 @@ class BackupMergeTest {
                 mark(DeletedKind.TAG, "unamuno"),
                 mark(DeletedKind.COLLECTION, "c1"),
                 mark(DeletedKind.COLLECTION_BOOK, "c2 h1"),
+                mark(DeletedKind.FINISHED, "h2 3"),
             ),
         )
         val copy = Snapshot(
             books = listOf(book("h1"), book("h2")),
+            finished = listOf(FinishedReadingEntity("h2", 3)),
             notes = listOf(note("papelera"), note("borrada"), note("caducada"), note("sin-etiqueta")),
             tags = listOf(TagEntity(3, "Unamuno", "unamuno")),
             noteTags = listOf(NoteTagEntity("sin-etiqueta", 3), NoteTagEntity("borrada", 3)),
@@ -146,6 +148,7 @@ class BackupMergeTest {
         val all = on.rows()
         assertEquals(listOf("h1", "h2"), all.books.map { it.contentHash })
         assertTrue(all.books.none { it.deletedAt != null || it.hasFile })
+        assertEquals(copy.finished, all.finished)
         assertEquals(setOf("papelera", "borrada", "caducada"), all.notes.map { it.id }.toSet())
         assertTrue(all.notes.all { it.deletedAt == null })
         assertEquals(setOf(NoteTagEntity("sin-etiqueta", 1), NoteTagEntity("borrada", 1)), all.noteTags.toSet())

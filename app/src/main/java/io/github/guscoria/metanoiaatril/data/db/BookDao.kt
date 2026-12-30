@@ -1,10 +1,12 @@
 package io.github.guscoria.metanoiaatril.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import io.github.guscoria.metanoiaatril.data.book.StorageLocation
 import kotlinx.coroutines.flow.Flow
 
@@ -88,6 +90,21 @@ interface BookDao {
 
     @Query("SELECT * FROM finished_readings ORDER BY finished_at")
     suspend fun getFinishedReadings(): List<FinishedReadingEntity>
+
+    /** El historial con sus libros, también los eliminados; lo último, primero (docs/15). */
+    @Query(
+        "SELECT b.*, f.finished_at AS read_at, (SELECT COUNT(*) FROM finished_readings e " +
+            "WHERE e.book_hash = f.book_hash AND e.finished_at <= f.finished_at) AS number " +
+            "FROM finished_readings f JOIN books b ON b.content_hash = f.book_hash ORDER BY f.finished_at DESC",
+    )
+    fun observeFinishedBooks(): Flow<List<FinishedBook>>
+
+    /** Deja de contar esa lectura; el libro sigue como estuviera (docs/15, ES-5). */
+    @Delete
+    suspend fun deleteFinishedReading(reading: FinishedReadingEntity)
+
+    @Upsert
+    suspend fun saveFinishedReading(reading: FinishedReadingEntity)
 
     /**
      * "Empezar a leer de nuevo": quita la marca de terminado y reinicia progreso y posiciones (RF-LECT-003).

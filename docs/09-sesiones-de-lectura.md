@@ -22,6 +22,7 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 ## Historial de libros terminados (confirmado por el usuario)
 - Cada vez que se marca un libro como terminado, a mano o al pasar la última página, se anota la fecha en `finished_readings`. Las relecturas suman otra.
 - "Deshacer" quita la última anotación. "Empezar a leer de nuevo" no borra ninguna.
+- Se ven en Estadísticas › Libros terminados, donde se puede quitar una de la cuenta (`15`, ES-5).
 - Base de datos, versión 5. La migración copia los libros que ya estaban terminados; las fechas borradas antes de esta versión no se pueden recuperar.
 
 ## Cómo está hecho
@@ -38,4 +39,4 @@ Datos para las futuras estadísticas, metas y cronómetro (requisito nuevo, apro
 - Historial: prueba instrumentada de relectura y "Deshacer"; en emulador, la migración, volver a empezar un libro y marcarlo otra vez. "Deshacer" no se probó desde la pantalla.
 
 ## Pendiente de decidir
-- En qué fase entran las pantallas, y si la voz suma a la meta de tiempo.
+- Nada aquí: las pantallas son la Fase 9 (`15-plan-fase-9.md`), y la voz suma a las metas solo con su ajuste encendido (`08`, M-16).

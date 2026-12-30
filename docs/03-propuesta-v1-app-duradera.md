@@ -133,3 +133,20 @@ Después de los arreglos y antes de las copias (usuario, 2026-12-21): elegir var
 3. Propuestas de las secciones 2, 4 (umbral de más de 3 palabras) y 6 aún sin aprobar.
 4. **Marca de lectura «dónde me quedé»** (usuario, 2026-12-19; por revisar, sin fecha): se puede poner, pero no quitar ni ver en una lista. Hoy hay una sola por libro (`07`, D-TTS-4). Por decidir: cómo quitarla y si la lista muestra esa marca de cada libro o es la de los marcadores de la Fase 6 (RF-MAR-005/006), que aún no existen. Desde el 2026-12-21 también se pone desde la hoja de selección (`07`, D-TTS-4). **Decidido en `14`, MA-10 (aprobado el 2026-12-28): se podrá quitar desde la hoja de la bandera; no sale en «Mis marcadores». Hecho en la 0.3.57.**
 5. **Buscar dentro del libro** (pedido por el usuario, 2026-12-28; **hecho en la 0.3.51** y probado en el teléfono): una barra de búsqueda en el lector para encontrar texto en el libro abierto. La especificación no lo incluye: RF-BIB-004 busca libros en la biblioteca. Usa el buscador de Readium. **Decisiones, medidas y límites en `14`, MA-1 a MA-6 y «Etapa 1».**
+6. **Los marcadores funcionan raro en modo continuo** (usuario, 2026-12-29; **por revisar**): el marcador queda en un renglón distinto del que se estaba leyendo, y no se sabe qué parte del texto se marca. Leído en el código, sin reproducirlo aún: se guarda siempre el primer texto visible, arriba de la pantalla (`PAGE_START_JS`); en continuo se suele leer más abajo.
+7. **Pantallas de tableta** (usuario, 2026-12-29): las de ahora no le convencen. En la maqueta, sección «Tableta y horizontal», **aprobado (usuario, 2026-12-29):** la biblioteca de «Todo a la vista» con el lector de «Estantería». Las demás propuestas se guardan en la maqueta, por si se usan más adelante. Sin programar. El usuario tiene una tableta Huawei; en ella, las opciones «Marcadores» y «Resaltados» salen torcidas (**por revisar**, sin reproducir). Causa posible, leída en el código: en `SavedScreen.kt` esas opciones miden 480 dp como mucho y van pegadas a la izquierda, mientras las tarjetas ocupan todo el ancho.
+
+## 10. Decisiones sobre la publicación (usuario, 2026-12-29)
+- **Cuándo:** cuando esté todo, es decir, al terminar la Fase 8 completa, con Markdown y DSL.
+- **Dónde:** primero GitHub con Obtainium; **Google Play, después**. Cambia la recomendación de la sección 2, que la dejaba fuera.
+- **Aves e icono:** no se publica hasta tener **todos** los definitivos, hechos por una persona.
+- **Importar Markdown (RF-NOT-022):** lo exportado por Atril vuelve completo, con libro, fechas y etiquetas; de otras apps, cada archivo entra como una nota con su texto y su formato.
+- **Compartir una sola nota como imagen:** idea del usuario, **por definir**; no está en la especificación. Falta decidir qué lleva la imagen y en qué fase va.
+- **Licencia:** **GPL-3.0**. Falta añadir el archivo `LICENSE` al repositorio.
+- **Traducción:** se decide más adelante. No impide publicar.
+
+**Lo que pide Google** (páginas oficiales de ayuda, leídas el 2026-12-29; volver a mirarlas antes de publicar):
+- Cuenta de Play: 25 dólares, una vez, con documento de identidad. Muestra en público el nombre legal, el país y el correo; si la app gana dinero en Play, también la dirección completa.
+- Una cuenta personal nueva necesita una prueba cerrada con 12 personas durante 14 días seguidos antes de publicar.
+- **Donaciones:** Google no exige su sistema de pago si el 100 % llega al creador y no se da nada a cambio. El enlace de Atril parece encajar, pero ninguna página habla de un enlace así en una app gratuita. **Revisión necesaria** antes de publicar.
+- **También fuera de Play:** en 2027, los móviles Android con certificación de Google solo dejarán instalar apps nuevas de desarrolladores verificados. Afecta al APK de GitHub. Hay una cuenta gratuita, sin documento, con un máximo de dispositivos (una página de Google dice 20 y otra 50). México no tiene fecha publicada.

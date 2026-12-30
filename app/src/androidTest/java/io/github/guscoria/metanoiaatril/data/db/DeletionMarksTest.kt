@@ -81,6 +81,14 @@ class DeletionMarksTest {
     }
 
     @Test
+    fun unaLecturaQuitadaDeLaCuenta() = runBlocking {
+        val reading = FinishedReadingEntity("aaa", 20)
+        database.bookDao().saveFinishedReading(reading)
+        database.bookDao().deleteFinishedReading(reading)
+        assertEquals(setOf("FINISHED aaa 20"), marks())
+    }
+
+    @Test
     fun coleccionesYSusLibros() = runBlocking {
         val collections = database.collectionDao()
         listOf("c1", "c2").forEach { collections.insert(CollectionEntity(it, it, it, 1)) }

@@ -1,5 +1,7 @@
 package io.github.guscoria.metanoiaatril.ui.navigation
 
+import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -20,6 +22,9 @@ class RouteKeyTest {
             Route.Backups,
             Route.Restore,
             Route.Trash,
+            Route.Stats,
+            Route.FinishedBooks(StatsPeriod(LocalDate.of(2026, 12, 1), byYear = false)),
+            Route.FinishedBooks(StatsPeriod(LocalDate.of(2026, 1, 1), byYear = true)),
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),
             Route.Reader(7, placeId = "0b9e-4c1a"),

@@ -48,7 +48,7 @@ class MigrationTest {
             database.bookmarkDao().insert(listOf(BookmarkEntity("m1", "aaa", "{}", "En esto", null, null, 1, 1)))
         }
 
-        assertEquals(21, version(file))
+        assertEquals(22, version(file))
         assertEquals(16, version(copy))
         assertEquals(2, notes(copy))
     }
@@ -151,8 +151,8 @@ class MigrationTest {
         database.close()
         raw(origin) { db ->
             val triggers = DatabaseUtils.longForQuery(db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'", null)
-            assertEquals(6L, triggers)
-            listOf("notes", "highlights", "tags", "collections", "collection_books").forEach { db.execSQL("DROP TRIGGER mark_deleted_$it") }
+            assertEquals(7L, triggers)
+            listOf("notes", "highlights", "tags", "collections", "collection_books", "finished_readings").forEach { db.execSQL("DROP TRIGGER mark_deleted_$it") }
             db.execSQL("DROP TABLE deletions")
             db.toVersion(16)
         }

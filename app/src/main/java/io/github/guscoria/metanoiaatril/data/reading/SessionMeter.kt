@@ -14,16 +14,17 @@ data class ReadingClock(
     val waiting: Boolean = false,
 ) {
     /** «12 min», «1 h», «1 h 05» (docs/08, M-22). */
-    val time: String
-        get() {
-            val hours = minutes / 60
-            val rest = minutes % 60
-            return when {
-                hours == 0 -> "$minutes min"
-                rest == 0 -> "$hours h"
-                else -> "$hours h ${rest.toString().padStart(2, '0')}"
-            }
-        }
+    val time: String get() = shortTime(minutes)
+}
+
+internal fun shortTime(minutes: Int): String {
+    val hours = minutes / 60
+    val rest = minutes % 60
+    return when {
+        hours == 0 -> "$minutes min"
+        rest == 0 -> "$hours h"
+        else -> "$hours h ${rest.toString().padStart(2, '0')}"
+    }
 }
 
 /**

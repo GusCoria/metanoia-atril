@@ -453,7 +453,7 @@ private fun size(bytes: Long): String = Formatter.formatShortFileSize(LocalConte
 private fun words(count: Int): String = pluralStringResource(R.plurals.dictionaries_words, count, count(count))
 
 /** «68 702», con un espacio que no se parte. */
-private fun count(number: Int): String = "%,d".format(Locale.US, number).replace(',', '\u00A0')
+internal fun count(number: Int): String = "%,d".format(Locale.US, number).replace(',', '\u00A0')
 
 /** «Inglés → Español». */
 internal fun Dictionary.pairName() = "${languageName(from)} → ${languageName(to)}"

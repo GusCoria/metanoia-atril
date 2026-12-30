@@ -1,7 +1,7 @@
 # Fase 6: buscar en el libro, marcadores y «Mis marcadores»
 
 Base: RF-MAR-001 a 010 (`01`, §5) y «Buscar dentro del libro», pedido por el usuario el 2026-12-28 (`03`, §9). Maqueta: `diseno/atril-aves.html`, secciones «Buscar en el libro», «Marcadores y Mis marcadores» y, en «Lector», «Color propio».
-**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; etapa 4 hecha en la 0.3.59 y probada en el teléfono; etapa 5 (TalkBack) hecha en la 0.3.60 y la 0.3.61, y probada en el emulador.
+**Estado:** pantallas y decisiones MA-1 a MA-14 **aprobadas (usuario, 2026-12-28)**. Etapa 1 hecha en la 0.3.51 y probada en el teléfono; etapa 2 hecha en la 0.3.57 y probada en el teléfono; etapa 3 hecha en la 0.3.58 y probada en el teléfono; etapa 4 hecha en la 0.3.59 y probada en el teléfono; etapa 5 (TalkBack) hecha en la 0.3.60 y la 0.3.61, y probada en el emulador. **Fase cerrada y subida a `develop` el 2026-12-29.**
 
 ## Ya decidido
 
