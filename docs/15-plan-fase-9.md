@@ -1,7 +1,7 @@
 # Fase 9: estadísticas y metas
 
 Base: requisito nuevo aprobado (`08`, M-15, M-16 y M-18) y el registro de sesiones, que ya funciona (`09`). Maqueta: `diseno/atril-aves.html`, sección «Metas y estadísticas».
-**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono. Siguen la 2 y la 3.
+**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Sigue la 3.
 
 ## Ya decidido
 
@@ -55,7 +55,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 | Etapa | Contenido |
 |---|---|
 | 1 | **Estadísticas** (ES-1 a ES-5): la gráfica en la Biblioteca, mes, año y libros terminados. **Hecha en la 0.3.62;** pruebas 319 a 326 pasadas en el teléfono (usuario, 2026-12-30). |
-| 2 | **Metas y relectura** (ES-6 a ES-10). |
+| 2 | **Metas y relectura** (ES-6 a ES-10). **Hecha en la 0.3.64;** pruebas 330 a 338 pasadas en el teléfono (usuario, 2026-12-30). |
 | 3 | **Cierre:** TalkBack, letra grande y pantallas estrechas en lo nuevo, commit y, si lo apruebas, subirlo. |
 
 ## Etapa 1: estadísticas (0.3.62, 2026-12-29)
@@ -75,6 +75,21 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 **TalkBack:** la gráfica es una sola parada que dice los días con lectura («Día 2: 20 min leídos, 23 min escuchados»). Al cambiar de mes dice el nuevo.
 
 **Límite:** un libro terminado antes del 17 de diciembre de 2026 y desmarcado antes de esa fecha no está en el historial (`09`).
+
+## Etapa 2: metas y relectura (0.3.64, 2026-12-30)
+
+**Cómo se comporta, además de ES-6 a ES-10:**
+- «Metas» sale en el resumen, también al ver un mes o un año pasado, y siempre habla de los que están en curso.
+- Una meta nueva empieza por la primera que falta, con el número de la maqueta: 2 libros al mes, 12 al año, 10 horas al mes o 120 al año.
+- Una meta de tiempo se cumple con las horas completas: «9 h 59 de 10 h» todavía no.
+- «Releyendo» cuenta las lecturas anotadas: si se quita una de la cuenta (ES-5), el libro vuelve a enseñar solo el porcentaje. Un libro terminado sigue diciendo «Terminado».
+- Al restaurar con los ajustes, las metas de la copia sustituyen a las de aquí; una que solo está aquí se queda.
+
+**Detalles míos, que la maqueta no tenía:** sin ninguna meta, la pantalla se abre ya con la hoja y, si se cierra, enseña el colibrí con «Todavía no tienes metas». Con metas pero sin nada leído, el botón de Estadísticas dice «Metas». La nota sobre la voz sale solo si hay una meta de tiempo, y cambia si el ajuste está encendido.
+
+**Corregido de paso:** con la letra de Android grande, «Mes» y «Año» de Estadísticas encogían aunque cupieran.
+
+**Cómo está hecho:** `data/settings/GoalSettings.kt` guarda los cuatro números; `ReadingStats.progress` calcula lo que va de cada una. Las lecturas de cada libro salen de `finished_readings`. La base de datos no cambia.
 
 ## Fuera de esta fase
 

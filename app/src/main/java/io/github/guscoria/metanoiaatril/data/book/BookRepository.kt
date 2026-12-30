@@ -50,6 +50,9 @@ class BookRepository @Inject constructor(
     /** Cada lectura terminada, con su libro, también los eliminados (docs/15). */
     fun observeFinishedBooks(): Flow<List<FinishedBook>> = bookDao.observeFinishedBooks()
 
+    /** Cuántas veces se ha terminado cada libro, por su huella (docs/15, ES-9). */
+    fun observeTimesFinished(): Flow<Map<String, Int>> = bookDao.observeTimesFinished()
+
     /** Quita [reading] de la cuenta; el libro sigue terminado en la Biblioteca (docs/15, ES-5). */
     suspend fun uncountFinished(reading: FinishedBook) = bookDao.deleteFinishedReading(reading.entity)
 

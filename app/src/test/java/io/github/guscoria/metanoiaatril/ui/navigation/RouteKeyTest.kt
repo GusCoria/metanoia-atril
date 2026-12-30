@@ -25,6 +25,7 @@ class RouteKeyTest {
             Route.Stats,
             Route.FinishedBooks(StatsPeriod(LocalDate.of(2026, 12, 1), byYear = false)),
             Route.FinishedBooks(StatsPeriod(LocalDate.of(2026, 1, 1), byYear = true)),
+            Route.Goals,
             Route.Reader(7),
             Route.Reader(7, "0b9e-4c1a"),
             Route.Reader(7, placeId = "0b9e-4c1a"),

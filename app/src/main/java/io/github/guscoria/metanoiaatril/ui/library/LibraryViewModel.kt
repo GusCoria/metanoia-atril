@@ -137,6 +137,10 @@ class LibraryViewModel @Inject constructor(
     val facets: StateFlow<LibraryFacets?> = books.map { it?.facets(collator) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
+    /** Cuántas veces se ha terminado cada libro, por su huella (docs/15, ES-9). */
+    val timesFinished: StateFlow<Map<String, Int>> = repository.observeTimesFinished()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyMap())
+
     private val selected = MutableStateFlow<Set<Long>>(emptySet())
 
     /** Libros elegidos para una acción por lote (docs/11, etapa 8); solo los que se ven (V-5). */

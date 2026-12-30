@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.FinishedBook
+import io.github.guscoria.metanoiaatril.data.reading.GoalKind
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
+import io.github.guscoria.metanoiaatril.data.settings.GoalSettings
+import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -18,13 +21,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Estadísticas y la lista de libros terminados (docs/15, etapa 1). */
+/** Estadísticas, la lista de libros terminados y las metas (docs/15). */
 @HiltViewModel
-class StatsViewModel @Inject constructor(log: ReadingLog, private val books: BookRepository) : ViewModel() {
+class StatsViewModel @Inject constructor(
+    log: ReadingLog,
+    private val books: BookRepository,
+    private val goalSettings: GoalSettings,
+    readerSettings: ReaderSettingsRepository,
+) : ViewModel() {
 
     /** null mientras carga. */
     val stats: StateFlow<ReadingStats?> = combine(log.observeAll(), books.observeFinishedBooks()) { sessions, finished ->
@@ -46,6 +55,37 @@ class StatsViewModel @Inject constructor(log: ReadingLog, private val books: Boo
     fun onUncountedNoticeClosed(undo: Boolean) {
         val reading = _uncounted.getAndUpdate { null } ?: return
         if (undo) viewModelScope.launch { withContext(NonCancellable) { books.countFinished(reading) } }
+    }
+
+    /** Libros u horas de cada meta; null mientras cargan. */
+    val goals: StateFlow<Map<GoalKind, Int>?> = goalSettings.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Lo escuchado también cuenta para las metas de tiempo (docs/08, M-16); null hasta leerlo. */
+    val sumListening: StateFlow<Boolean?> = readerSettings.settings.map { it.sumListening }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val _removedGoal = MutableStateFlow<Pair<GoalKind, Int>?>(null)
+
+    /** La meta recién quitada, mientras se puede deshacer (ES-8). */
+    val removedGoal: StateFlow<Pair<GoalKind, Int>?> = _removedGoal.asStateFlow()
+
+    fun setGoal(kind: GoalKind, amount: Int) {
+        // Deshacer ya no toca: pisaría la que se acaba de poner.
+        _removedGoal.value = null
+        viewModelScope.launch { withContext(NonCancellable) { goalSettings.set(kind, amount) } }
+    }
+
+    fun removeGoal(kind: GoalKind) {
+        val amount = goals.value?.get(kind) ?: return
+        viewModelScope.launch {
+            withContext(NonCancellable) { goalSettings.set(kind, null) }
+            _removedGoal.value = kind to amount
+        }
+    }
+
+    fun onGoalNoticeClosed(undo: Boolean) {
+        val (kind, amount) = _removedGoal.getAndUpdate { null } ?: return
+        if (undo) setGoal(kind, amount)
     }
 }
 

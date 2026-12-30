@@ -40,6 +40,8 @@ import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.highlight.colorCode
 import io.github.guscoria.metanoiaatril.data.highlight.colorOf
+import io.github.guscoria.metanoiaatril.data.reading.GoalKind
+import io.github.guscoria.metanoiaatril.data.settings.GoalSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
@@ -96,6 +98,7 @@ class BackupRestoreTest {
         val dao = database.backupDao()
         val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(scope = scope) { File(dir, "ajustes.preferences_pb") }
         val reader = ReaderSettingsRepository(store)
+        val goals = GoalSettings(store)
         val files = BookFiles(context)
         val archive = BackupArchive(context, database, store, files)
         val storage = StorageSettings(store)
@@ -198,6 +201,23 @@ class BackupRestoreTest {
         // Los permisos de carpetas del otro teléfono no se trasladan, y no queda nada temporal.
         assertNull(new.store.data.first()[StorageSettings.OLD_BOOKS_TREE_URI])
         assertEquals(emptyList<String>(), listOf("restore", "backup-work").filter { File(new.context.cacheDir, it).exists() })
+    }
+
+    @Test
+    fun lasMetasVuelvenSoloConLosAjustes() = runBlocking {
+        old.fill()
+        old.goals.set(GoalKind.BOOKS_YEAR, 12)
+        old.goals.set(GoalKind.TIME_MONTH, 10)
+        old.goals.set(GoalKind.TIME_MONTH, null)
+        old.archive.write(zip)
+        new.goals.set(GoalKind.BOOKS_YEAR, 3)
+        new.goals.set(GoalKind.TIME_YEAR, 50)
+
+        new.apply(requireNotNull(new.open()))
+        assertEquals(mapOf(GoalKind.BOOKS_YEAR to 3, GoalKind.TIME_YEAR to 50), new.goals.goals.first())
+
+        new.apply(requireNotNull(new.open()), settings = true)
+        assertEquals("La que solo está aquí se queda", mapOf(GoalKind.BOOKS_YEAR to 12, GoalKind.TIME_YEAR to 50), new.goals.goals.first())
     }
 
     @Test

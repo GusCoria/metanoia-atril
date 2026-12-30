@@ -110,6 +110,7 @@ class BookDaoTest {
         dao.markFinished(id, finishedAt = 30)
         dao.markDeleted(id, deletedAt = 40)
         fun FinishedBook.told() = Triple(book.title, readAt, number)
+        assertEquals(mapOf("aaa" to 2), dao.observeTimesFinished().first())
         assertEquals("Un libro eliminado sigue contando", listOf(Triple("Niebla", 30L, 2), Triple("Niebla", 20L, 1)), dao.observeFinishedBooks().first().map { it.told() })
 
         val first = FinishedReadingEntity("aaa", 20)

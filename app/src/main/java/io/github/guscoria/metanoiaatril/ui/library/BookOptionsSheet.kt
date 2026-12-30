@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
-import io.github.guscoria.metanoiaatril.data.book.isStarted
 import io.github.guscoria.metanoiaatril.data.book.languageKey
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 
@@ -43,6 +42,7 @@ import io.github.guscoria.metanoiaatril.data.db.BookEntity
 internal fun BookOptionsSheet(
     book: BookEntity,
     hasFile: Boolean,
+    timesFinished: Int,
     collectionNames: List<String>,
     suspendedCount: Int,
     onSelect: (() -> Unit)?,
@@ -61,16 +61,11 @@ internal fun BookOptionsSheet(
                 Cover(book, Modifier.size(width = 52.dp, height = 78.dp))
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(book.title, style = MaterialTheme.typography.titleLarge)
-                    val progress = when {
-                        book.finishedAt != null -> stringResource(R.string.library_finished)
-                        book.isStarted -> stringResource(R.string.library_progress, book.percent)
-                        else -> null
-                    }
                     Text(
                         listOfNotNull(
                             book.authors ?: stringResource(R.string.library_no_author),
                             book.languageKey?.let(::languageName),
-                            progress,
+                            book.readingState(timesFinished),
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

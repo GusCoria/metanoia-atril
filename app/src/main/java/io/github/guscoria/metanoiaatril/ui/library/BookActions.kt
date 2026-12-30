@@ -36,6 +36,7 @@ internal fun BookActions(
     val moving by viewModel.moving.collectAsStateWithLifecycle()
     val moveReport by viewModel.moveReport.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
+    val timesFinished by viewModel.timesFinished.collectAsStateWithLifecycle()
 
     /** Libro cuyo cambio de estado (terminado o empezar de nuevo) espera confirmación. */
     var confirming by remember { mutableStateOf<BookEntity?>(null) }
@@ -58,6 +59,7 @@ internal fun BookActions(
         BookOptionsSheet(
             book,
             hasFile = book.hasFile(missing),
+            timesFinished = timesFinished[book.contentHash] ?: 0,
             collectionNames = collections.orEmpty().filter { group -> group.books.any { it.id == book.id } }.map { it.name },
             suspendedCount = suspendedNotes[book.contentHash]?.size ?: 0,
             onSelect = if (collectionId == null) ({ viewModel.toggleSelection(book.id) }) else null,

@@ -250,6 +250,7 @@
     <string name="library_search">Buscar</string>
     <string name="library_search_hint">Buscar en la biblioteca</string>
     <string name="library_progress">%1$d %%</string>
+    <string name="library_rereading">Releyendo, %1$d.ª lectura · %2$d %%</string>
     <string name="library_cover_description">Portada de %1$s</string>
 
     <!-- Importación -->
@@ -1164,6 +1165,43 @@
     <string name="stats_reread">%1$d.ª lectura</string>
     <string name="stats_uncount">Quitar de la cuenta «%1$s»</string>
     <string name="stats_uncounted">«%1$s» ya no cuenta como terminado</string>
+
+    <!-- Metas (docs/15, etapa 2) -->
+    <string name="goals_title">Metas</string>
+    <string name="goals_set">Poner una meta</string>
+    <string name="goals_this_month">%1$d de este mes</string>
+    <string name="goals_this_year">%1$d del año</string>
+    <string name="goals_new">Nueva meta</string>
+    <string name="goals_new_short">Meta</string>
+    <string name="goals_empty_title">Todavía no tienes metas</string>
+    <string name="goals_empty_body">Cada mes o cada año empiezan de cero, sin avisos.</string>
+    <string name="goals_books_in">Libros en %1$s</string>
+    <string name="goals_time_in">Tiempo en %1$s</string>
+    <string name="goals_done_of">%1$s de %2$s</string>
+    <string name="goals_hours">%1$d h</string>
+    <string name="goals_met">Cumplida</string>
+    <string name="goals_change">Cambiar la meta</string>
+    <string name="goals_only_read">El tiempo es solo el leído. Para sumar la voz: Ajustes › Lectura.</string>
+    <string name="goals_with_listened">El tiempo suma lo leído y lo escuchado. Se cambia en Ajustes › Lectura.</string>
+    <string name="goals_what">Qué quieres contar</string>
+    <string name="goals_time">Tiempo leído</string>
+    <string name="goals_every">Cada</string>
+    <string name="goals_books_month">Libros cada mes</string>
+    <string name="goals_books_year">Libros cada año</string>
+    <string name="goals_time_month">Tiempo cada mes</string>
+    <string name="goals_time_year">Tiempo cada año</string>
+    <string name="goals_books_note">Las relecturas terminadas también cuentan.</string>
+    <string name="goals_time_note">Cuenta solo lo leído.</string>
+    <string name="goals_time_note_listened">Cuenta lo leído y lo escuchado.</string>
+    <string name="goals_less">Menos</string>
+    <string name="goals_more">Más</string>
+    <string name="goals_write">Escribir el número</string>
+    <string name="goals_books_label">Libros</string>
+    <string name="goals_hours_label">Horas</string>
+    <string name="goals_range">Escribe de %1$d a %2$d</string>
+    <string name="goals_save">Guardar meta</string>
+    <string name="goals_remove">Quitar meta</string>
+    <string name="goals_removed">Meta quitada</string>
 
     <!-- Comunes -->
     <string name="action_back">Volver</string>

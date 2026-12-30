@@ -584,6 +584,21 @@ Antes de empezar, cerrar en recientes el Atril que salga con el nombre de Telegr
 328. Cerrar Atril en recientes y abrir otro libro desde Telegram: entra igual, con un solo Atril.
 329. Compartir un libro con Atril desde otra app, como Mis archivos: entra igual que antes.
 
+## Cambios del APK 0.3.64 (pasadas: 330 a 338, usuario, 2026-12-30)
+Metas y relectura (`15`, etapa 2). Se instala encima, sin borrar nada.
+
+330. Instalar encima de la anterior: siguen los libros, las notas, los marcadores y las estadísticas.
+331. Estadísticas: abajo sale «Metas · Poner una meta». Tocarla: se abre ya la hoja «Nueva meta».
+332. Poner una meta de libros al mes con − y +, y otra de tiempo al año tocando el número para escribirlo. Con 0 o vacío no deja guardar. Las dos salen con su barra, y las cifras cuadran con las de Estadísticas.
+333. Tocar «+ Meta» y elegir una que ya existe: sale con su número, y al guardar se cambia, no se duplica.
+334. Tocar una meta y bajarla hasta lo que ya llevas: la barra se llena y pone «Cumplida».
+335. Tocar una meta, «Quitar meta» y «Deshacer»: vuelve con su número. Quitarla y salir: ya no está. Lo leído no cambia.
+336. Ajustes › Lectura › «Sumar la voz al tiempo leído»: encendido, las metas de tiempo suman lo escuchado, y la nota de abajo lo dice. Apagado, solo lo leído.
+337. Relectura: en un libro terminado, «Empezar a leer de nuevo» y pasar una página. En la lista y en sus opciones pone «Releyendo, 2.ª lectura» con el porcentaje; en la cuadrícula, solo el porcentaje.
+338. Girar la pantalla con la hoja de una meta abierta y el teclado a la vista: se ve el número que escribes y no se pierde.
+
+A partir del 1 de enero: las metas del mes y del año empiezan de cero, con el mismo número.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

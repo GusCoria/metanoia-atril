@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
@@ -27,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.SecondaryTabRow
@@ -54,6 +57,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,6 +75,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
+import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -325,6 +330,7 @@ internal fun SettingSwitch(@StringRes label: Int, detail: String?, checked: Bool
     }
 }
 
+/** [oneLine]: con letra grande, las etiquetas encogen en vez de partirse. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> Choice(
@@ -332,6 +338,7 @@ internal fun <T> Choice(
     selected: T,
     label: (T) -> Int,
     enabled: Boolean = true,
+    oneLine: Boolean = false,
     onSelect: (T) -> Unit,
 ) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -342,7 +349,16 @@ internal fun <T> Choice(
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
                 enabled = enabled,
                 icon = {},
-            ) { Text(stringResource(label(option))) }
+            ) {
+                if (oneLine) {
+                    val style = LocalTextStyle.current
+                    // Sin esa altura, el botón no crece con la letra, y la etiqueta encogía aunque cupiera a lo ancho.
+                    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
+                    Text(stringResource(label(option)), Modifier.heightIn(min = height).wrapContentHeight(), maxLines = 1, autoSize = style.shrinkToFit())
+                } else {
+                    Text(stringResource(label(option)))
+                }
+            }
         }
     }
 }

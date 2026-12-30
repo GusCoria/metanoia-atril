@@ -57,6 +57,17 @@ class ReadingStats(sessions: List<ReadingSessionEntity>, finished: List<Finished
         )
     }
 
+    /** Cuánto va de la meta en el mes o el año de [today]. [sumListening]: el tiempo escuchado también cuenta (docs/08, M-16). */
+    fun progress(kind: GoalKind, target: Int, today: LocalDate, sumListening: Boolean): GoalProgress {
+        val now = of(StatsPeriod.of(today, kind.byYear))
+        val done = when {
+            !kind.ofTime -> now.finished.toLong()
+            sumListening -> now.time.readMs + now.time.listenedMs
+            else -> now.time.readMs
+        }
+        return GoalProgress(kind, target, done)
+    }
+
     private fun List<ReadingSessionEntity>.time(): ReadingTime {
         val (read, listened) = partition { it.kind == SessionKind.READ }
         return ReadingTime(read.sumOf { it.durationMs }, listened.sumOf { it.durationMs })

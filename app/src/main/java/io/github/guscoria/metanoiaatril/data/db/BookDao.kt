@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.data.db
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
+import androidx.room.MapColumn
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
@@ -98,6 +99,10 @@ interface BookDao {
             "FROM finished_readings f JOIN books b ON b.content_hash = f.book_hash ORDER BY f.finished_at DESC",
     )
     fun observeFinishedBooks(): Flow<List<FinishedBook>>
+
+    /** Cuántas veces se ha terminado cada libro, por su huella; sin los que nunca (docs/15, ES-9). */
+    @Query("SELECT book_hash, COUNT(*) AS times FROM finished_readings GROUP BY book_hash")
+    fun observeTimesFinished(): Flow<Map<@MapColumn("book_hash") String, @MapColumn("times") Int>>
 
     /** Deja de contar esa lectura; el libro sigue como estuviera (docs/15, ES-5). */
     @Delete

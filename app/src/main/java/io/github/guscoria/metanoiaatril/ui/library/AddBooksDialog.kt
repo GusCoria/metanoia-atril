@@ -37,6 +37,7 @@ internal fun AddBooksDialog(
     collectionName: String,
     books: List<BookEntity>,
     missing: Set<String>,
+    timesFinished: Map<String, Int>,
     grid: Boolean,
     onAdd: (Set<Long>) -> Unit,
     onDismiss: () -> Unit,
@@ -80,6 +81,7 @@ internal fun AddBooksDialog(
                 BookCollection(
                     books,
                     missing,
+                    timesFinished,
                     grid,
                     arrangement = Unit,
                     onOpenBook = {},

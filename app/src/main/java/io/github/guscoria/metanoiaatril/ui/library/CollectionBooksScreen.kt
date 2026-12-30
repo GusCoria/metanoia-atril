@@ -46,6 +46,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
     val books = all.filter { it.id in inside }
     val others = all.filter { it.id !in inside }
     val missing by viewModel.missing.collectAsStateWithLifecycle()
+    val timesFinished by viewModel.timesFinished.collectAsStateWithLifecycle()
     var optionsId by rememberSaveable { mutableStateOf<Long?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -85,6 +86,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
                     BookCollection(
                         books,
                         missing,
+                        timesFinished,
                         it,
                         arrangement = sort ?: Unit,
                         onOpenBook,
@@ -103,6 +105,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
             collection.name,
             others,
             missing,
+            timesFinished,
             grid = grid != false,
             onAdd = { viewModel.addToCollection(collection.id, it) },
             onDismiss = { adding = false },

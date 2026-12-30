@@ -9,7 +9,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadingStatsTest {
@@ -56,6 +58,29 @@ class ReadingStatsTest {
         val stats = ReadingStats(emptyList(), emptyList(), zone)
         assertNull(stats.firstDay)
         assertEquals(29, stats.of(StatsPeriod.of(LocalDate.of(2028, 2, 29), byYear = false)).days.size)
+    }
+
+    @Test
+    fun `una meta cuenta el mes o el año en curso, y la voz solo si se suma`() {
+        val stats = ReadingStats(
+            listOf(
+                session("2026-12-05T10:00", minutes = 599, pages = 1),
+                session("2026-12-06T10:00", minutes = 1, pages = 0, kind = SessionKind.LISTEN),
+                session("2026-11-30T23:59", minutes = 60, pages = 1),
+            ),
+            listOf(finished("2026-12-10T12:00", 2), finished("2026-12-01T12:00", 1), finished("2026-03-31T23:59", 1)),
+            zone,
+        )
+        val today = LocalDate.of(2026, 12, 29)
+        fun goal(kind: GoalKind, target: Int, sum: Boolean = false, day: LocalDate = today) = stats.progress(kind, target, day, sum)
+
+        assertFalse("Falta un minuto", goal(GoalKind.TIME_MONTH, 10).met)
+        assertTrue(goal(GoalKind.TIME_MONTH, 10, sum = true).met)
+        assertEquals(minutes(659), goal(GoalKind.TIME_YEAR, 120).done)
+        assertTrue(goal(GoalKind.BOOKS_MONTH, 2).met)
+        assertEquals(0.25f, goal(GoalKind.BOOKS_YEAR, 12).fraction)
+        assertEquals("Si te pasas, la barra se queda llena", 3L to 1f, goal(GoalKind.BOOKS_YEAR, 2).run { done to fraction })
+        assertEquals("Con el mes nuevo empieza de cero", 0L to 0f, goal(GoalKind.BOOKS_MONTH, 2, day = LocalDate.of(2027, 1, 1)).run { done to fraction })
     }
 
     private fun minutes(n: Int) = n * 60_000L

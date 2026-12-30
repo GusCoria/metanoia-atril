@@ -192,6 +192,7 @@ fun LibraryScreen(
     }
     val leftovers by viewModel.leftovers.collectAsStateWithLifecycle()
     val missing by viewModel.missing.collectAsStateWithLifecycle()
+    val timesFinished by viewModel.timesFinished.collectAsStateWithLifecycle()
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -292,6 +293,7 @@ fun LibraryScreen(
                             BookCollection(
                                 visible,
                                 missing,
+                                timesFinished,
                                 it,
                                 arrangement = filters to sort,
                                 onOpenBook,
@@ -314,6 +316,7 @@ fun LibraryScreen(
             pickInto.name,
             pickFrom.filter { book -> pickInto.books.none { it.id == book.id } },
             missing,
+            timesFinished,
             grid = grid != false,
             onAdd = { viewModel.addToCollection(pickInto.id, it) },
             onDismiss = { addingBooks = false },
@@ -452,12 +455,14 @@ private fun EmptyLibrary(onImport: () -> Unit) {
 /**
  * Lista y cuadrícula comparten contenedor: la lista es una cuadrícula de una columna. Mantener pulsado abre las opciones;
  * mientras se eligen varios (V-1), tocar o mantener pulsado elige o quita. Con [picking], cada toque elige o quita
- * aunque no haya ninguno elegido (para llenar una colección). [missing]: archivos que no están.
+ * aunque no haya ninguno elegido (para llenar una colección). [missing]: archivos que no están. [timesFinished]: cuántas
+ * veces se ha terminado cada libro, por su huella.
  */
 @Composable
 internal fun BookCollection(
     books: List<BookEntity>,
     missing: Set<String>,
+    timesFinished: Map<String, Int>,
     grid: Boolean,
     arrangement: Any,
     onOpenBook: (Long) -> Unit,
@@ -500,7 +505,7 @@ internal fun BookCollection(
                     .semantics { if (selecting) selected = chosen },
             ) {
                 val hasFile = book.hasFile(missing)
-                if (grid) BookCell(book, hasFile, chosen) else BookRow(book, hasFile, chosen)
+                if (grid) BookCell(book, hasFile, chosen) else BookRow(book, hasFile, chosen, timesFinished[book.contentHash] ?: 0)
             }
         }
     }
@@ -569,7 +574,7 @@ private fun StateBadge(book: BookEntity, modifier: Modifier) {
 }
 
 @Composable
-private fun BookRow(book: BookEntity, hasFile: Boolean, chosen: Boolean) {
+private fun BookRow(book: BookEntity, hasFile: Boolean, chosen: Boolean, timesFinished: Int) {
     val finished = book.finishedAt != null
     val background = when {
         chosen -> MaterialTheme.colorScheme.secondaryContainer
@@ -593,9 +598,10 @@ private fun BookRow(book: BookEntity, hasFile: Boolean, chosen: Boolean) {
             if (!hasFile) {
                 NoFile(if (book.isStarted && !finished) stringResource(R.string.library_no_file_progress, book.percent) else stringResource(R.string.library_no_file_detail))
             }
-            if (finished || book.isStarted && hasFile) {
+            val state = book.readingState(timesFinished)
+            if (state != null && (finished || hasFile)) {
                 Text(
-                    if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
+                    state,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 2.dp),
@@ -640,6 +646,15 @@ private fun Authors(book: BookEntity) {
 @Composable
 private fun NoFile(text: String) {
     Text(text, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+}
+
+/** «Terminado», «34 %» o, si ya se terminó antes, «Releyendo, 2.ª lectura · 34 %» (docs/15, ES-9); null sin abrir. */
+@Composable
+internal fun BookEntity.readingState(timesFinished: Int): String? = when {
+    finishedAt != null -> stringResource(R.string.library_finished)
+    !isStarted -> null
+    timesFinished > 0 -> stringResource(R.string.library_rereading, timesFinished + 1, percent)
+    else -> stringResource(R.string.library_progress, percent)
 }
 
 /** Tiene su EPUB: ni vino sin él de una copia de seguridad ni faltaba en la última revisión ([missing]). */

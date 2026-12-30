@@ -22,15 +22,12 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,11 +56,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.reading.GoalKind
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
 import io.github.guscoria.metanoiaatril.data.reading.ReadingTime
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
 import io.github.guscoria.metanoiaatril.data.reading.shortTime
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
+import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.settings.SubscreenTopBar
 import io.github.guscoria.metanoiaatril.ui.settings.count
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
@@ -78,7 +77,7 @@ private val BAR_HEIGHT = 96.dp
 private const val FAINT = 0.4f
 
 // En español, como los textos de la app, aunque el teléfono esté en otro idioma.
-private val SPANISH = Locale.forLanguageTag("es")
+internal val SPANISH = Locale.forLanguageTag("es")
 private val MONTH_AND_YEAR = DateTimeFormatter.ofPattern("LLLL 'de' yyyy", SPANISH)
 
 /** «Diciembre de 2026» o «2026». */
@@ -87,16 +86,24 @@ internal val StatsPeriod.title: String
 
 /** Estadísticas: el mes o el año en cifras (docs/15, ES-1 a ES-4). */
 @Composable
-fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (StatsPeriod) -> Unit) {
+fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (StatsPeriod) -> Unit, onOpenGoals: () -> Unit) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
+    val goals by viewModel.goals.collectAsStateWithLifecycle()
     Scaffold(topBar = { SubscreenTopBar(R.string.stats_title, onBack) }) { padding ->
-        stats?.let { loaded ->
+        val loaded = stats
+        val kinds = goals?.keys
+        if (loaded != null && kinds != null) {
             val first = loaded.firstDay
             if (first == null) {
-                BirdMessage(R.drawable.ave_colibri, 190.dp, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_body), Modifier.padding(padding))
+                BirdMessage(R.drawable.ave_colibri, 190.dp, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_body), Modifier.padding(padding)) {
+                    Button(onClick = onOpenGoals) { Text(stringResource(if (kinds.isEmpty()) R.string.goals_set else R.string.goals_title)) }
+                }
             } else {
                 Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                    Summary(loaded, first, onOpenFinished, Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp))
+                    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(bottom = 24.dp)) {
+                        Summary(loaded, first, onOpenFinished, Modifier.padding(horizontal = 16.dp))
+                        GoalsEntry(kinds, onOpenGoals)
+                    }
                 }
             }
         }
@@ -114,18 +121,7 @@ private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (Stat
     val show = { day: LocalDate -> chosen = maxOf(first, minOf(today, day)) }
     val shown = stats.of(period)
     Column(modifier) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            listOf(R.string.stats_month, R.string.stats_year).forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = byYear == (index == 1),
-                    onClick = { byYear = index == 1 },
-                    shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    icon = {},
-                ) {
-                    Text(stringResource(label), maxLines = 1, autoSize = LocalTextStyle.current.shrinkToFit())
-                }
-            }
-        }
+        Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.stats_month }, oneLine = true) { byYear = it }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Arrow(
                 if (byYear) R.string.stats_previous_year else R.string.stats_previous_month,
@@ -168,6 +164,31 @@ private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (Stat
             }
         }
         if (byYear) FinishedPerMonth(shown.months) else TimePerDay(shown.days)
+    }
+}
+
+/** Lleva a las metas y dice cuántas hay. */
+@Composable
+private fun GoalsEntry(goals: Set<GoalKind>, onClick: () -> Unit) {
+    val (years, months) = goals.partition { it.byYear }.let { (year, month) -> year.size to month.size }
+    val detail = listOfNotNull(
+        months.takeIf { it > 0 }?.let { stringResource(R.string.goals_this_month, it) },
+        years.takeIf { it > 0 }?.let { stringResource(R.string.goals_this_year, it) },
+    )
+    HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.goals_title), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                detail.joinToString().ifEmpty { stringResource(R.string.goals_set) },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -318,7 +339,7 @@ private val ReadingTime.total: Long get() = readMs + listenedMs
 private val Long.asMinutes: Int get() = (this / 60_000L).toInt()
 
 /** «25 min», «1 h 05», como en el cronómetro del lector. */
-private val Long.asTime: String get() = shortTime(asMinutes)
+internal val Long.asTime: String get() = shortTime(asMinutes)
 
 /** «7 h leídas», «25 min leídos». */
 @Composable
