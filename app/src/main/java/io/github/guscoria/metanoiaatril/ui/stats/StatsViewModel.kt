@@ -5,7 +5,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
 import io.github.guscoria.metanoiaatril.data.db.FinishedBook
-import io.github.guscoria.metanoiaatril.data.reading.GoalKind
+import io.github.guscoria.metanoiaatril.data.reading.Goal
+import io.github.guscoria.metanoiaatril.data.reading.Goals
 import io.github.guscoria.metanoiaatril.data.reading.ReadingLog
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
 import io.github.guscoria.metanoiaatril.data.settings.GoalSettings
@@ -57,35 +58,35 @@ class StatsViewModel @Inject constructor(
         if (undo) viewModelScope.launch { withContext(NonCancellable) { books.countFinished(reading) } }
     }
 
-    /** Libros u horas de cada meta; null mientras cargan. */
-    val goals: StateFlow<Map<GoalKind, Int>?> = goalSettings.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+    /** null mientras cargan. */
+    val goals: StateFlow<Goals?> = goalSettings.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Lo escuchado también cuenta para las metas de tiempo (docs/08, M-16); null hasta leerlo. */
     val sumListening: StateFlow<Boolean?> = readerSettings.settings.map { it.sumListening }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
-    private val _removedGoal = MutableStateFlow<Pair<GoalKind, Int>?>(null)
+    private val _removedGoal = MutableStateFlow<Pair<Goal, Int>?>(null)
 
     /** La meta recién quitada, mientras se puede deshacer (ES-8). */
-    val removedGoal: StateFlow<Pair<GoalKind, Int>?> = _removedGoal.asStateFlow()
+    val removedGoal: StateFlow<Pair<Goal, Int>?> = _removedGoal.asStateFlow()
 
-    fun setGoal(kind: GoalKind, amount: Int) {
+    fun setGoals(chosen: List<Goal>, amount: Int) {
         // Deshacer ya no toca: pisaría la que se acaba de poner.
         _removedGoal.value = null
-        viewModelScope.launch { withContext(NonCancellable) { goalSettings.set(kind, amount) } }
+        viewModelScope.launch { withContext(NonCancellable) { goalSettings.set(chosen, amount) } }
     }
 
-    fun removeGoal(kind: GoalKind) {
-        val amount = goals.value?.get(kind) ?: return
+    fun removeGoal(goal: Goal) {
+        val amount = goals.value?.get(goal) ?: return
         viewModelScope.launch {
-            withContext(NonCancellable) { goalSettings.set(kind, null) }
-            _removedGoal.value = kind to amount
+            withContext(NonCancellable) { goalSettings.remove(goal) }
+            _removedGoal.value = goal to amount
         }
     }
 
     fun onGoalNoticeClosed(undo: Boolean) {
-        val (kind, amount) = _removedGoal.getAndUpdate { null } ?: return
-        if (undo) setGoal(kind, amount)
+        val (goal, amount) = _removedGoal.getAndUpdate { null } ?: return
+        if (undo) setGoals(listOf(goal), amount)
     }
 }
 

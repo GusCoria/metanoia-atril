@@ -599,6 +599,21 @@ Metas y relectura (`15`, etapa 2). Se instala encima, sin borrar nada.
 
 A partir del 1 de enero: las metas del mes y del año empiezan de cero, con el mismo número.
 
+## Cambios del APK 0.3.65 (pasadas: 339 a 347, usuario, 2026-12-30)
+Metas por mes (`15`, ES-11 a ES-15 y ES-17). Se instala encima, sin borrar nada.
+
+339. Instalar encima de la 0.3.64: siguen los libros, las notas y las estadísticas. Tu meta mensual sale en diciembre, y las del año, en «Año».
+340. Estadísticas: las metas están debajo de la gráfica, en «Mes» y en «Año». Tocar una deja cambiarla o quitarla; «Deshacer» la devuelve.
+341. «+ Meta»: probar −10, −, + y +10. No baja de 1 ni pasa de 999. Tocando el número se escribe, y con 0 el aviso se ve encima del teclado.
+342. En «+ Meta», pasar a 2027 con la flecha y marcar varios meses: abajo dice en cuáles se pondrá. Guardar, y ver que salen en «Próximos meses».
+343. Poner otra meta distinta en un mes suelto. Al tocar solo un mes con punto sale su número, y avisa de que se cambiará.
+344. «Todo el año» marca todos los meses y, si se toca otra vez, los quita. Los meses que ya pasaron no se pueden marcar.
+345. Escribir un número y después marcar más meses: el número no se pierde. Tampoco al girar la pantalla.
+346. Quitar las metas de este mes: sale el colibrí con «Poner una meta».
+347. En «Próximos meses», tocar un mes: se puede cambiar, quitar o ponerle la otra meta (libros o tiempo).
+
+A partir del 1 de enero: diciembre y 2026 enseñan sus metas y si se cumplieron, sin poder cambiarlas. Enero sale con el colibrí si no le pusiste ninguna. Cambiar la meta de 2027 no cambia la de 2026.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

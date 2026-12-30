@@ -27,12 +27,14 @@ import io.github.guscoria.metanoiaatril.data.note.ExportedNote
 import io.github.guscoria.metanoiaatril.data.note.NoteExport
 import io.github.guscoria.metanoiaatril.data.settings.HandledIntents
 import io.github.guscoria.metanoiaatril.data.settings.StorageSettings
+import io.github.guscoria.metanoiaatril.data.settings.moveOldGoals
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
+import java.time.LocalDate
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -373,6 +375,7 @@ class BackupArchive @Inject constructor(
             group("string") { preferences[stringPreferencesKey(it)] = getString(it) }
             group("stringSet") { name -> preferences[stringSetPreferencesKey(name)] = getJSONArray(name).let { list -> List(list.length(), list::getString) }.toSet() }
             DEVICE_ONLY.forEach { preferences.remove(it) }
+            preferences.moveOldGoals(LocalDate.now())
             return preferences
         }
     }

@@ -19,6 +19,7 @@ import io.github.guscoria.metanoiaatril.data.db.NoteDao
 import io.github.guscoria.metanoiaatril.data.db.TagDao
 import io.github.guscoria.metanoiaatril.data.db.HighlightDao
 import io.github.guscoria.metanoiaatril.data.db.ReadingSessionDao
+import io.github.guscoria.metanoiaatril.data.settings.OldGoalsMigration
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -66,7 +67,7 @@ object AppModule {
     @Provides
     @Singleton
     fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
+        PreferenceDataStoreFactory.create(migrations = listOf(OldGoalsMigration)) { context.preferencesDataStoreFile("settings") }
 
     @Provides
     @Singleton

@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
-import io.github.guscoria.metanoiaatril.data.reading.GoalKind
+import io.github.guscoria.metanoiaatril.data.reading.PeriodStats
 import io.github.guscoria.metanoiaatril.data.reading.ReadingStats
 import io.github.guscoria.metanoiaatril.data.reading.ReadingTime
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
@@ -89,29 +89,33 @@ internal val StatsPeriod.title: String
 fun StatsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpenFinished: (StatsPeriod) -> Unit, onOpenGoals: () -> Unit) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
-    Scaffold(topBar = { SubscreenTopBar(R.string.stats_title, onBack) }) { padding ->
-        val loaded = stats
-        val kinds = goals?.keys
-        if (loaded != null && kinds != null) {
-            val first = loaded.firstDay
-            if (first == null) {
-                BirdMessage(R.drawable.ave_colibri, 190.dp, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_body), Modifier.padding(padding)) {
-                    Button(onClick = onOpenGoals) { Text(stringResource(if (kinds.isEmpty()) R.string.goals_set else R.string.goals_title)) }
-                }
-            } else {
-                Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(bottom = 24.dp)) {
-                        Summary(loaded, first, onOpenFinished, Modifier.padding(horizontal = 16.dp))
-                        GoalsEntry(kinds, onOpenGoals)
-                    }
+    val sumListening by viewModel.sumListening.collectAsStateWithLifecycle()
+    var editing by rememberSaveable { mutableStateOf<GoalEdit?>(null) }
+    Scaffold(topBar = { SubscreenTopBar(R.string.stats_title, onBack) }, snackbarHost = { GoalNotice(viewModel) }) { padding ->
+        val loaded = stats ?: return@Scaffold
+        val set = goals ?: return@Scaffold
+        val sum = sumListening ?: return@Scaffold
+        val today = LocalDate.now()
+        if (loaded.firstDay == null && set.isEmpty) {
+            BirdMessage(R.drawable.ave_colibri, 190.dp, stringResource(R.string.stats_empty_title), stringResource(R.string.stats_empty_body), Modifier.padding(padding)) {
+                Button(onClick = { editing = set.newIn(StatsPeriod.of(today, byYear = false)) }) { Text(stringResource(R.string.goals_set)) }
+            }
+        } else {
+            // También se llega a un mes con meta en el que no se leyó.
+            val first = listOfNotNull(loaded.firstDay, set.months.firstOrNull()?.start, today).min()
+            Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(bottom = 24.dp)) {
+                    Summary(loaded, first, onOpenFinished) { period, shown -> GoalsSection(set, period, shown, sum, onEdit = { editing = it }, onOpenGoals) }
                 }
             }
         }
+        editing?.let { GoalSheet(it, set, sum, viewModel::setGoals, viewModel::removeGoal, onClose = { editing = null }) }
     }
 }
 
+/** [goals] va debajo, con el mes o el año a la vista. */
 @Composable
-private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (StatsPeriod) -> Unit, modifier: Modifier) {
+private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (StatsPeriod) -> Unit, goals: @Composable (StatsPeriod, PeriodStats) -> Unit) {
     var byYear by rememberSaveable { mutableStateOf(false) }
     // null: el mes o el año en curso, aunque cambie con la pantalla abierta.
     var chosen by rememberSaveable { mutableStateOf<LocalDate?>(null) }
@@ -120,7 +124,7 @@ private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (Stat
     // Al cambiar de año a mes, o en los extremos, nunca se sale de lo que hay.
     val show = { day: LocalDate -> chosen = maxOf(first, minOf(today, day)) }
     val shown = stats.of(period)
-    Column(modifier) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
         Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.stats_month }, oneLine = true) { byYear = it }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Arrow(
@@ -165,35 +169,11 @@ private fun Summary(stats: ReadingStats, first: LocalDate, onOpenFinished: (Stat
         }
         if (byYear) FinishedPerMonth(shown.months) else TimePerDay(shown.days)
     }
-}
-
-/** Lleva a las metas y dice cuántas hay. */
-@Composable
-private fun GoalsEntry(goals: Set<GoalKind>, onClick: () -> Unit) {
-    val (years, months) = goals.partition { it.byYear }.let { (year, month) -> year.size to month.size }
-    val detail = listOfNotNull(
-        months.takeIf { it > 0 }?.let { stringResource(R.string.goals_this_month, it) },
-        years.takeIf { it > 0 }?.let { stringResource(R.string.goals_this_year, it) },
-    )
-    HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp))
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.goals_title), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                detail.joinToString().ifEmpty { stringResource(R.string.goals_set) },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    goals(period, shown)
 }
 
 @Composable
-private fun Arrow(@StringRes label: Int, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun Arrow(@StringRes label: Int, back: Boolean, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled) {
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = stringResource(label), modifier = Modifier.rotate(if (back) 180f else 0f))
     }
@@ -275,14 +255,14 @@ private fun FinishedPerMonth(months: List<Int>) {
 @Composable
 private fun ChartTitle(@StringRes title: Int, detail: String?) {
     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(title),
-            Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        SectionTitle(title, Modifier.weight(1f))
         if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+internal fun SectionTitle(@StringRes title: Int, modifier: Modifier) {
+    Text(stringResource(title), modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
 
 /** [solid] y, encima y en claro, [faint]. [label] va debajo de la línea y [value], sobre la barra. */

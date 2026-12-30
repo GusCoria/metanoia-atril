@@ -11,6 +11,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,7 +41,8 @@ import io.github.guscoria.metanoiaatril.data.highlight.HIGHLIGHT_COLORS
 import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.highlight.colorCode
 import io.github.guscoria.metanoiaatril.data.highlight.colorOf
-import io.github.guscoria.metanoiaatril.data.reading.GoalKind
+import io.github.guscoria.metanoiaatril.data.reading.Goal
+import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
 import io.github.guscoria.metanoiaatril.data.settings.GoalSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
@@ -49,6 +51,7 @@ import io.github.guscoria.metanoiaatril.epub.EpubOpener
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -205,19 +208,23 @@ class BackupRestoreTest {
 
     @Test
     fun lasMetasVuelvenSoloConLosAjustes() = runBlocking {
+        val today = LocalDate.now()
+        val month = Goal(ofTime = false, StatsPeriod.of(today, byYear = false))
+        val year = Goal(ofTime = true, StatsPeriod.of(today, byYear = true))
+        val next = Goal(ofTime = false, StatsPeriod(month.period.end, byYear = false))
         old.fill()
-        old.goals.set(GoalKind.BOOKS_YEAR, 12)
-        old.goals.set(GoalKind.TIME_MONTH, 10)
-        old.goals.set(GoalKind.TIME_MONTH, null)
+        // Una copia de la 0.3.64: la meta del mes, sin decir cuál.
+        old.store.edit { it[intPreferencesKey("goal_books_month")] = 12 }
         old.archive.write(zip)
-        new.goals.set(GoalKind.BOOKS_YEAR, 3)
-        new.goals.set(GoalKind.TIME_YEAR, 50)
+        new.goals.set(listOf(month), 3)
+        new.goals.set(listOf(year), 50)
+        val all = suspend { new.goals.goals.first().let { goals -> listOf(month, next, year).map { goals[it] } } }
 
         new.apply(requireNotNull(new.open()))
-        assertEquals(mapOf(GoalKind.BOOKS_YEAR to 3, GoalKind.TIME_YEAR to 50), new.goals.goals.first())
+        assertEquals(listOf(3, null, 50), all())
 
         new.apply(requireNotNull(new.open()), settings = true)
-        assertEquals("La que solo está aquí se queda", mapOf(GoalKind.BOOKS_YEAR to 12, GoalKind.TIME_YEAR to 50), new.goals.goals.first())
+        assertEquals("Vale solo para este mes; la que solo está aquí se queda", listOf(12, null, 50), all())
     }
 
     @Test

@@ -61,7 +61,7 @@ class ReadingStatsTest {
     }
 
     @Test
-    fun `una meta cuenta el mes o el año en curso, y la voz solo si se suma`() {
+    fun `una meta cuenta su mes o su año, y la voz solo si se suma`() {
         val stats = ReadingStats(
             listOf(
                 session("2026-12-05T10:00", minutes = 599, pages = 1),
@@ -71,16 +71,15 @@ class ReadingStatsTest {
             listOf(finished("2026-12-10T12:00", 2), finished("2026-12-01T12:00", 1), finished("2026-03-31T23:59", 1)),
             zone,
         )
-        val today = LocalDate.of(2026, 12, 29)
-        fun goal(kind: GoalKind, target: Int, sum: Boolean = false, day: LocalDate = today) = stats.progress(kind, target, day, sum)
+        val month = stats.of(december)
+        val year = stats.of(year)
 
-        assertFalse("Falta un minuto", goal(GoalKind.TIME_MONTH, 10).met)
-        assertTrue(goal(GoalKind.TIME_MONTH, 10, sum = true).met)
-        assertEquals(minutes(659), goal(GoalKind.TIME_YEAR, 120).done)
-        assertTrue(goal(GoalKind.BOOKS_MONTH, 2).met)
-        assertEquals(0.25f, goal(GoalKind.BOOKS_YEAR, 12).fraction)
-        assertEquals("Si te pasas, la barra se queda llena", 3L to 1f, goal(GoalKind.BOOKS_YEAR, 2).run { done to fraction })
-        assertEquals("Con el mes nuevo empieza de cero", 0L to 0f, goal(GoalKind.BOOKS_MONTH, 2, day = LocalDate.of(2027, 1, 1)).run { done to fraction })
+        assertFalse("Falta un minuto", month.progress(ofTime = true, 10, sumListening = false).met)
+        assertTrue(month.progress(ofTime = true, 10, sumListening = true).met)
+        assertEquals(minutes(659), year.progress(ofTime = true, 120, sumListening = false).done)
+        assertTrue(month.progress(ofTime = false, 2, sumListening = false).met)
+        assertEquals(0.25f, year.progress(ofTime = false, 12, sumListening = false).fraction)
+        assertEquals("Si te pasas, la barra se queda llena", 3L to 1f, year.progress(ofTime = false, 2, sumListening = false).run { done to fraction })
     }
 
     private fun minutes(n: Int) = n * 60_000L

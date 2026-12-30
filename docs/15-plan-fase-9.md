@@ -1,7 +1,7 @@
 # Fase 9: estadísticas y metas
 
 Base: requisito nuevo aprobado (`08`, M-15, M-16 y M-18) y el registro de sesiones, que ya funciona (`09`). Maqueta: `diseno/atril-aves.html`, sección «Metas y estadísticas».
-**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Sigue la 3.
+**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Metas por mes (ES-11 a ES-18), pedidas después: hechas en la 0.3.65 y probadas, menos el ritmo de lectura (ES-16) y las metas pasadas (ES-18), que van en la 0.3.66. Al final, la 3.
 
 ## Ya decidido
 
@@ -87,9 +87,45 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 
 **Detalles míos, que la maqueta no tenía:** sin ninguna meta, la pantalla se abre ya con la hoja y, si se cierra, enseña el colibrí con «Todavía no tienes metas». Con metas pero sin nada leído, el botón de Estadísticas dice «Metas». La nota sobre la voz sale solo si hay una meta de tiempo, y cambia si el ajuste está encendido.
 
-**Corregido de paso:** con la letra de Android grande, «Mes» y «Año» de Estadísticas encogían aunque cupieran.
+**Corregido de paso:** con la letra de Android grande, «Mes» y «Año» de Estadísticas encogían aunque cupieran. No quedó bien del todo hasta la 0.3.65.
 
 **Cómo está hecho:** `data/settings/GoalSettings.kt` guarda los cuatro números; `ReadingStats.progress` calcula lo que va de cada una. Las lecturas de cada libro salen de `finished_readings`. La base de datos no cambia.
+
+## Metas por mes (pedido por el usuario, 2026-12-30)
+
+**Confirmado:** además de − y +, botones de −10 y +10; elegir los meses y poner a cada uno una meta distinta. Cambia ES-6: la meta del mes deja de repetirse sola.
+
+**Aprobado (usuario, 2026-12-30).** En dos versiones: **0.3.65**, metas (ES-11 a ES-15 y ES-17), hecha y probada en el teléfono (339 a 347); **0.3.66**, ritmo de lectura (ES-16) y metas pasadas (ES-18), sin programar (maqueta: «Tu ritmo en el resumen», «Tu ritmo», «Metas pasadas en el resumen», «Metas pasadas» y «Un mes de Metas pasadas»).
+
+| # | Tema | Decisión | Alternativa descartada |
+|---|---|---|---|
+| ES-11 | **Mes sin meta** | Se queda sin meta hasta que le pongas una. | Repetir la del mes anterior. |
+| ES-12 | **Qué meses** | Uno o varios a la vez, con «Todo el año»; el mes en curso y los siguientes. Los pasados no se tocan. | Uno por uno. |
+| ES-13 | **La meta mensual que ya tienes** | Al actualizar, se queda solo en el mes en curso. | Copiarla a todos los meses del año. |
+| ES-14 | **Metas del año** | Siguen igual: una de libros y una de tiempo, que se repiten cada año. | Una distinta para cada año. |
+| ES-15 | **Dónde se ven** | Debajo de las estadísticas, dentro de la misma pantalla. La pantalla «Metas» queda solo para los próximos meses. | Como en la 0.3.64: una fila que abre la pantalla «Metas». |
+| ES-16 | **Ritmo de lectura** | Minutos por página y palabras por minuto, solo de lo leído, en el resumen y en la pantalla «Tu ritmo». | Solo minutos por página, o letras por minuto. |
+| ES-17 | **Sin metas todavía** | Pedido por el usuario: en el sitio de las metas sale el dibujo del colibrí. | Solo un texto. |
+| ES-18 | **Metas pasadas** | Pedido por el usuario: una fila «Metas pasadas» debajo de «Próximos meses», solo si hay algún mes o año terminado con metas. La lista va por años, lo más nuevo arriba, y no se edita. Tocar un mes o un año abre sus estadísticas completas, con su gráfica y sus metas. | Verlas solo con las flechas, mes a mes. |
+
+**Sobre ES-18.** En la lista, cada mes dice «3 de 2 libros · Cumplida» o «7 h de 10 h»; las no cumplidas llevan solo la cifra. La meta de un año terminado sale como «Todo el año», antes de sus meses, y los meses sin metas no salen. Propuesta: Volver, desde un mes, regresa a la lista. No hay datos nuevos que guardar.
+
+**Sobre ES-16.** Los minutos por página salen de lo ya guardado (`duration_ms` y `pages`) y no cambian con el tamaño de la letra. Las palabras no se guardan: habría que contar las del texto de cada libro, en el teléfono, y calcular su media por página. La página de Readium no trae las mismas palabras en todos los libros: en 40 novelas del usuario, la media por libro va de unas 146 a 441 (estimado con el tamaño comprimido del texto). Por eso las palabras por minuto comparan mejor. De un libro eliminado solo habría minutos por página.
+
+Los límites no cambian: de 1 a 999. −10 y +10 se detienen en 1 y en 999.
+
+**También en la 0.3.66 (aprobado por el usuario, 2026-12-30), sin programar:** al restaurar una copia, el texto del interruptor de ajustes dirá también «metas»: «Tema, letra, voces, márgenes y metas de la copia». Solo vuelven con él encendido (ES-10), y hoy no lo dice.
+
+**Cómo se comporta la 0.3.65, además de lo anterior:**
+- La hoja enseña un año cada vez. Al pasar a otro se quitan las marcas, para no guardar en meses que no están a la vista.
+- Con un solo mes marcado sale su número. Al marcar más, o si ya lo cambiaste, se queda el que hay. Antes de guardar dice qué meses se cambiarán.
+- La meta del año vale desde el año en que se pone. Cambiarla o quitarla no altera lo que se ve en los años pasados.
+- Un mes o un año pasado sin metas no enseña nada; el colibrí sale solo en los que están en curso.
+- Una copia de la 0.3.64 trae la meta mensual sin decir de qué mes: al restaurarla con los ajustes se queda en el mes en curso, igual que al actualizar.
+
+**Detalles míos, que la maqueta no tenía:** «Próximos meses» sale solo si hay alguna meta puesta para después. Desde esa pantalla, «+ Meta» empieza por el mes siguiente. Al tocar una meta, la hoja deja pasar de libros a tiempo, para poner la que falte en ese mes.
+
+**Cómo está hecho:** cada meta va en su clave de los ajustes (`goal_books_month_2027-01`, `goal_time_year_2027`); un 0 en un año dice que desde ahí ya no hay. `OldGoalsMigration` pasa las claves antiguas al abrir la app, y `BackupArchive.settings`, al leer una copia. La base de datos no cambia.
 
 ## Fuera de esta fase
 

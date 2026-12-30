@@ -3,12 +3,13 @@ package io.github.guscoria.metanoiaatril.data.reading
 import io.github.guscoria.metanoiaatril.data.db.FinishedBook
 import io.github.guscoria.metanoiaatril.data.db.ReadingSessionEntity
 import io.github.guscoria.metanoiaatril.data.db.SessionKind
+import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
 /** El mes o el año que se ve en Estadísticas (docs/15, ES-1). [start]: su primer día. */
-data class StatsPeriod(val start: LocalDate, val byYear: Boolean) {
+data class StatsPeriod(val start: LocalDate, val byYear: Boolean) : Serializable {
     /** El primer día del siguiente. */
     val end: LocalDate get() = if (byYear) start.plusYears(1) else start.plusMonths(1)
 
@@ -32,7 +33,18 @@ data class PeriodStats(
     val days: List<ReadingTime>,
     /** Libros terminados cada mes; vacío en un mes. */
     val months: List<Int>,
-)
+) {
+    /** Cuánto va de una meta de [target] libros u horas. [sumListening]: el tiempo escuchado también cuenta (docs/08, M-16). */
+    fun progress(ofTime: Boolean, target: Int, sumListening: Boolean) = GoalProgress(
+        ofTime,
+        target,
+        done = when {
+            !ofTime -> finished.toLong()
+            sumListening -> time.readMs + time.listenedMs
+            else -> time.readMs
+        },
+    )
+}
 
 /** Lo que enseña Estadísticas (docs/15). Una sesión pertenece entera al día en que empezó (docs/09), en la hora de [zone]. */
 class ReadingStats(sessions: List<ReadingSessionEntity>, finished: List<FinishedBook>, private val zone: ZoneId) {
@@ -55,17 +67,6 @@ class ReadingStats(sessions: List<ReadingSessionEntity>, finished: List<Finished
             days = if (period.byYear) emptyList() else List(period.start.lengthOfMonth()) { byDay[period.start.plusDays(it.toLong())].orEmpty().time() },
             months = if (period.byYear) List(12) { month -> finishedDays.count { it.monthValue == month + 1 } } else emptyList(),
         )
-    }
-
-    /** Cuánto va de la meta en el mes o el año de [today]. [sumListening]: el tiempo escuchado también cuenta (docs/08, M-16). */
-    fun progress(kind: GoalKind, target: Int, today: LocalDate, sumListening: Boolean): GoalProgress {
-        val now = of(StatsPeriod.of(today, kind.byYear))
-        val done = when {
-            !kind.ofTime -> now.finished.toLong()
-            sumListening -> now.time.readMs + now.time.listenedMs
-            else -> now.time.readMs
-        }
-        return GoalProgress(kind, target, done)
     }
 
     private fun List<ReadingSessionEntity>.time(): ReadingTime {

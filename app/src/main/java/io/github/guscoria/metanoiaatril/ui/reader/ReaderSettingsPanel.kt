@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ColumnMode
@@ -351,10 +352,11 @@ internal fun <T> Choice(
                 icon = {},
             ) {
                 if (oneLine) {
-                    val style = LocalTextStyle.current
-                    // Sin esa altura, el botón no crece con la letra, y la etiqueta encogía aunque cupiera a lo ancho.
-                    val height = with(LocalDensity.current) { style.lineHeight.toDp() }
-                    Text(stringResource(label(option)), Modifier.heightIn(min = height).wrapContentHeight(), maxLines = 1, autoSize = style.shrinkToFit())
+                    // Con el interlineado fijo, si faltaba un punto de alto la etiqueta caía al tamaño mínimo.
+                    val style = LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)
+                    // Sin esa altura, el botón no crece con la letra.
+                    val height = with(LocalDensity.current) { style.fontSize.toDp() * 1.5f }
+                    Text(stringResource(label(option)), Modifier.heightIn(min = height).wrapContentHeight(), style = style, maxLines = 1, autoSize = style.shrinkToFit())
                 } else {
                     Text(stringResource(label(option)))
                 }
