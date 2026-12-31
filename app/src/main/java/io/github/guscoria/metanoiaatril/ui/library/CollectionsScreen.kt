@@ -344,12 +344,15 @@ internal fun CollectionPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.collections_title)) },
         text = {
-            Column {
-                NewNameField(stringResource(R.string.collections_new), stringResource(R.string.collections_add), COLLECTION_MAX_CHARS, onCreate)
-                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
-                    items(collections, key = { it.id }) { collection ->
-                        NameCheckRow(collection.name, collection.books.any { it.id == book.id }) { onSet(collection.id, it) }
+            // Todo en la lista: con letra grande en horizontal, la cabecera sola llenaba el diálogo.
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                item {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        NewNameField(stringResource(R.string.collections_new), stringResource(R.string.collections_add), COLLECTION_MAX_CHARS, onCreate)
                     }
+                }
+                items(collections, key = { it.id }) { collection ->
+                    NameCheckRow(collection.name, collection.books.any { it.id == book.id }) { onSet(collection.id, it) }
                 }
             }
         },
@@ -384,30 +387,32 @@ internal fun CollectionsBatchDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.collections_of_books, books.size, books.size)) },
         text = {
-            Column {
-                NewNameField(stringResource(R.string.collections_new), stringResource(R.string.collections_add), COLLECTION_MAX_CHARS) { name ->
-                    val existing = collections.find { tagKey(it.name) == tagKey(name) }
-                    when {
-                        name.isBlank() -> Unit
-                        existing != null -> set(existing.id, if (original(existing) == ToggleableState.On) null else true)
-                        newNames.none { tagKey(it) == tagKey(name) } -> newNames = newNames + name
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                item {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        NewNameField(stringResource(R.string.collections_new), stringResource(R.string.collections_add), COLLECTION_MAX_CHARS) { name ->
+                            val existing = collections.find { tagKey(it.name) == tagKey(name) }
+                            when {
+                                name.isBlank() -> Unit
+                                existing != null -> set(existing.id, if (original(existing) == ToggleableState.On) null else true)
+                                newNames.none { tagKey(it) == tagKey(name) } -> newNames = newNames + name
+                            }
+                        }
                     }
                 }
-                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
-                    items(newNames, key = { "nueva:$it" }) { name ->
-                        TriStateRow(name, ToggleableState.On) { newNames = newNames - name }
-                    }
-                    items(collections, key = { it.id }) { collection ->
-                        val before = original(collection)
-                        val now = changes[collection.id]?.let { if (it) ToggleableState.On else ToggleableState.Off } ?: before
-                        TriStateRow(collection.name, now) {
-                            val next = when (now) {
-                                ToggleableState.On -> ToggleableState.Off
-                                ToggleableState.Off -> if (before == ToggleableState.Indeterminate) before else ToggleableState.On
-                                ToggleableState.Indeterminate -> ToggleableState.On
-                            }
-                            set(collection.id, if (next == before) null else next == ToggleableState.On)
+                items(newNames, key = { "nueva:$it" }) { name ->
+                    TriStateRow(name, ToggleableState.On) { newNames = newNames - name }
+                }
+                items(collections, key = { it.id }) { collection ->
+                    val before = original(collection)
+                    val now = changes[collection.id]?.let { if (it) ToggleableState.On else ToggleableState.Off } ?: before
+                    TriStateRow(collection.name, now) {
+                        val next = when (now) {
+                            ToggleableState.On -> ToggleableState.Off
+                            ToggleableState.Off -> if (before == ToggleableState.Indeterminate) before else ToggleableState.On
+                            ToggleableState.Indeterminate -> ToggleableState.On
                         }
+                        set(collection.id, if (next == before) null else next == ToggleableState.On)
                     }
                 }
             }

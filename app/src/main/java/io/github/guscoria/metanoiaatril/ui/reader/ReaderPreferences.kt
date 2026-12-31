@@ -74,8 +74,7 @@ private fun readiumFamily(font: String): FontFamily? = when (font) {
     ReaderFont.SERIF.name -> FontFamily.SERIF
     ReaderFont.SANS_SERIF.name -> FontFamily.SANS_SERIF
     ReaderFont.OPEN_DYSLEXIC.name -> FontFamily.OPEN_DYSLEXIC
-    ReaderFont.ACCESSIBLE_DFA.name -> FontFamily.ACCESSIBLE_DFA
     ReaderFont.IA_WRITER_DUOSPACE.name -> FontFamily.IA_WRITER_DUOSPACE
-    // Newsreader y las importadas, declaradas en ReaderFragment con su identificador.
+    // Newsreader, AccessibleDfA y las importadas, declaradas en ReaderFragment con su identificador.
     else -> FontFamily(font)
 }

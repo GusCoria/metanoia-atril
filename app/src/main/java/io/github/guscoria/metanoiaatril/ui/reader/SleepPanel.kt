@@ -39,6 +39,7 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.tts.CUSTOM_SLEEP_MINUTES
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.tts.sleepMinutesOrNull
+import io.github.guscoria.metanoiaatril.ui.textFlush
 
 /** Temporizador (RF-TTS-007), en la misma hoja que «Aa» y el índice (docs/08, M-34). Elegir uno la cierra. */
 @Composable
@@ -74,7 +75,7 @@ internal fun SleepPanel(listen: ListenControls, onDismiss: () -> Unit) {
                 )
             }
             if (listen.sleepLimit != null) {
-                TextButton(onClick = { choose(null) }) { Text(stringResource(R.string.sleep_timer_off)) }
+                TextButton(onClick = { choose(null) }, Modifier.textFlush()) { Text(stringResource(R.string.sleep_timer_off)) }
             }
         }
     }

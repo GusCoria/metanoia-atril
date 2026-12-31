@@ -82,7 +82,8 @@ import io.github.guscoria.metanoiaatril.data.reading.Goals
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.reader.Label
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.textFlush
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import java.io.Serializable
 import java.time.LocalDate
 
@@ -139,13 +140,13 @@ internal fun GoalSheet(
                 style = MaterialTheme.typography.headlineSmall,
             )
             Label(R.string.goals_what)
-            Choice(listOf(false, true), ofTime, { if (it) R.string.goals_time else R.string.stats_finished_books }, oneLine = true) {
+            Choice(listOf(false, true), ofTime, { if (it) R.string.goals_time else R.string.stats_finished_books }) {
                 ofTime = it
                 startOver()
             }
             if (edit.new) {
                 Label(R.string.goals_for)
-                Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.goals_months }, oneLine = true) {
+                Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.goals_months }) {
                     byYear = it
                     year = today.year
                     periods = listOf(StatsPeriod.of(today, it))
@@ -250,12 +251,15 @@ private fun MonthPicker(
         )
         Arrow(R.string.stats_next_year, back = false, enabled = true) { onYear(year + 1) }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        months.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { month ->
-                    MonthChip(month, month in chosen, month in open, hasGoal(month), Modifier.weight(1f)) { on ->
-                        onChoose(if (on) (chosen + month).sortedBy { it.start } else chosen - month)
+    BoxWithConstraints {
+        val style = MaterialTheme.typography.labelLarge.fitting(months.map { it.chipText(hasGoal(it)) }, (maxWidth - 18.dp) / 4 - 8.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            months.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { month ->
+                        MonthChip(month, month in chosen, month in open, hasGoal(month), style, Modifier.weight(1f)) { on ->
+                            onChoose(if (on) (chosen + month).sortedBy { it.start } else chosen - month)
+                        }
                     }
                 }
             }
@@ -269,16 +273,25 @@ private fun MonthPicker(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClick = { onChoose(if (chosen.size == open.size) emptyList() else open) }) { Text(stringResource(R.string.goals_whole_year)) }
+        TextButton(onClick = { onChoose(if (chosen.size == open.size) emptyList() else open) }, Modifier.textFlush(end = true)) { Text(stringResource(R.string.goals_whole_year)) }
     }
 }
 
+private fun StatsPeriod.chipText(hasGoal: Boolean) = if (hasGoal) "$shortMonth •" else shortMonth
+
 @Composable
-private fun MonthChip(month: StatsPeriod, on: Boolean, enabled: Boolean, hasGoal: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+private fun MonthChip(
+    month: StatsPeriod,
+    on: Boolean,
+    enabled: Boolean,
+    hasGoal: Boolean,
+    style: TextStyle,
+    modifier: Modifier,
+    onChange: (Boolean) -> Unit,
+) {
     val shape = RoundedCornerShape(8.dp)
     val name = month.monthName
     val spoken = if (hasGoal) stringResource(R.string.goals_month_has, name) else name
-    val style = MaterialTheme.typography.labelLarge
     Box(
         modifier
             .heightIn(min = 48.dp)
@@ -291,12 +304,11 @@ private fun MonthChip(month: StatsPeriod, on: Boolean, enabled: Boolean, hasGoal
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            if (hasGoal) "${month.shortMonth} •" else month.shortMonth,
+            month.chipText(hasGoal),
             Modifier.clearAndSetSemantics { contentDescription = spoken },
             color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
             style = style,
             maxLines = 1,
-            autoSize = style.shrinkToFit(),
         )
     }
 }
@@ -354,8 +366,9 @@ private fun StepButton(@StringRes label: Int, enabled: Boolean, onClick: () -> U
 
 @Composable
 private fun TenText(text: String) {
-    val style = MaterialTheme.typography.labelLarge
-    Text(text, Modifier.padding(horizontal = 4.dp).clearAndSetSemantics {}, style = style, maxLines = 1, autoSize = style.shrinkToFit())
+    // Los dos del mismo tamaño, dentro de los 40 dp del botón.
+    val style = MaterialTheme.typography.labelLarge.fitting(listOf("−10", "+10"), 32.dp)
+    Text(text, Modifier.clearAndSetSemantics {}, style = style, maxLines = 1)
 }
 
 @Composable

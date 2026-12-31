@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -69,6 +70,7 @@ import io.github.guscoria.metanoiaatril.ui.newSharedFile
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.Label
 import io.github.guscoria.metanoiaatril.ui.shareFile
+import io.github.guscoria.metanoiaatril.ui.theme.widthOf
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -264,19 +266,23 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onReport: ()
     }
 }
 
-/** Las fechas, de dos en dos. */
+/** Las fechas, de dos en dos o, si así se partirían, una debajo de otra. */
 @Composable
 private fun AutomaticDates(copies: List<BackupFile>) {
-    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        copies.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { copy ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_check), stringResource(R.string.backup_automatic_made), Modifier.size(16.dp))
-                        Text(backupDay(copy.createdAt), style = MaterialTheme.typography.bodyMedium)
+    val style = MaterialTheme.typography.bodyMedium
+    BoxWithConstraints(Modifier.padding(vertical = 8.dp)) {
+        val columns = if (copies.isEmpty() || style.widthOf(copies.map { backupDay(it.createdAt) }) <= (maxWidth - 12.dp) / 2 - 22.dp) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            copies.chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { copy ->
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(painterResource(R.drawable.ic_check), stringResource(R.string.backup_automatic_made), Modifier.size(16.dp))
+                            Text(backupDay(copy.createdAt), style = style)
+                        }
                     }
+                    if (row.size < columns) Spacer(Modifier.weight(1f))
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

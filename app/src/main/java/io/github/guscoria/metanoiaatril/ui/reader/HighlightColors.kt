@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -67,7 +67,7 @@ import io.github.guscoria.metanoiaatril.data.highlight.HighlightRepository
 import io.github.guscoria.metanoiaatril.data.highlight.MAX_OWN_COLORS
 import io.github.guscoria.metanoiaatril.data.highlight.colorCode
 import io.github.guscoria.metanoiaatril.data.highlight.colorOf
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
@@ -242,15 +242,21 @@ internal fun OwnColorSheet(ownColors: OwnColorsViewModel, onDismiss: () -> Unit)
                     Text(stringResource(hint), color = muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                Button(
-                    onClick = {
-                        ownColors.add(color)
-                        onDismiss()
-                    },
-                    enabled = code.length == CODE_LENGTH,
-                ) { Text(stringResource(R.string.action_save), maxLines = 1, autoSize = LocalTextStyle.current.shrinkToFit()) }
+            BoxWithConstraints(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+                val cancel = stringResource(R.string.action_cancel)
+                val save = stringResource(R.string.action_save)
+                // Los dos nombres juntos, sin los márgenes de los botones.
+                val style = MaterialTheme.typography.labelLarge.fitting(listOf(cancel + save), maxWidth - 80.dp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = onDismiss) { Text(cancel, style = style, maxLines = 1) }
+                    Button(
+                        onClick = {
+                            ownColors.add(color)
+                            onDismiss()
+                        },
+                        enabled = code.length == CODE_LENGTH,
+                    ) { Text(save, style = style, maxLines = 1) }
+                }
             }
         }
     }

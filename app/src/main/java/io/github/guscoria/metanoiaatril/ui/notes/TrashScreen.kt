@@ -42,6 +42,7 @@ import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.NoteEntity
 import io.github.guscoria.metanoiaatril.data.note.NoteMarkdown
 import io.github.guscoria.metanoiaatril.data.note.TRASH_DAYS
+import io.github.guscoria.metanoiaatril.ui.BarTitle
 
 /** Papelera de notas (RF-NOT-019): de la eliminada más reciente a la más antigua, con la fecha de borrado definitivo. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,7 +87,7 @@ fun TrashScreen(viewModel: TrashViewModel, onBack: () -> Unit, onOpenNote: (Stri
                     TextButton(onClick = { confirmDeleteSelected = true }) { Text(stringResource(R.string.trash_delete_forever)) }
                 }
             } else TopAppBar(
-                title = { Text(stringResource(R.string.trash_title)) },
+                title = { BarTitle(stringResource(R.string.trash_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,24 +23,22 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryScrollableTabRow
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +56,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,8 +64,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.settings.ColumnMode
@@ -75,9 +73,10 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderOrientation
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.ui.textFlush
 import io.github.guscoria.metanoiaatril.ui.theme.ThemeCard
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
-import io.github.guscoria.metanoiaatril.ui.theme.textScale
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
+import io.github.guscoria.metanoiaatril.ui.theme.tooSmallFor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -108,23 +107,7 @@ fun ReaderSettingsPanel(
     // Se conserva al girar y al volver de Ajustes. Cerrar el panel la olvida: siempre vuelve a abrir en Texto.
     var tab by rememberSaveable { mutableIntStateOf(SettingsTab.TEXT.ordinal) }
     ReaderSheet(stringResource(R.string.reader_settings), onDismiss, PANEL_MAX_HEIGHT_FRACTION, side, expandable = true) {
-        val tabs = @Composable {
-            SettingsTab.entries.forEach { entry ->
-                Tab(
-                    selected = tab == entry.ordinal,
-                    onClick = { tab = entry.ordinal },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    text = { Text(stringResource(entry.label), maxLines = 1) },
-                )
-            }
-        }
-        val accent = MaterialTheme.colorScheme.primary
-        // Con letra grande no caben las cuatro a lo ancho: se deslizan en lugar de cortarse.
-        if (textScale() > 1.3f) {
-            SecondaryScrollableTabRow(tab, containerColor = Color.Transparent, contentColor = accent, edgePadding = 0.dp, tabs = tabs)
-        } else {
-            SecondaryTabRow(tab, containerColor = Color.Transparent, contentColor = accent, tabs = tabs)
-        }
+        SheetTabs(SettingsTab.entries.map { stringResource(it.label) }, tab) { tab = it }
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -156,7 +139,7 @@ private fun TextSettings(s: ReaderSettings, onChange: ((ReaderSettings) -> Reade
             )
         }
     }
-    TextButton(onClick = onOpenFonts) { Text(stringResource(R.string.settings_fonts_more)) }
+    TextButton(onClick = onOpenFonts, Modifier.textFlush()) { Text(stringResource(R.string.settings_fonts_more)) }
     val text = { change: (ReaderSettings) -> ReaderSettings -> onChange { it.withTextOverride(change) } }
     SettingSlider(R.string.settings_line_height, s.lineHeight, 1.0..2.5, ::decimal) { v -> text { it.copy(lineHeight = v) } }
     SettingSlider(R.string.settings_paragraph_spacing, s.paragraphSpacing, 0.0..2.0, ::decimal) { v -> text { it.copy(paragraphSpacing = v) } }
@@ -318,49 +301,78 @@ internal fun SettingSwitch(@StringRes label: Int, checked: Boolean, @StringRes d
     SettingSwitch(label, detail?.let { stringResource(it) }, checked, onChange)
 
 @Composable
-internal fun SettingSwitch(@StringRes label: Int, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(@StringRes label: Int, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
             detail?.let { Detail(it) }
         }
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
-/** [oneLine]: con letra grande, las etiquetas encogen en vez de partirse. */
+/**
+ * Botones de elegir una opción. Las etiquetas encogen juntas y, si quedaran más pequeñas que la letra normal, van una
+ * debajo de otra con su tamaño (docs/08, M-42).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> Choice(
     options: List<T>,
     selected: T,
     label: (T) -> Int,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    oneLine: Boolean = false,
     onSelect: (T) -> Unit,
 ) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                enabled = enabled,
-                icon = {},
-            ) {
-                if (oneLine) {
-                    // Con el interlineado fijo, si faltaba un punto de alto la etiqueta caía al tamaño mínimo.
-                    val style = LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)
-                    // Sin esa altura, el botón no crece con la letra.
-                    val height = with(LocalDensity.current) { style.fontSize.toDp() * 1.5f }
-                    Text(stringResource(label(option)), Modifier.heightIn(min = height).wrapContentHeight(), style = style, maxLines = 1, autoSize = style.shrinkToFit())
-                } else {
-                    Text(stringResource(label(option)))
+    val names = options.map { stringResource(label(it)) }
+    val asked = MaterialTheme.typography.labelLarge
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        // Material deja 12 dp a cada lado de la etiqueta.
+        val style = asked.fitting(names, maxWidth / options.size - 24.dp)
+        if (style.tooSmallFor(asked)) {
+            ChoiceColumn(names, options.indexOf(selected), asked, enabled) { onSelect(options[it]) }
+        } else {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        enabled = enabled,
+                        icon = {},
+                    ) { Text(names[index], style = style, maxLines = 1) }
                 }
             }
+        }
+    }
+}
+
+/** Los colores son los de los botones en fila de Material. */
+@Composable
+private fun ChoiceColumn(names: List<String>, selected: Int, style: TextStyle, enabled: Boolean, onSelect: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(18.dp)
+    val line = colors.outline.copy(alpha = if (enabled) 1f else 0.12f)
+    Column(Modifier.fillMaxWidth().clip(shape).border(1.dp, line, shape).selectableGroup()) {
+        names.forEachIndexed { index, name ->
+            if (index > 0) HorizontalDivider(color = line)
+            val chosen = index == selected
+            Text(
+                name,
+                Modifier
+                    .fillMaxWidth()
+                    .background(if (chosen) colors.secondaryContainer else Color.Transparent)
+                    .selectable(chosen, enabled, Role.RadioButton) { onSelect(index) }
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                color = (if (chosen) colors.onSecondaryContainer else colors.onSurface).copy(alpha = if (enabled) 1f else 0.38f),
+                style = style,
+            )
         }
     }
 }

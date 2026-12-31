@@ -46,6 +46,7 @@ import io.github.guscoria.metanoiaatril.data.backup.BackupFolder
 import io.github.guscoria.metanoiaatril.data.dictionary.Dictionary
 import io.github.guscoria.metanoiaatril.data.dictionary.inUse
 import io.github.guscoria.metanoiaatril.data.settings.ReaderTheme
+import io.github.guscoria.metanoiaatril.ui.BarTitle
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.folder.FolderDialog
 import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
@@ -168,7 +169,7 @@ internal fun SubscreenTopBar(@StringRes title: Int, onBack: () -> Unit) = Subscr
 @Composable
 internal fun SubscreenTopBar(title: String, onBack: () -> Unit) {
     TopAppBar(
-        title = { Text(title) },
+        title = { BarTitle(title) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.action_back))

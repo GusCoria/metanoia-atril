@@ -21,4 +21,13 @@ class FontStoreTest {
         assertEquals("letra.ttf", fontFileName("明朝.ttf", "ttf"))
         assertEquals("letra.ttf", fontFileName(null, "ttf"))
     }
+
+    @Test
+    fun `quitar los colores solo cambia el nombre de esas dos tablas`() {
+        fun font(vararg tags: String) = "OTTO\u0000${tags.size.toChar()}......".toByteArray() + tags.flatMap { "${it}CPAL........".toByteArray().toList() }
+        assertEquals(
+            font("CFF ", "COLr", "CPAl", "cmap").decodeToString(),
+            font("CFF ", "COLR", "CPAL", "cmap").withoutColors().decodeToString(),
+        )
+    }
 }

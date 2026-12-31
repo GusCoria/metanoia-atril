@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -16,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,8 +53,7 @@ internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions:
         TopAppBar(
             title = {
                 // Con cuatro iconos, «Biblioteca» no cabe a su tamaño en un teléfono estrecho.
-                val style = MaterialTheme.typography.headlineMedium
-                Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = style.shrinkToFit(min = 14.sp))
+                BarTitle(title, MaterialTheme.typography.headlineMedium)
             },
             navigationIcon = {
                 if (onBack != null) {
@@ -67,6 +69,14 @@ internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions:
         Spacer(Modifier.height(8.dp))
     }
 }
+
+/** En una línea: la barra no crece, y con letra grande la segunda se montaba sobre la hora del teléfono. */
+@Composable
+internal fun BarTitle(title: String, style: TextStyle = LocalTextStyle.current) =
+    Text(title, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = style.shrinkToFit(min = 14.sp))
+
+/** Para que el texto de un TextButton quede al ras del margen: Material le deja 12 dp a cada lado. */
+internal fun Modifier.textFlush(end: Boolean = false) = offset(x = if (end) 12.dp else (-12).dp)
 
 /** Pantalla sin contenido: un ave, qué pasa y, si hace falta, qué hacer. */
 @Composable

@@ -87,6 +87,7 @@ class MainActivity : FragmentActivity(), VolumeKeyHost {
             }
             MetanoiaAtrilTheme(theme, current.appFont, current.appTextSize) {
                 AtrilNavigation(
+                    selectedTabNameOnly = current.selectedTabNameOnly,
                     pendingImport = pendingImport,
                     onPendingImportConsumed = { pendingImport = emptyList() },
                 )

@@ -63,6 +63,8 @@ data class ReaderSettings(
     /** Letra de toda la app menos los libros; ORIGINAL es «De Atril», la combinación de siempre (docs/08, M-25). */
     val appFont: ReaderFont = ReaderFont.ORIGINAL,
     val appTextSize: AppTextSize = AppTextSize.NORMAL,
+    /** En la barra de abajo, solo el nombre de la pestaña elegida; con letra grande siempre es así (docs/08, M-42). */
+    val selectedTabNameOnly: Boolean = false,
     /** Clic de Android al tocar botones; vale para toda la app, como el tema. */
     val touchSounds: Boolean = true,
     /** Inicio manual del cronómetro, al abrir un libro y al escucharlo (docs/08, M-20). */

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -25,13 +24,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,6 +74,7 @@ import io.github.guscoria.metanoiaatril.ui.notes.SelectionBar
 import io.github.guscoria.metanoiaatril.ui.notes.highlightBar
 import io.github.guscoria.metanoiaatril.ui.notes.noteDate
 import io.github.guscoria.metanoiaatril.ui.reader.BookmarkSheet
+import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.reader.ColorDot
 import io.github.guscoria.metanoiaatril.ui.reader.HighlightColors
 import io.github.guscoria.metanoiaatril.ui.reader.NoteTitleDialog
@@ -87,7 +82,7 @@ import io.github.guscoria.metanoiaatril.ui.reader.OwnColorSheet
 import io.github.guscoria.metanoiaatril.ui.reader.OwnColorsViewModel
 import io.github.guscoria.metanoiaatril.ui.reader.ReaderSnackbar
 import io.github.guscoria.metanoiaatril.ui.reader.highlightColorName
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.textFlush
 
 /** «Mis marcadores»: las cintas y los resaltados de todos los libros (docs/14, etapa 3). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -227,22 +222,12 @@ private fun NoteNotice(viewModel: SavedViewModel, snackbar: SnackbarHostState, o
 @Composable
 private fun ListHeader(viewModel: SavedViewModel, filters: SavedFilters, list: SavedList) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
-            SavedKind.entries.forEachIndexed { index, kind ->
-                SegmentedButton(
-                    selected = kind == filters.kind,
-                    onClick = { viewModel.setFilters { it.copy(kind = kind) } },
-                    shape = SegmentedButtonDefaults.itemShape(index, SavedKind.entries.size),
-                    icon = {},
-                ) {
-                    Text(
-                        stringResource(if (kind == SavedKind.BOOKMARKS) R.string.bookmarks_title else R.string.highlights_title),
-                        maxLines = 1,
-                        autoSize = LocalTextStyle.current.shrinkToFit(),
-                    )
-                }
-            }
-        }
+        Choice(
+            SavedKind.entries,
+            filters.kind,
+            { if (it == SavedKind.BOOKMARKS) R.string.bookmarks_title else R.string.highlights_title },
+            Modifier.padding(horizontal = 16.dp),
+        ) { kind -> viewModel.setFilters { it.copy(kind = kind) } }
         if (list.colors.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
                 list.colors.forEach { color ->
@@ -526,7 +511,7 @@ private fun FilterSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onClear, Modifier.weight(1f, fill = false), enabled = filters.any) { Text(stringResource(R.string.library_filter_clear_all)) }
+            TextButton(onClick = onClear, Modifier.weight(1f, fill = false).textFlush(), enabled = filters.any) { Text(stringResource(R.string.library_filter_clear_all)) }
             Button(onClick = onDismiss) { Text(stringResource(R.string.saved_show, list.cards.size), maxLines = 1) }
         }
     }

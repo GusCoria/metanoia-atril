@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -51,10 +52,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle as LetterStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.reading.BookWords
@@ -67,7 +68,7 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.settings.SubscreenTopBar
 import io.github.guscoria.metanoiaatril.ui.settings.count
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.time.LocalDate
 import java.time.Month
@@ -155,7 +156,7 @@ private fun Summary(
     val shown = stats.of(period)
     val pace = stats.pace(period, words)
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.stats_month }, oneLine = true) { byYear = it }
+        Choice(listOf(false, true), byYear, { if (it) R.string.stats_year else R.string.stats_month }) { byYear = it }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Arrow(
                 if (byYear) R.string.stats_previous_year else R.string.stats_previous_month,
@@ -198,10 +199,14 @@ private fun Summary(
         // Con letra muy grande en una pantalla estrecha, de dos en dos se partían las palabras.
         val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
         val columns = if (width / textScale() < 240.dp) 1 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            figures.chunked(columns).forEach { row ->
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { FigureCard(it, Modifier.weight(1f)) }
+        BoxWithConstraints {
+            // Lo que deja un recuadro con flecha.
+            val style = MaterialTheme.typography.headlineSmall.fitting(figures.map { it.value }, (maxWidth - 10.dp * (columns - 1)) / columns - 44.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                figures.chunked(columns).forEach { row ->
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { FigureCard(it, style, Modifier.weight(1f)) }
+                    }
                 }
             }
         }
@@ -222,7 +227,7 @@ private class Figure(val value: String, val label: String, val action: String? =
 
 /** Una cifra en su recuadro. Si abre algo, lleva una flecha. */
 @Composable
-private fun FigureCard(figure: Figure, modifier: Modifier) {
+private fun FigureCard(figure: Figure, style: LetterStyle, modifier: Modifier) {
     val shape = RoundedCornerShape(12.dp)
     val onClick = figure.onClick
     val click = if (onClick != null) {
@@ -239,14 +244,13 @@ private fun FigureCard(figure: Figure, modifier: Modifier) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row {
-            val style = MaterialTheme.typography.headlineSmall
             // TalkBack no dice nada de una raya ni de unos puntos.
             val spoken = when (figure.value) {
                 NOTHING -> stringResource(R.string.pace_none)
                 COUNTING -> stringResource(R.string.pace_counting)
                 else -> figure.value
             }
-            Text(figure.value, Modifier.weight(1f).semantics { contentDescription = spoken }, style = style, maxLines = 1, autoSize = style.shrinkToFit())
+            Text(figure.value, Modifier.weight(1f).semantics { contentDescription = spoken }, style = style, maxLines = 1)
             if (onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(figure.label, style = MaterialTheme.typography.bodyMedium)
@@ -320,14 +324,17 @@ internal fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
     val color = MaterialTheme.colorScheme.primary
     val small = MaterialTheme.typography.labelSmall
     Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT), Arrangement.spacedBy(gap), Alignment.Bottom) {
-            bars.forEach { bar ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    // Con doce barras en 320 dp y la letra de Android al doble, 6 sp cortaban «200» en «20».
-                    if (bar.value != null) Text(bar.value, style = small, maxLines = 1, autoSize = small.shrinkToFit(min = 4.sp))
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))) {
-                        BarPart(bar.faint / highest, color.copy(alpha = FAINT))
-                        BarPart(bar.solid / highest, color)
+        BoxWithConstraints {
+            val values = bars.mapNotNull { it.value }
+            val over = if (values.isEmpty()) small else small.fitting(values, (maxWidth - gap * (bars.size - 1)) / bars.size)
+            Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT), Arrangement.spacedBy(gap), Alignment.Bottom) {
+                bars.forEach { bar ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (bar.value != null) Text(bar.value, style = over, maxLines = 1)
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))) {
+                            BarPart(bar.faint / highest, color.copy(alpha = FAINT))
+                            BarPart(bar.solid / highest, color)
+                        }
                     }
                 }
             }

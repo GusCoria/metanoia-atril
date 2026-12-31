@@ -630,6 +630,21 @@ A partir del 1 de enero, si tenías alguna meta en diciembre o en 2026:
 355. Estadísticas: al final sale «Metas pasadas», con diciembre y «Todo el año» debajo de 2026. Las cumplidas lo dicen.
 356. Tocar una abre sus estadísticas, con su gráfica y sus metas, sin poder cambiarlas. Las flechas funcionan y Volver regresa a la lista.
 
+## Cambios del APK 0.3.67 (pasadas: 357 a 367, usuario, 2026-12-30)
+Letra igualada, coma de AccessibleDfA y encuadres (`08`, M-42 a M-44). Se instala encima, sin borrar nada.
+
+357. Instalar encima de la 0.3.66: siguen los libros, las notas, las metas y tu letra de la app.
+358. Con tu letra de siempre y «Muy grande»: en la barra de abajo sale solo el nombre de la pestaña elegida, entero. Pasar por las cinco: los iconos no saltan y «Colecciones» se lee completo.
+359. Ajustes › Letra › Letra de la app, en «Normal»: los cinco nombres de la barra salen del mismo tamaño.
+360. Ahí mismo, encender «Solo el nombre de la pestaña elegida»: la barra cambia al momento. Apagarlo: vuelven los cinco nombres. En «Grande» y «Muy grande» sale encendido y no se puede cambiar.
+361. En «Muy grande», abrir un libro › «Aa»: las pestañas se leen enteras (se deslizan si no caben) y los botones de elegir son del mismo tamaño; los que no caben van uno debajo del otro.
+362. Con AccessibleDfA y un tema de noche: la coma se ve del color del texto, en los menús y dentro de un libro con esa letra.
+363. En «Muy grande», el pie del lector: se lee entero, sin palabras cortadas.
+364. Mis marcadores: el selector «Marcadores / Resaltados» ocupa el ancho, con el mismo margen a los dos lados.
+365. Girar el teléfono en «Muy grande»: la barra pasa al lado y se llega a las cinco pestañas (se desliza si no caben).
+366. Seleccionar una palabra en un libro con «Muy grande»: «Diccionario» se lee entero.
+367. Mantener pulsado un libro › Colecciones, con el teléfono girado y «Muy grande»: la lista se desliza entera, y al escribir un nombre nuevo se crea la colección.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

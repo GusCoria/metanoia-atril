@@ -76,7 +76,7 @@ import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
 import io.github.guscoria.metanoiaatril.ui.notes.SelectionBar
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import kotlin.math.roundToInt
 
 /**
@@ -554,7 +554,10 @@ private fun BookCell(book: BookEntity, hasFile: Boolean, chosen: Boolean) {
 @Composable
 private fun StateBadge(book: BookEntity, modifier: Modifier) {
     val finished = book.finishedAt != null
+    val finishedText = stringResource(R.string.library_finished)
     val color = if (finished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    // Lo que queda en la portada más estrecha: iguales en todas.
+    val style = MaterialTheme.typography.labelMedium.fitting(listOf(finishedText, stringResource(R.string.library_progress, 100)), 66.dp)
     Surface(modifier, shape = RoundedCornerShape(6.dp), color = color) {
         Row(Modifier.padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -563,9 +566,8 @@ private fun StateBadge(book: BookEntity, modifier: Modifier) {
                 modifier = Modifier.size(14.dp),
             )
             Text(
-                if (finished) stringResource(R.string.library_finished) else stringResource(R.string.library_progress, book.percent),
-                style = MaterialTheme.typography.labelMedium,
-                autoSize = MaterialTheme.typography.labelMedium.shrinkToFit(),
+                if (finished) finishedText else stringResource(R.string.library_progress, book.percent),
+                style = style,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 4.dp),
             )

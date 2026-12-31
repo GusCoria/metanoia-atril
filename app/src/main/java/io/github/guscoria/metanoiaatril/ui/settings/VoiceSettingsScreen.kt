@@ -141,7 +141,7 @@ private fun LanguageRow(language: String, voices: List<InstalledVoice>, settings
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(language, style = MaterialTheme.typography.bodyLarge)
             Text(
                 if (pinned == 0) count else "$count, " + pluralStringResource(R.plurals.settings_voices_pinned, pinned, pinned),
@@ -204,7 +204,7 @@ private fun AndroidVoicesRow(onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(stringResource(R.string.tts_open_settings), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(R.string.settings_voices_android_detail),

@@ -885,6 +885,9 @@
     <string name="settings_app_text_normal">Normal</string>
     <string name="settings_app_text_large">Grande</string>
     <string name="settings_app_text_largest">Muy grande</string>
+    <string name="settings_tab_name">Solo el nombre de la pestaña elegida</string>
+    <string name="settings_tab_name_detail">En la barra de abajo, las demás quedan con su icono</string>
+    <string name="settings_tab_name_large">Con la letra grande siempre es así, para que quepa</string>
     <string name="settings_app_font_atril">De Atril</string>
     <string name="settings_app_font_atril_detail">Newsreader en los títulos</string>
     <string name="settings_app_font_sample">Biblioteca, Colecciones, Notas</string>

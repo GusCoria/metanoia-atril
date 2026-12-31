@@ -187,6 +187,39 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 | M-39 | **Aviso de tiempo no válido** (usuario, 2026-12-23) | En «Otro tiempo…», con 0 o con 181 debe avisar de que el tiempo no es válido. Antes el campo se ponía en rojo y «Aceptar» se apagaba, pero el texto seguía diciendo «De 1 a 180». Detalle propuesto por mí: ese texto pasa a «Tiempo no válido: escribe de 1 a 180 minutos», también para TalkBack; con el campo vacío no avisa, solo no deja aceptar. **Hecho en la 0.3.20.** |
 | M-40 | **Ajustes › App** (usuario, 2026-12-24) | «Sonidos al tocar» y «Poner la marca al seleccionar texto» estaban sueltos al final de Ajustes, sin apartado, y rompían la lista. Pasan a una sección nueva, «App», con su icono, como las demás. Los interruptores no cambian. **Hecho en la 0.3.31.** |
 | M-41 | **Tamaño de la letra de la app** (usuario, 2026-12-24) | Cinco tamaños en Ajustes › Letra › Letra de la app: Muy pequeña (85 %), Pequeña (92 %), Normal, Grande (115 %) y Muy grande (130 %). Normal es el de hoy. Multiplica al que se haya elegido en Android y, como M-25, no cambia el texto de los libros. Va en las copias de seguridad con los demás ajustes. **Hecho en la 0.3.32.** |
+| M-42 | **Letra igualada** (pedido por el usuario, 2026-12-30) | **Aprobada la maqueta (usuario, 2026-12-30). Hecha en la 0.3.67 y probada en el teléfono.** Con la letra grande, cada palabra de una fila encogía por su cuenta: en la barra de abajo salían de tamaños distintos y «Colecciones» se cortaba. Regla: las palabras de una misma fila, siempre del mismo tamaño. Barra: hasta «Normal», los cinco nombres iguales; desde «Grande», aquí o en Android, solo el nombre de la pestaña elegida (el usuario pidió las dos formas según el tamaño). Con la letra normal o pequeña, un ajuste para activar o desactivar que salga solo el nombre de la elegida (usuario, 2026-12-30). Detalles propuestos por Claude: apagado al principio, en Ajustes › Letra › Letra de la app; con la letra grande sale encendido y no se puede cambiar. Botones de elegir: encogen juntos y, si quedaran más pequeños que la letra normal, uno debajo del otro. Maqueta: sección «Letra igualada». |
+| M-43 | **Coma negra en AccessibleDfA** (visto en una foto del usuario, 2026-12-30) | **Aprobado corregirlo (usuario, 2026-12-30). Hecho en la 0.3.67 y probado en el teléfono.** El archivo de esa letra, que trae Readium, pinta la coma de negro fijo (tablas `COLR` y `CPAL`): en los temas de noche casi no se ve. Es de la letra, no de un tema. En los libros pasaba igual: en «Nocturno ámbar» la coma no se veía, y el signo «∅» salía como una raya azul (comprobado en Chrome, que dibuja como el lector). Su licencia (SIL OFL 1.1) deja modificarla si la versión corregida conserva la licencia y no usa el nombre reservado «Accessible-Dfa» como nombre principal. **Cómo se hizo:** el APK lleva solo el archivo original de Readium, con su licencia. Al usarla, la app esconde en memoria esas dos tablas (`withoutColors`, en `FontStore.kt`) y el signo toma el color del texto, en los menús y en los libros. El nombre que se ve no cambia. **Revisión necesaria:** si esa copia que se hace en el teléfono cuenta como «versión modificada» de la licencia; se mira en la Fase 8, antes de publicar. |
+| M-44 | **Revisión de encuadres y letras** (usuario, 2026-12-30) | **Hecha en la 0.3.67 y probada en el teléfono.** Chequeo de las pantallas, porque algunas se veían asimétricas: que las palabras de una misma fila tengan el mismo tamaño y los márgenes sean simétricos, con todas las letras y tamaños. Lo que cambiaría el diseño aprobado no se tocó: son cuatro propuestas. Detalle, debajo de la tabla. |
+
+**M-44, la revisión (2026-12-30, emulador).** 35 combinaciones que cubren cada letra con cada tamaño, la letra de Android normal y grande (130 %), 320, 360 y 411 dp, en vertical y en horizontal. Un programa abrió las pantallas y midió cada texto: cortes, palabras partidas y tamaños distintos en una fila. Los márgenes se midieron en las fotos, con la letra normal.
+
+Corregido:
+- **Mis marcadores:** el selector quedaba pegado a la izquierda en pantallas anchas.
+- **Títulos:** con letra grande ocupaban dos líneas y se montaban sobre la hora o el contenido; ahora van en una.
+- **Pie del lector:** si no cabe todo, se quita entero lo que menos importa, sin cortar palabras.
+- **Filas que encogían por separado:** cifras y barras de Estadísticas, meses de las metas, −10/+10, distintivos de las portadas y botones de «Color propio».
+- **Hoja al seleccionar texto:** «Diccionario» se partía con letra grande.
+- **Textos que tocaban su interruptor o su icono,** y enlaces como «Más letras en Ajustes», 12 dp más adentro que su título.
+- **Etiquetas:** la lista tenía otro fondo y otro margen que su hoja.
+- **Barra lateral:** con letra muy grande, «Ajustes» quedaba fuera; ahora se desliza.
+- **Diálogos con lista** (etiquetas y colecciones, de uno y de varios; novedades de la carpeta y recuperar notas): en horizontal con letra grande, el campo de arriba llenaba el diálogo y casi no se veía la lista; ahora se desliza todo junto. En «Etiquetar», los botones de elegir son los mismos que en el resto.
+- **TalkBack:** con solo el nombre de la pestaña elegida, las otras cuatro se quedaban sin nombre; ahora lo dicen las cinco.
+
+**Pantallas revisadas en las 35 combinaciones (45):** Biblioteca, sus filtros, búsqueda, selección y el menú y los diálogos de un libro; Colecciones; Estadísticas y la hoja de una meta; Mis notas y una nota; Mis marcadores; Ajustes y todos sus apartados; el lector con «Aa», índice y búsqueda.
+
+**En 12 de ellas (20):** tu ritmo, terminados, metas pasadas, próximos meses y añadir libros; papelera, diálogos de etiquetas y de asociar; menú y edición de un marcador; carpeta de Atril, voces por idioma, informe de actividad y plan de restaurar; escuchando, temporizador, hoja al seleccionar y «Color propio».
+
+**Revisadas solo en dos o tres combinaciones** (letra normal, y la más ancha en «Muy grande»): editar una nota, etiquetar varias, menú de un resaltado, resaltados y notas por libro, cambiar el nombre de una colección, editar una meta, resultados de la búsqueda dentro de un libro y novedades de la carpeta. Los diálogos de borrar una nota y vaciar la papelera, solo con la letra normal.
+
+**Sin revisar en pantalla:** diccionarios (instalarlos y el panel con definiciones), recortar portadas, letras propias, avisos de progreso al importar, mover o borrar, recuperar notas (corregido sin verlo), carpeta perdida, conflictos al restaurar, libro cuyo archivo falta y pantalla dividida.
+
+**Límite conocido:** con la letra de Android al doble y «Muy grande», las palabras largas se parten en la cuadrícula de portadas y en Colecciones.
+
+**Propuestas, sin aprobar:**
+1. Los títulos de las cinco secciones, del mismo tamaño con letra grande: «Biblioteca» encoge porque comparte fila con cuatro iconos.
+2. Las tarjetas de Mis notas, a 16 dp del borde como lo demás; hoy a 12, como en la maqueta.
+3. «Crear copia ahora», a todo el ancho; hoy es el único botón principal pegado a la izquierda.
+4. Las rayas entre idiomas de Ajustes › Voz, con 16 dp a cada lado; hoy van de borde a borde.
 
 **Voces repetidas (M-26), comprobado el 2026-12-22 en el emulador con el motor de Google:** el motor ofrece una voz genérica por región (`es-US-language`) además de las que tienen nombre propio (`es-us-x-esc-local`). Al guardar la misma frase con las 46 voces instaladas, cada una de las 13 genéricas dio un audio idéntico, byte por byte, al de otra voz de su región. No se comprobó en el teléfono del usuario ni en coreano y portugués, que no están instalados en el emulador.
 - La genérica se reconoce por la característica `legacySetLanguageVoice` (`Voice.getFeatures()`), que solo llevaban ellas. Propuesta: `ofLanguage` no la ofrece si hay otra voz de su misma región; `InstalledVoice` tiene que guardar ese dato.

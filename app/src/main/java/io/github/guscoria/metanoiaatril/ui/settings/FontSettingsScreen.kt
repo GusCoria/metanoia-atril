@@ -66,12 +66,14 @@ import io.github.guscoria.metanoiaatril.ui.library.Option
 import io.github.guscoria.metanoiaatril.ui.reader.Detail
 import io.github.guscoria.metanoiaatril.ui.reader.Label
 import io.github.guscoria.metanoiaatril.ui.reader.SUGGESTED_FONTS
+import io.github.guscoria.metanoiaatril.ui.reader.SettingSwitch
 import io.github.guscoria.metanoiaatril.ui.reader.fileFont
 import io.github.guscoria.metanoiaatril.ui.reader.fontName
 import io.github.guscoria.metanoiaatril.ui.reader.offeredFonts
 import io.github.guscoria.metanoiaatril.ui.reader.rememberFontFamily
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import io.github.guscoria.metanoiaatril.ui.theme.appFontFamily
+import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.io.File
 
 /** Ajustes > Letra: la de la app, y fijar las que ofrece el lector e importar, nombrar y eliminar las propias (docs/08, M-24 y M-25). */
@@ -190,6 +192,15 @@ fun AppFontScreen(viewModel: FontsViewModel, onBack: () -> Unit) {
                 Label(R.string.settings_app_text_size)
                 AppTextSizeRow(settings.appTextSize) { size -> viewModel.update { it.copy(appTextSize = size) } }
                 Detail(settings.appTextSize.label)
+                // Con letra grande no hay elección: los cinco nombres no caben (docs/08, M-42).
+                val large = textScale() > 1f
+                SettingSwitch(
+                    R.string.settings_tab_name,
+                    stringResource(if (large) R.string.settings_tab_name_large else R.string.settings_tab_name_detail),
+                    checked = large || settings.selectedTabNameOnly,
+                    onChange = { on -> viewModel.update { it.copy(selectedTabNameOnly = on) } },
+                    enabled = !large,
+                )
                 Label(R.string.settings_font)
             }
             Column(Modifier.selectableGroup()) {

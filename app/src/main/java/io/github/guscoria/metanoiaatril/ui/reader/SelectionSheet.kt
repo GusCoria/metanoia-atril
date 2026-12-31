@@ -111,7 +111,7 @@ import io.github.guscoria.metanoiaatril.data.db.HighlightEntity
 import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.ui.theme.duotone
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
-import io.github.guscoria.metanoiaatril.ui.theme.textScale
+import io.github.guscoria.metanoiaatril.ui.theme.widthOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -315,8 +315,9 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
     // En dos filas, como en la maqueta (siete acciones: cuatro y tres); en horizontal taparía media página.
     val window = LocalWindowInfo.current.containerSize
     val wanted = if (window.width > window.height) actions.size else if (actions.size > 6) 4 else minOf(actions.size, 3)
-    // Con letra grande, menos columnas: las etiquetas de una palabra se partían.
-    val fitting = with(LocalDensity.current) { window.width.toDp() } / (ACTION_MIN_WIDTH * textScale())
+    // Con letra grande, menos columnas: las etiquetas de una palabra («Diccionario») se partían.
+    val longestWord = MaterialTheme.typography.bodyMedium.widthOf(actions.flatMap { stringResource(it.label).split(' ') })
+    val fitting = (with(LocalDensity.current) { window.width.toDp() } - 32.dp) / (longestWord + 8.dp)
     val columns = wanted.coerceAtMost(fitting.toInt().coerceAtLeast(2))
     val title = stringResource(R.string.selection_actions)
     Surface(
@@ -331,7 +332,7 @@ private fun SelectionSheet(actions: List<SheetAction>, onTop: Boolean, colors: @
         // Con letra enorme en una pantalla estrecha, los botones y dos filas de colores no caben.
         Column(Modifier.windowInsetsPadding(bars).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
             actions.chunked(columns).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = if (columns == 2) Alignment.CenterVertically else Alignment.Top) {
                     row.forEach { action -> SheetButton(action, beside = columns == 2, Modifier.weight(1f)) }
                     // Para que la última fila conserve las columnas.
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -518,9 +519,6 @@ private fun AnchoredPanel(
 }
 
 private const val SETTLE_MS = 500L
-
-/** Lo que ocupa «Diccionario», la palabra más larga, con letra normal. */
-private val ACTION_MIN_WIDTH = 86.dp
 
 /**
  * Un panel del lector en su propia ventana, para que quede por encima de los tiradores de la selección, que Android dibuja en

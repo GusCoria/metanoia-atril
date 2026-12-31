@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -27,6 +28,7 @@ import io.github.guscoria.metanoiaatril.tts.VoiceTester
 import io.github.guscoria.metanoiaatril.tts.byLanguage
 import io.github.guscoria.metanoiaatril.tts.isSameLanguage
 import io.github.guscoria.metanoiaatril.tts.openTtsSettings
+import io.github.guscoria.metanoiaatril.ui.textFlush
 import java.text.Collator
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -45,7 +47,7 @@ internal fun VoiceSettings(s: ReaderSettings, language: Locale, onChange: ((Read
 
     if (!options.canSpeak) {
         Text(stringResource(R.string.tts_no_voice, language.getDisplayLanguage(APP_LOCALE)), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { openTtsSettings(context) }) { Text(stringResource(R.string.tts_open_settings)) }
+        TextButton(onClick = { openTtsSettings(context) }, Modifier.textFlush()) { Text(stringResource(R.string.tts_open_settings)) }
         return
     }
     val key = language.language
@@ -82,7 +84,7 @@ internal fun VoiceSettings(s: ReaderSettings, language: Locale, onChange: ((Read
     }
     // Con «Mostrar todas las fijadas» puede haber grupos y ninguno del idioma del libro.
     val pinnedForBook = groups.any { (_, pinned) -> isSameLanguage(pinned.first().value.locale, language) }
-    TextButton(onClick = onOpenVoices) {
+    TextButton(onClick = onOpenVoices, Modifier.textFlush()) {
         Text(stringResource(if (pinnedForBook) R.string.settings_tts_more_voices else R.string.settings_tts_pin_voices))
     }
 }

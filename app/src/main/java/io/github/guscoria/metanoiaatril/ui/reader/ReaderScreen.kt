@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -103,6 +104,7 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
+import io.github.guscoria.metanoiaatril.ui.theme.widthOf
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import org.readium.r2.shared.publication.Link
@@ -564,39 +566,42 @@ private fun ReaderFooter(
             bar()
             Spacer(Modifier.height(4.dp))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                progress.bookPage?.let { page ->
-                    val book = progress.bookPages
-                        ?.let { stringResource(R.string.reader_book_page, page, it) }
-                        ?: stringResource(R.string.reader_book_page_unknown_total, page)
-                    Text(book, color = muted, style = style, maxLines = 1)
-                }
-                // Solo el título se recorta si no cabe; las cifras siempre se ven.
-                val chapterPage = progress.chapterPage
-                val chapterPages = progress.chapterPages
-                if (showChapter && chapterPage != null && chapterPages != null) {
-                    progress.chapterTitle?.let { title ->
-                        Text(
-                            " · $title",
-                            color = muted,
-                            style = style,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
+        BoxWithConstraints {
+            val shortPage = progress.bookPage?.let { stringResource(R.string.reader_book_page_unknown_total, it) }.orEmpty()
+            val longPage = progress.bookPages?.let { stringResource(R.string.reader_book_page, progress.bookPage ?: 0, it) }?.takeIf { shortPage.isNotEmpty() } ?: shortPage
+            val chapterPage = progress.chapterPage
+            val chapterPages = progress.chapterPages
+            val inChapter = if (showChapter && chapterPage != null && chapterPages != null) " " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages) else ""
+            val percentText = stringResource(R.string.reader_progress_percent, percent)
+            // Si no cabe todo, se quita entero lo que menos importa, sin cortar palabras: las páginas de la sesión, las
+            // del capítulo y el total del libro.
+            val free = maxWidth - style.widthOf(listOf(percentText)) - 8.dp
+            val room = free - CLOCK_EXTRAS - style.widthOf(listOf(LONGEST_TIME)) - if (sleepLimit == null) 0.dp else SLEEP_ROOM * textScale()
+            val withChapter = style.widthOf(listOf(longPage + inChapter)) <= room
+            val page = if (withChapter || style.widthOf(listOf(longPage)) <= room) longPage else shortPage
+            val left = style.widthOf(listOf(if (withChapter) page + inChapter else page))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(page, color = muted, style = style, maxLines = 1)
+                    // Solo el título se recorta si no cabe; las cifras se ven enteras.
+                    if (withChapter && inChapter.isNotEmpty()) {
+                        progress.chapterTitle?.let { title ->
+                            Text(
+                                " · $title",
+                                color = muted,
+                                style = style,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
+                        Text(inChapter, color = muted, style = style, maxLines = 1)
                     }
-                    Text(" " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages), color = muted, style = style, maxLines = 1)
                 }
+                ReadingClockButton(meter, listening, progress, muted, roomForPages = if (sleepLimit == null) free - left - CLOCK_EXTRAS else 0.dp, ended = sleepTimerEnded)
+                sleepLimit?.let { SleepLimitLabel(it) }
+                Text(percentText, color = muted, style = style, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
             }
-            ReadingClockButton(meter, listening, progress, muted, showPages = sleepLimit == null, ended = sleepTimerEnded)
-            sleepLimit?.let { SleepLimitLabel(it) }
-            Text(
-                stringResource(R.string.reader_progress_percent, percent),
-                color = muted,
-                style = style,
-                modifier = Modifier.padding(start = 8.dp),
-            )
         }
         if (!scrubbable) {
             Spacer(Modifier.height(4.dp))
@@ -636,7 +641,8 @@ private fun ReadingClockButton(
     listening: Boolean,
     progress: ReadingProgress,
     muted: Color,
-    showPages: Boolean,
+    /** Lo que hay para el tiempo y las páginas de la sesión: si no caben, solo el tiempo. */
+    roomForPages: Dp,
     ended: Boolean,
 ) {
     var measured by remember(meter) { mutableStateOf(meter.clock()) }
@@ -699,15 +705,16 @@ private fun ReadingClockButton(
             tint = color,
             modifier = Modifier.size(13.dp),
         )
+        val style = MaterialTheme.typography.labelMedium
+        val session = pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
         Text(
-            // Con la letra del sistema muy grande no cabe todo: la página del libro importa más que las de la sesión.
             when {
                 clock.waiting -> stringResource(R.string.reader_clock_start)
-                !showPages || textScale() > 1.5f -> clock.time
-                else -> pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
+                style.widthOf(listOf(session)) > roomForPages -> clock.time
+                else -> session
             },
             color = color,
-            style = MaterialTheme.typography.labelMedium,
+            style = style,
             maxLines = 1,
         )
     }
@@ -718,6 +725,15 @@ private fun ReadingClockButton(
 internal fun footerHeight(): Dp = with(LocalDensity.current) { maxOf(32.dp, MaterialTheme.typography.labelMedium.lineHeight.toDp() + 12.dp) }
 
 private val FOOTER_PADDING = 16.dp
+
+/** El icono y los márgenes del cronómetro. */
+private val CLOCK_EXTRAS = 34.dp
+
+/** Para reservarle sitio. */
+private const val LONGEST_TIME = "10 h 59"
+
+/** Lo que ocupa el temporizador de la voz con la letra normal. */
+private val SLEEP_ROOM = 60.dp
 
 /** Espacio sobre el pie que también responde al mover la barra, que es muy fina. */
 private val SCRUB_TOUCH_MARGIN = 20.dp

@@ -2,6 +2,7 @@ package io.github.guscoria.metanoiaatril.ui.reader
 
 import android.content.Context
 import android.graphics.Typeface
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -9,11 +10,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.data.font.ACCESSIBLE_DFA_PATH
+import io.github.guscoria.metanoiaatril.data.font.accessibleDfa
 import io.github.guscoria.metanoiaatril.data.font.fontsDir
 import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.ui.theme.Newsreader
 import java.io.File
+import java.io.IOException
 
 /** Las que el lector ofrece, además de «Del libro»: las sugeridas en su orden y después las importadas, por nombre. */
 internal fun ReaderSettings.offeredFonts(): List<String> =
@@ -36,7 +40,7 @@ internal fun rememberFontFamily(id: String): FontFamily {
             ReaderFont.NEWSREADER.name -> Newsreader
             // Las que Readium trae para las páginas del libro.
             ReaderFont.OPEN_DYSLEXIC.name -> assetFont(context, "readium/fonts/OpenDyslexic-Regular.otf")
-            ReaderFont.ACCESSIBLE_DFA.name -> assetFont(context, "readium/readium-css/fonts/AccessibleDfA.otf")
+            ReaderFont.ACCESSIBLE_DFA.name -> plainDfaFont(context)
             ReaderFont.IA_WRITER_DUOSPACE.name -> assetFont(context, "readium/readium-css/fonts/iAWriterDuospace-Regular.ttf")
             else -> fileFont(File(fontsDir(context), id))
         }
@@ -46,6 +50,22 @@ internal fun rememberFontFamily(id: String): FontFamily {
 /** Solo traen el grosor normal: declaradas así, Android imita la negrita y la cursiva que pida la app (docs/08, M-25). */
 private fun assetFont(context: Context, path: String) =
     if (Typeface.Builder(context.assets, path).build() == null) FontFamily.Default else FontFamily(Font(path, context.assets))
+
+/** Sin sus colores, en un archivo que Android borra al actualizar la app. Si no se puede escribir, la original. */
+private fun plainDfaFont(context: Context): FontFamily {
+    val file = File(context.codeCacheDir, "accessible-dfa.otf")
+    return try {
+        if (!file.exists()) {
+            val draft = File(context.codeCacheDir, "${file.name}.tmp")
+            draft.writeBytes(accessibleDfa(context))
+            draft.renameTo(file)
+        }
+        FontFamily(Font(file))
+    } catch (e: IOException) {
+        Log.w("Fonts", "No se pudo preparar AccessibleDfA", e)
+        assetFont(context, ACCESSIBLE_DFA_PATH)
+    }
+}
 
 internal fun fileFont(file: File) = Typeface.Builder(file).build().family()
 

@@ -9,10 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.LastBaseline
@@ -34,7 +30,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 import org.readium.r2.shared.publication.Link
 
 /** Hoja del índice: los capítulos y, en otra pestaña, los marcadores y resaltados del libro (docs/14, MA-9). */
@@ -50,19 +45,8 @@ internal fun TocPanel(
 ) {
     // Un libro sin índice solo tiene la otra. Como en los ajustes, se conserva al girar y se olvida al cerrar.
     var showPlaces by rememberSaveable { mutableStateOf(entries.isEmpty()) }
-    val accent = MaterialTheme.colorScheme.primary
     ReaderSheet(stringResource(R.string.reader_toc), onDismiss, TOC_MAX_HEIGHT_FRACTION) {
-        SecondaryTabRow(if (showPlaces) 1 else 0, containerColor = Color.Transparent, contentColor = accent) {
-            listOf(R.string.toc_chapters, R.string.bookmarks_title).forEachIndexed { index, label ->
-                Tab(
-                    selected = showPlaces == (index == 1),
-                    onClick = { showPlaces = index == 1 },
-                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    // Con letra grande se encoge lo justo, en vez de cortarse.
-                    text = { Text(stringResource(label), maxLines = 1, autoSize = LocalTextStyle.current.shrinkToFit()) },
-                )
-            }
-        }
+        SheetTabs(listOf(stringResource(R.string.toc_chapters), stringResource(R.string.bookmarks_title)), if (showPlaces) 1 else 0) { showPlaces = it == 1 }
         // Las dos con toda la altura: si no, al cambiar de pestaña la hoja saltaría bajo el dedo.
         Box(Modifier.weight(1f)) {
             when {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,8 +20,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -30,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -44,7 +51,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import io.github.guscoria.metanoiaatril.ui.theme.sheetEdge
+import io.github.guscoria.metanoiaatril.ui.theme.tooSmallFor
 
 /**
  * Hoja del lector, pegada abajo y con asa (docs/diseno/atril-aves.html). No oscurece el libro. Con [side] es un panel
@@ -159,3 +168,34 @@ private fun DragHandle(onDismiss: () -> Unit, onDrag: (Float) -> Unit, onDragEnd
 
 private const val SIDE_PANEL_WIDTH_FRACTION = 0.5f
 private val DRAG_THRESHOLD = 48.dp
+
+/** Pestañas de una hoja, todas del mismo tamaño. Si para caber quedaran más pequeñas que la letra normal, se deslizan. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SheetTabs(names: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    val asked = MaterialTheme.typography.titleSmall
+    BoxWithConstraints {
+        val fitted = asked.fitting(names, maxWidth / names.size - TAB_PADDING * 2)
+        val sliding = fitted.tooSmallFor(asked)
+        val tabs = @Composable {
+            names.forEachIndexed { index, name ->
+                Tab(index == selected, { onSelect(index) }, unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant) {
+                    Text(
+                        name,
+                        Modifier.padding(horizontal = if (sliding) 16.dp else TAB_PADDING, vertical = 14.dp),
+                        style = if (sliding) asked else fitted,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        val accent = MaterialTheme.colorScheme.primary
+        if (sliding) {
+            SecondaryScrollableTabRow(selected, containerColor = Color.Transparent, contentColor = accent, edgePadding = 0.dp, tabs = tabs)
+        } else {
+            SecondaryTabRow(selected, containerColor = Color.Transparent, contentColor = accent, tabs = tabs)
+        }
+    }
+}
+
+private val TAB_PADDING = 6.dp

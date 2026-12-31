@@ -150,32 +150,35 @@ fun FolderBooksDialog(
         onDismissRequest = onPostpone,
         title = { Text(stringResource(R.string.folder_search)) },
         text = {
-            Column {
-                if (findings.linked > 0) {
-                    Text(pluralStringResource(R.plurals.books_linked, findings.linked, findings.linked), Modifier.padding(bottom = 8.dp))
-                }
-                Text(
-                    if (books.isEmpty()) stringResource(R.string.folder_nothing_new)
-                    else pluralStringResource(R.plurals.folder_found, books.size, books.size),
-                )
-                if (findings.unreadable > 0) {
-                    Text(
-                        pluralStringResource(R.plurals.folder_unreadable, findings.unreadable, findings.unreadable),
-                        Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
-                    items(books, key = { it.file.hash }) { book ->
-                        val hash = book.file.hash
-                        val detail = when {
-                            book.deleted -> stringResource(R.string.folder_deleted)
-                            book.similar -> stringResource(R.string.folder_similar)
-                            else -> book.file.authors
+            // Todo en la lista: con letra grande en horizontal, la cabecera sola llenaba el diálogo.
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                item {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        if (findings.linked > 0) {
+                            Text(pluralStringResource(R.plurals.books_linked, findings.linked, findings.linked), Modifier.padding(bottom = 8.dp))
                         }
-                        NameCheckRow(book.file.title.orEmpty(), book in chosen, detail) {
-                            changed = if (hash in changed) changed - hash else changed + hash
+                        Text(
+                            if (books.isEmpty()) stringResource(R.string.folder_nothing_new)
+                            else pluralStringResource(R.plurals.folder_found, books.size, books.size),
+                        )
+                        if (findings.unreadable > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.folder_unreadable, findings.unreadable, findings.unreadable),
+                                Modifier.padding(top = 8.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
+                    }
+                }
+                items(books, key = { it.file.hash }) { book ->
+                    val hash = book.file.hash
+                    val detail = when {
+                        book.deleted -> stringResource(R.string.folder_deleted)
+                        book.similar -> stringResource(R.string.folder_similar)
+                        else -> book.file.authors
+                    }
+                    NameCheckRow(book.file.title.orEmpty(), book in chosen, detail) {
+                        changed = if (hash in changed) changed - hash else changed + hash
                     }
                 }
             }
@@ -462,13 +465,15 @@ fun RecoverNotesDialog(
         onDismissRequest = onPostpone,
         title = { Text(stringResource(R.string.recover_title)) },
         text = {
-            Column {
-                Text(pluralStringResource(R.plurals.recover_detail, notes.size, book.title, notes.size))
-                LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
-                    items(notes, key = { it.id }) { note ->
-                        NameCheckRow(note.title.ifBlank { stringResource(R.string.recover_untitled) }, note.id !in unchecked) { on ->
-                            unchecked = if (on) unchecked - note.id else unchecked + note.id
-                        }
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                item {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        Text(pluralStringResource(R.plurals.recover_detail, notes.size, book.title, notes.size))
+                    }
+                }
+                items(notes, key = { it.id }) { note ->
+                    NameCheckRow(note.title.ifBlank { stringResource(R.string.recover_untitled) }, note.id !in unchecked) { on ->
+                        unchecked = if (on) unchecked - note.id else unchecked + note.id
                     }
                 }
             }

@@ -11,6 +11,7 @@ import io.github.guscoria.metanoiaatril.data.book.BookFiles
 import io.github.guscoria.metanoiaatril.data.settings.ReaderFont
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import javax.inject.Inject
 import javax.inject.Singleton
 import org.readium.r2.shared.util.Url
@@ -19,8 +20,8 @@ import org.readium.r2.shared.util.resource.InMemoryResource
 import org.readium.r2.shared.util.resource.Resource
 
 /**
- * Letras que no trae Readium: las importadas (RF-LECT-006), copiadas dentro de la app, y Newsreader. El identificador de
- * una importada es el nombre de su archivo.
+ * Letras que no trae Readium: las importadas (RF-LECT-006), copiadas dentro de la app, y Newsreader; y AccessibleDfA, que
+ * sí la trae, sin sus colores. El identificador de una importada es el nombre de su archivo.
  */
 @Singleton
 class FontStore @Inject constructor(
@@ -78,7 +79,7 @@ class FontStore @Inject constructor(
     }
 
     /** Las que hay que declarar al lector. */
-    fun ids(): List<String> = listOf(NEWSREADER) + fontsDir(context).list().orEmpty()
+    fun ids(): List<String> = listOf(NEWSREADER, ACCESSIBLE_DFA) + fontsDir(context).list().orEmpty()
 
     /** El archivo de una letra pedida por la página con su [fontUrl]; null si [url] es otra cosa. */
     @SuppressLint("ResourceType") // openRawResource abre cualquier recurso que sea un archivo; así Newsreader no se duplica en raw.
@@ -87,6 +88,7 @@ class FontStore @Inject constructor(
         return when (id) {
             "" -> null
             NEWSREADER -> InMemoryResource(context.resources.openRawResource(R.font.newsreader).use { it.readBytes() })
+            ACCESSIBLE_DFA -> InMemoryResource(accessibleDfa(context))
             // Solo los de la lista: la dirección la escribe la página, que podría pedir otro archivo de la app.
             in ids() -> FileResource(File(fontsDir(context), id))
             else -> null
@@ -97,6 +99,7 @@ class FontStore @Inject constructor(
         private const val TAG = "FontStore"
 
         val NEWSREADER = ReaderFont.NEWSREADER.name
+        private val ACCESSIBLE_DFA = ReaderFont.ACCESSIBLE_DFA.name
 
         // El mismo origen que Readium da a las páginas del libro: desde otro, el WebView no dejaría cargar la letra.
         private const val BASE_URL = "https://readium_package/atril-fonts/"
@@ -108,6 +111,24 @@ class FontStore @Inject constructor(
 internal fun fontsDir(context: Context) = File(context.filesDir, "fonts")
 
 internal fun isFont(file: File) = Typeface.Builder(file).build() != null
+
+internal const val ACCESSIBLE_DFA_PATH = "readium/readium-css/fonts/AccessibleDfA.otf"
+
+/** La que trae Readium, sin sus colores: pinta la coma de negro fijo, y en los temas de noche no se veía (docs/08, M-43). */
+internal fun accessibleDfa(context: Context): ByteArray = context.assets.open(ACCESSIBLE_DFA_PATH).use { it.readBytes() }.withoutColors()
+
+/**
+ * Cambia el nombre de las tablas de color de una letra TTF u OTF: quien la dibuja no las reconoce y usa el color del
+ * texto. El índice de tablas empieza en el byte 12, con 16 por tabla.
+ */
+internal fun ByteArray.withoutColors(): ByteArray = also {
+    repeat(ByteBuffer.wrap(it).getShort(4).toInt()) { table ->
+        val at = 12 + 16 * table
+        val tag = it.decodeToString(at, at + 4)
+        // En minúscula solo la última, para que el índice siga en orden.
+        if (tag == "COLR" || tag == "CPAL") it[at + 3] = it[at + 3].toInt().toChar().lowercaseChar().code.toByte()
+    }
+}
 
 /** Por los primeros bytes: el nombre del archivo puede mentir. Una colección (TTC) no vale: el lector no las admite. */
 internal fun fontExtension(header: ByteArray): String? = when (header.toString(Charsets.ISO_8859_1)) {

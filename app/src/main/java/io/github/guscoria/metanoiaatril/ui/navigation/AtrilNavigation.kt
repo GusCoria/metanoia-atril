@@ -6,20 +6,26 @@ import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
@@ -43,12 +49,15 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -78,14 +87,14 @@ import io.github.guscoria.metanoiaatril.ui.reader.ReaderViewModel
 import io.github.guscoria.metanoiaatril.ui.saved.SavedCard
 import io.github.guscoria.metanoiaatril.ui.saved.SavedScreen
 import io.github.guscoria.metanoiaatril.ui.saved.SavedViewModel
-import io.github.guscoria.metanoiaatril.ui.settings.AppSettingsScreen
-import io.github.guscoria.metanoiaatril.ui.settings.ContactScreen
-import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.AppFontScreen
+import io.github.guscoria.metanoiaatril.ui.settings.AppSettingsScreen
+import io.github.guscoria.metanoiaatril.ui.settings.AppearanceScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupReportScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupReportViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.BackupScreen
 import io.github.guscoria.metanoiaatril.ui.settings.BackupViewModel
+import io.github.guscoria.metanoiaatril.ui.settings.ContactScreen
 import io.github.guscoria.metanoiaatril.ui.settings.DictionariesScreen
 import io.github.guscoria.metanoiaatril.ui.settings.DictionariesViewModel
 import io.github.guscoria.metanoiaatril.ui.settings.FontSettingsScreen
@@ -102,7 +111,9 @@ import io.github.guscoria.metanoiaatril.ui.stats.PaceScreen
 import io.github.guscoria.metanoiaatril.ui.stats.PastGoalsScreen
 import io.github.guscoria.metanoiaatril.ui.stats.StatsScreen
 import io.github.guscoria.metanoiaatril.ui.stats.StatsViewModel
-import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
+import io.github.guscoria.metanoiaatril.ui.theme.textScale
+import io.github.guscoria.metanoiaatril.ui.theme.widthOf
 import java.time.LocalDate
 
 /** Pantallas de la app. */
@@ -185,11 +196,66 @@ private enum class Tab(val route: Route, @param:DrawableRes val icon: Int, @para
     SETTINGS(Route.Settings, R.drawable.ic_settings, R.string.settings_title),
 }
 
+/** Los nombres van del mismo tamaño. Con [selectedNameOnly] sale solo el de la elegida, en un hueco más ancho (docs/08, M-42). */
 @Composable
-private fun TabLabel(tab: Tab) {
-    // Con cinco pestañas en 320 dp y la letra de Android al doble, 6 sp aún cortaban «Colecciones».
-    Text(stringResource(tab.label), maxLines = 1, autoSize = MaterialTheme.typography.labelMedium.shrinkToFit(min = 4.sp))
+private fun TabBar(selected: Tab, selectedNameOnly: Boolean, width: Dp, onSelect: (Tab) -> Unit) {
+    val sides = NavigationBarDefaults.windowInsets.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    // Material separa las pestañas 8 dp.
+    val room = width - sides.calculateLeftPadding(direction) - sides.calculateRightPadding(direction) - 8.dp * (Tab.entries.size - 1)
+    val names = Tab.entries.map { stringResource(it.label) }
+    val even = room / Tab.entries.size
+    val asked = MaterialTheme.typography.labelMedium
+    val wide = if (selectedNameOnly) (asked.widthOf(names) + LABEL_MARGIN).coerceAtMost(room - ICON_SLOT * (Tab.entries.size - 1)).coerceAtLeast(even) else even
+    val style = asked.fitting(names, wide - LABEL_MARGIN)
+    NavigationBar {
+        Tab.entries.forEachIndexed { index, tab ->
+            val name = names[index]
+            val named = tab == selected || !selectedNameOnly
+            val slot = Modifier.weight(if (tab == selected) wide / ((room - wide) / (Tab.entries.size - 1)) else 1f)
+            NavigationBarItem(
+                selected = tab == selected,
+                onClick = { onSelect(tab) },
+                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                // Vacío, y no sin él: así los cinco iconos siguen a la misma altura.
+                label = { Text(if (named) name else "", style = style, maxLines = 1) },
+                // En la pestaña y no en el texto vacío, que TalkBack no ve.
+                modifier = if (named) slot else slot.semantics { contentDescription = name },
+                colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
+            )
+        }
+    }
 }
+
+/** Como [TabBar], a un lado. Se desliza si no cabe a lo alto: con letra grande, «Ajustes» quedaba fuera. */
+@Composable
+private fun TabRail(selected: Tab, selectedNameOnly: Boolean, width: Dp, onSelect: (Tab) -> Unit) {
+    val names = Tab.entries.map { stringResource(it.label) }
+    val style = MaterialTheme.typography.labelMedium.fitting(names, width / 5)
+    // Todas tan anchas como la mayor: si no, la pantalla se movería al cambiar de pestaña.
+    val item = Modifier.widthIn(min = style.widthOf(names) + LABEL_MARGIN)
+    NavigationRail {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Tab.entries.forEachIndexed { index, tab ->
+                val named = tab == selected || !selectedNameOnly
+                NavigationRailItem(
+                    selected = tab == selected,
+                    onClick = { onSelect(tab) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = if (named) null else names[index]) },
+                    label = if (named) ({ Text(names[index], style = style, maxLines = 1) }) else null,
+                    modifier = item,
+                    colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
+                )
+            }
+        }
+    }
+}
+
+/** Para que un nombre no toque el de al lado ni el borde. */
+private val LABEL_MARGIN = 8.dp
+
+/** Lo mínimo para una pestaña sin nombre. */
+private val ICON_SLOT = 40.dp
 
 internal fun Route.key(): String = when (this) {
     Route.Library -> "library"
@@ -269,7 +335,7 @@ private fun SnapshotStateList<Route>.showOnly(route: Route) {
 private val RAIL_MIN_WIDTH = 600.dp
 
 @Composable
-fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
+fun AtrilNavigation(selectedTabNameOnly: Boolean, pendingImport: List<Uri>, onPendingImportConsumed: () -> Unit) {
     val backStack = rememberSaveable(saver = BackStackSaver) { mutableListOf<Route>(Route.Library).toMutableStateList() }
 
     // Un libro recibido por Compartir o Abrir con se importa en la biblioteca, aunque el lector esté abierto.
@@ -323,22 +389,12 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
     val tab = Tab.entries.firstOrNull { listOf(it.route) == backStack.toList() }
     // Atrás desde las demás pestañas vuelve a la Biblioteca antes de salir.
     BackHandler(enabled = tab != null && tab != Tab.LIBRARY) { showTab(Route.Library) }
-    val rail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= RAIL_MIN_WIDTH
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val rail = width >= RAIL_MIN_WIDTH
+    val oneName = selectedTabNameOnly || textScale() > 1f
 
     Row(Modifier.fillMaxSize()) {
-        if (tab != null && rail) {
-            NavigationRail {
-                Tab.entries.forEach {
-                    NavigationRailItem(
-                        selected = it == tab,
-                        onClick = { showTab(it.route) },
-                        icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                        label = { TabLabel(it) },
-                        colors = NavigationRailItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
-                    )
-                }
-            }
-        }
+        if (tab != null && rail) TabRail(tab, oneName, width) { showTab(it.route) }
         Column(Modifier.weight(1f)) {
             // La barra ya reserva el espacio de la del sistema: las pantallas no deben volver a hacerlo.
             val taken = when {
@@ -362,19 +418,7 @@ fun AtrilNavigation(pendingImport: List<Uri>, onPendingImportConsumed: () -> Uni
                     saved::onDeletedNoticeClosed,
                 )
             }
-            if (tab != null && !rail) {
-                NavigationBar {
-                    Tab.entries.forEach {
-                        NavigationBarItem(
-                            selected = it == tab,
-                            onClick = { showTab(it.route) },
-                            icon = { Icon(painterResource(it.icon), contentDescription = null) },
-                            label = { TabLabel(it) },
-                            colors = NavigationBarItemDefaults.colors(selectedTextColor = MaterialTheme.colorScheme.onSurface),
-                        )
-                    }
-                }
-            }
+            if (tab != null && !rail) TabBar(tab, oneName, width) { showTab(it.route) }
         }
     }
 }

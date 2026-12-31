@@ -240,7 +240,7 @@ private fun ListEntry(@StringRes title: Int, @StringRes none: Int, chosen: Set<S
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
             Text(
                 chosen.joinToString(", ").ifEmpty { stringResource(none) },
