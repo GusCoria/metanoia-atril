@@ -654,6 +654,18 @@ Las cuatro propuestas del repaso de encuadres (`08`, M-44). Se instala encima, s
 371. Ajustes › Copias de seguridad: «Crear copia ahora» ocupa todo el ancho. Tocarlo: la copia se hace y sale en la lista.
 372. Ajustes › Voz: las rayas entre idiomas dejan el mismo margen a los dos lados. Tocar un idioma: se abre con sus voces.
 
+## Cambios del APK 0.3.69 (pasadas: 373 a 380, usuario, 2026-12-30)
+Marcadores en modo continuo (`03`, §9.6) y el texto de Contacto. Se instala encima, sin borrar nada. Para las pruebas 374 a 379: abrir un libro › «Aa» › Pantalla › «Continuo».
+
+373. Instalar encima de la 0.3.68: siguen los libros, las notas, los marcadores y tu letra de la app.
+374. Tocar la cinta de la barra: sale «Toca el renglón que quieres marcar». Tocar un renglón de en medio: la cinta roja queda a su lado, en el margen, y se mueve con el texto al desplazarlo.
+375. Tocar la cinta de la barra y luego «Cancelar»; repetirlo con Atrás: no se marca nada y el libro sigue abierto.
+376. Índice › Marcadores: el marcador empieza por el renglón que tocaste. Desplazarse lejos y tocarlo ahí: el renglón queda a la vista, debajo de la cabecera. Lo mismo desde la pestaña «Marcadores» de Atril, y con un resaltado.
+377. Con la cinta a la vista, tocar otra vez la de la barra: se quita. «Deshacer» la devuelve al mismo renglón.
+378. Cambiar el tamaño de la letra y girar el teléfono: la cinta sigue al lado del mismo texto, sin taparlo. En un tema de noche también se ve bien.
+379. Mientras escuchas, poner un marcador: marca el renglón que tocas y la voz sigue por donde iba.
+380. Volver a «Paginado»: la cinta marca la página como siempre, sin preguntar, y cuelga de arriba. Ajustes › Contacto y donaciones: sale el texto que invita a escribir al correo.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

@@ -13,8 +13,8 @@ import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 
-/** Para qué se elige una frase con un toque. */
-enum class SentencePick { LISTEN, MARK }
+/** Para qué se elige con un toque una frase o, para un marcador en continuo, un renglón. */
+enum class SentencePick { LISTEN, MARK, BOOKMARK }
 
 /** Libro abierto en el lector. La publicación pertenece a [ReaderViewModel], que la cierra. */
 class OpenBook(
@@ -42,14 +42,16 @@ class OpenBook(
     val marginTaps = MutableSharedFlow<Float>(extraBufferCapacity = 1)
 
     /** Hasta dónde baja la cabecera en la ventana, en píxeles; 0 si está oculta. */
-    @Volatile
-    var headerBottom = 0
+    val headerBottom = MutableStateFlow(0)
 
     /** Botón Escuchar: el fragmento empieza la lectura en voz alta desde el primer elemento visible. */
     val listenRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** Si no es null, el siguiente toque elige una frase para ese fin. */
+    /** Si no es null, el siguiente toque elige una frase o un renglón para ese fin. */
     val picking = MutableStateFlow<SentencePick?>(null)
+
+    /** Renglones tocados para ponerles un marcador (docs/03, §9.6). */
+    val pickedLines = MutableSharedFlow<PageStart>(extraBufferCapacity = 1)
 
     /** Saltos pedidos desde el índice (RF-LECT-002) o para volver a la marca. */
     val jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
@@ -108,7 +110,7 @@ class OpenBook(
     /** Marcadores del libro, también los que se acaban de poner o quitar. */
     val bookmarks = MutableStateFlow<List<BookmarkEntity>>(emptyList())
 
-    /** Los de la página que se ve: con alguno, sale la cinta. */
+    /** Los de la página que se ve: con alguno, el botón de la barra los quita y, en paginado, sale la cinta. */
     val pageBookmarks = MutableStateFlow<Set<String>>(emptySet())
 
     /** Principio de la página que se ve, para marcarla; null sin vista o si aún no se puede leer. */

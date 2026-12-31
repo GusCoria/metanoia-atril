@@ -129,7 +129,12 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
 
 **Cómo se comporta, además de MA-7 a MA-10 y MA-14:**
 - Si con una letra más pequeña caen dos cintas en la misma página, un toque quita las dos («2 marcadores quitados») y Deshacer las devuelve.
-- En continuo, la cinta sale mientras se vea el renglón marcado.
+- **En continuo se marca un renglón, no la página (0.3.69; aprobado por el usuario, 2026-12-30).** La cinta de la barra pide tocarlo («Toca el renglón que quieres marcar»; «Cancelar» o Atrás lo dejan). También vale una imagen.
+  - La cinta queda al lado de ese renglón y se mueve con el texto (`LineRibbon`, una decoración de Readium en el margen de la página). La de arriba es solo de paginado.
+  - Con algún renglón marcado a la vista, la cinta de la barra lo quita, como en paginado; si hay varios, los quita todos, con Deshacer. Lo que tapa la cabecera no cuenta. Para poner dos en la misma pantalla hay que desplazar el texto hasta que el primero no se vea.
+  - Al ir a un marcador, a un resaltado o a la cita de una nota, el renglón queda debajo de la cabecera y no detrás.
+  - Los puestos en continuo antes de la 0.3.69 se conservan, pero pueden señalar unos renglones más arriba de lo que se leía.
+  - Con TalkBack se marca el renglón donde se toca; al ir de párrafo en párrafo deslizando, puede ser uno de en medio. Se mira en la etapa 3 de la Fase 9.
 - Con los controles ocultos, la cinta es más corta, para no tapar el texto.
 - El icono del índice sale siempre: un libro sin índice también necesita la pestaña «Marcadores». En «Capítulos» pone «Este libro no trae índice.».
 - Ir a un marcador desde la lista mueve la página de lectura, como el índice. MA-11 (abrir sin moverla) es para «Mis marcadores».

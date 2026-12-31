@@ -429,6 +429,7 @@
     <string name="contact_title">Contacto y donaciones</string>
     <string name="contact_detail">GitHub, correo y PayPal</string>
     <string name="contact_section">Contacto</string>
+    <string name="contact_body">¿Tienes una opinión sobre Atril, una idea o has encontrado un error? Escríbeme al correo.</string>
     <string name="contact_email">Correo</string>
     <string name="contact_github">GitHub</string>
     <string name="contact_donations">Donaciones</string>
@@ -1044,6 +1045,7 @@
     <string name="bookmarks_title">Marcadores</string>
     <string name="bookmarks_none">Aquí salen los marcadores y los resaltados de este libro. La cinta de la barra marca la página que ves.</string>
     <string name="bookmark_add">Poner marcador</string>
+    <string name="bookmark_line_hint">Toca el renglón que quieres marcar</string>
     <string name="bookmark_remove">Quitar marcador</string>
     <string name="bookmark_on_page">Página con marcador</string>
     <string name="bookmark_added">Marcador puesto</string>

@@ -25,6 +25,7 @@ import androidx.lifecycle.withStarted
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.BookRepository
+import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.data.font.FontStore
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.data.settings.ReaderSettingsRepository
@@ -120,12 +121,20 @@ class ReaderFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val book = session.current ?: return
         navigator()?.let {
+            // Un marcador, un resaltado o la cita de una nota, si se ha abierto el libro para verlos.
+            val shown = book.lastLocator.takeIf { !book.savesPosition }
             bind(it, book)
             // Al girar o volver de otra pantalla, no: puede haber encima un panel o la búsqueda.
             if (savedInstanceState == null) {
                 viewLifecycleOwner.lifecycleScope.launch {
                     // Antes, el navegador aún no tiene páginas a las que preguntar.
                     viewLifecycleOwner.withStarted {}
+                    if (shown != null && book.preferences.scroll == true) {
+                        it.awaitChapter(shown)
+                        // Readium aún va a colocar la página.
+                        delay(REFLOW_SETTLE_MS)
+                        it.scrollBelowHeader(shown, book)
+                    }
                     it.readFromHere()
                 }
             }
@@ -202,6 +211,7 @@ class ReaderFragment : Fragment() {
                 this[Decoration.Style.Highlight::class] = plain.copy(
                     element = { if (it.id.startsWith(FOUND_DECORATION_ID)) foundMark(it) else plain.element(it) },
                 )
+                this[LineRibbon::class] = LINE_RIBBON_TEMPLATE
             }
             selectionActionModeCallback = SelectionCallback(book)
             // Fijos para todos los temas: el azul de selección de Tinta azul (docs/08) con texto oscuro se lee sobre
@@ -323,8 +333,7 @@ class ReaderFragment : Fragment() {
         book.selectionMark = { navigator.textLocator(SELECTION_MARK_JS) }
         book.pageStart = { navigator.pageStart() }
         book.onVisiblePage = { bookmarks ->
-            val places = bookmarks.mapNotNull { mark -> repository.parseLocator(book.bookId, mark.locatorJson)?.let { mark.id to it } }
-            navigator.onVisiblePage(places, book.preferences.scroll == true)
+            navigator.onVisiblePage(places(book, bookmarks), book.preferences.scroll == true, navigator.covered(book))
         }
         // En continuo, Readium también entrega el toque que quita la selección (allowScrollWhileSelecting), antes o
         // después de que Android la dé por terminada: ese toque solo la quita, no muestra ni oculta los controles.
@@ -341,12 +350,19 @@ class ReaderFragment : Fragment() {
             override fun onTap(event: TapEvent): Boolean {
                 val pick = book.picking.value ?: return false
                 viewLifecycleOwner.lifecycleScope.launch {
+                    if (pick == SentencePick.BOOKMARK) {
+                        val line = navigator.lineAt(event.point) ?: return@launch
+                        // Dos toques seguidos no ponen dos.
+                        if (book.picking.compareAndSet(pick, null)) book.pickedLines.emit(line)
+                        return@launch
+                    }
                     // Un toque sin texto debajo (una imagen) no elige nada: se sigue esperando.
                     val sentence = navigator.sentenceAt(event) ?: return@launch
                     book.picking.value = null
-                    when (pick) {
-                        SentencePick.LISTEN -> ttsController.start(book.bookId, book.publication, sentence, book.readingMeter.joint)
-                        SentencePick.MARK -> repository.saveTtsPosition(book.bookId, sentence)
+                    if (pick == SentencePick.LISTEN) {
+                        ttsController.start(book.bookId, book.publication, sentence, book.readingMeter.joint)
+                    } else {
+                        repository.saveTtsPosition(book.bookId, sentence)
                     }
                 }
                 return true
@@ -437,13 +453,18 @@ class ReaderFragment : Fragment() {
                     }
                 }
                 launch {
-                    combine(book.bookmarks, pageChanges.onStart { emit(Unit) }) { bookmarks, _ -> bookmarks }.collectLatest { bookmarks ->
+                    combine(book.bookmarks, pageChanges.onStart { emit(Unit) }, book.headerBottom) { bookmarks, _, _ -> bookmarks }.collectLatest { bookmarks ->
                         // Otra vez al rato: una letra que tarda en cargar recoloca el texto sin que Readium avise.
                         repeat(2) {
                             book.onVisiblePage?.invoke(bookmarks)?.let { book.pageBookmarks.value = it }
                             delay(REFLOW_SETTLE_MS)
                         }
                     }
+                }
+                launch {
+                    combine(book.bookmarks, settingsRepository.settings.map { it.scroll }.distinctUntilChanged()) { bookmarks, scroll ->
+                        if (scroll) places(book, bookmarks).map { (id, place) -> Decoration(id, place, LineRibbon) } else emptyList()
+                    }.collect { navigator.applyDecorations(it, BOOKMARK_DECORATION_GROUP) }
                 }
                 launch { book.jumpRequests.collect { jumpTo(navigator, book, it) } }
                 launch {
@@ -637,9 +658,11 @@ class ReaderFragment : Fragment() {
         jumping = true
         book.readingMeter.onJump()
         try {
-            navigator.go(target, false)
+            val speech = ttsController.session.value?.takeIf { it.bookId == book.bookId }
+            // Si se escucha, la voz coloca su frase (followSpeech) y abajo se busca el primer texto visible.
+            if (speech == null) navigator.goBelowHeader(target, book) else navigator.go(target, false)
             navigator.readFromHere(target)
-            val speech = ttsController.session.value?.takeIf { it.bookId == book.bookId } ?: return
+            if (speech == null) return
             withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) { navigator.currentLocator.first { it.href == target.href } } ?: return
             delay(REFLOW_SETTLE_MS)
             val chapterStart = navigator.firstVisibleElementLocator()?.copy(text = Locator.Text()) ?: return
@@ -659,11 +682,7 @@ class ReaderFragment : Fragment() {
         try {
             if (!jump.isHit || !navigator.currentLocator.value.href.isEquivalent(target.href)) navigator.go(target, false)
             if (jump.isHit) {
-                withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) {
-                    navigator.currentLocator.first { it.href.isEquivalent(target.href) }
-                    // Recién girada la pantalla, la página aún no existe y Readium descartaría el salto.
-                    while (navigator.evaluateJavascript("1") == null) delay(FOUND_DRAWN_POLL_MS)
-                }
+                navigator.awaitChapter(target)
                 val exact = navigator.exactText(jump) ?: target
                 book.found.value = exact
                 // En continuo, a un tercio de la pantalla: la cabecera no lo tapa y se lee también lo de antes.
@@ -776,9 +795,34 @@ class ReaderFragment : Fragment() {
      * False si no hace falta o si la frase no está en el capítulo a la vista: entonces, `go`.
      */
     private suspend fun EpubNavigatorFragment.scrollBelowHeader(locator: Locator, book: OpenBook): Boolean {
-        val top = IntArray(2).also { (view ?: return false).getLocationInWindow(it) }[1]
-        val covered = book.headerBottom - top
+        val covered = covered(book)
         return book.preferences.scroll == true && covered > 0 && scrollBelow(locator, covered)
+    }
+
+    /** Lo que tapa la cabecera de la página, en píxeles. */
+    private fun EpubNavigatorFragment.covered(book: OpenBook): Int {
+        val top = IntArray(2).also { (view ?: return 0).getLocationInWindow(it) }[1]
+        return (book.headerBottom.value - top).coerceAtLeast(0)
+    }
+
+    private fun places(book: OpenBook, bookmarks: List<BookmarkEntity>): List<Pair<String, Locator>> =
+        bookmarks.mapNotNull { mark -> repository.parseLocator(book.bookId, mark.locatorJson)?.let { mark.id to it } }
+
+    /** Salta a [target] sin que en continuo lo tape la cabecera, también si está en otro capítulo. */
+    private suspend fun EpubNavigatorFragment.goBelowHeader(target: Locator, book: OpenBook) {
+        if (scrollBelowHeader(target, book)) return
+        go(target, false)
+        if (book.preferences.scroll != true) return
+        awaitChapter(target)
+        scrollBelowHeader(target, book)
+    }
+
+    private suspend fun EpubNavigatorFragment.awaitChapter(target: Locator) {
+        withTimeoutOrNull(CHAPTER_LOAD_TIMEOUT_MS) {
+            currentLocator.first { it.href.isEquivalent(target.href) }
+            // Recién girada la pantalla, la página aún no existe y Readium descartaría el salto.
+            while (evaluateJavascript("1") == null) delay(FOUND_DRAWN_POLL_MS)
+        }
     }
 
     private suspend fun EpubNavigatorFragment.scrollBelow(locator: Locator, covered: Int): Boolean =
@@ -849,6 +893,7 @@ class ReaderFragment : Fragment() {
         const val TTS_DECORATION_ID = "tts-utterance"
         const val TTS_DECORATION_GROUP = "tts"
         const val HIGHLIGHT_DECORATION_GROUP = "highlights"
+        const val BOOKMARK_DECORATION_GROUP = "bookmarks"
         const val FOUND_DECORATION_ID = "found"
         const val FOUND_DECORATION_GROUP = "found"
         const val FOUND_DRAWN_POLL_MS = 100L

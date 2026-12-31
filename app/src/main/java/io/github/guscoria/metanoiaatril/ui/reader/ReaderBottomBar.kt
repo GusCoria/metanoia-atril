@@ -181,13 +181,19 @@ internal fun MarkPanel(listen: ListenControls, onRemove: () -> Unit, onDismiss: 
     }
 }
 
-/** Sustituye a la barra mientras se elige una frase: deja el texto libre para tocarlo. */
+/** Sustituye a la barra mientras se elige una frase o un renglón: deja el texto libre para tocarlo. */
 @Composable
 fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     FloatingCard(modifier.padding(horizontal = 12.dp)) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(if (pick == SentencePick.LISTEN) R.string.tts_pick_hint else R.string.mark_set_hint),
+                stringResource(
+                    when (pick) {
+                        SentencePick.LISTEN -> R.string.tts_pick_hint
+                        SentencePick.MARK -> R.string.mark_set_hint
+                        SentencePick.BOOKMARK -> R.string.bookmark_line_hint
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f, fill = false),
             )

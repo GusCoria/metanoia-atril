@@ -319,6 +319,8 @@ private fun ReaderContent(
         LaunchedEffect(headerVisible, headerHeight) { onHeader(if (headerVisible) headerHeight else 0) }
         val pageBookmarks by state.pageBookmarks.collectAsStateWithLifecycle()
         val marked = pageBookmarks.isNotEmpty()
+        // En continuo, cada marcador lleva la suya al lado de su renglón (LineRibbon).
+        val ribbon = marked && !settings.scroll
         AnimatedVisibility(
             headerVisible,
             enter = fadeIn(),
@@ -333,11 +335,11 @@ private fun ReaderContent(
                 content = Color(palette.text),
                 onBack = onBack,
                 onSearch = search.onOpen.takeIf { currentHit == null },
-                marked = marked,
+                marked = ribbon,
             )
         }
         Ribbon(
-            visible = marked && !selecting && !search.open,
+            visible = ribbon && !selecting && !search.open,
             long = headerVisible,
             textTop = with(LocalDensity.current) { insets.getTop(this).toDp() } + settings.marginTopDp.dp,
             modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(insets.only(WindowInsetsSides.Horizontal)),

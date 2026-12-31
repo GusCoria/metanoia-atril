@@ -45,6 +45,7 @@ fun ContactScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.app_name), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall)
             }
             GroupTitle(stringResource(R.string.contact_section))
+            Text(stringResource(R.string.contact_body), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             SettingsEntry(R.drawable.ic_mail, R.string.contact_email, EMAIL, R.drawable.ic_open_external, writeEmail)
             SettingsEntry(R.drawable.ic_code, R.string.contact_github, REPOSITORY, R.drawable.ic_open_external, openRepository)
             HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

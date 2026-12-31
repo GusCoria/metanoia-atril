@@ -64,7 +64,7 @@ import io.github.guscoria.metanoiaatril.data.db.BookmarkEntity
 import io.github.guscoria.metanoiaatril.ui.notes.highlightBar
 
 /**
- * La cinta roja de una página marcada (docs/14, MA-7). Cuelga de la barra de estado o, si está oculta, del borde de la
+ * La cinta roja de una página marcada, en paginado (docs/14, MA-7). Cuelga de la barra de estado o, si está oculta, del borde de la
  * pantalla. Sobre la cabecera sale entera ([long]); sin ella solo llega hasta [textTop], para no tapar el texto.
  */
 @Composable
@@ -94,7 +94,7 @@ private val RIBBON_WIDTH = 16.dp
 private val RIBBON_LENGTH = 44.dp
 
 /** El mismo en todos los temas, como en la maqueta. */
-private val RIBBON_COLOR = Color(0xFFA8322A)
+internal val RIBBON_COLOR = Color(0xFFA8322A)
 
 /** Lo que la cinta ocupa a la derecha de la cabecera. */
 internal val RIBBON_SPACE = 38.dp

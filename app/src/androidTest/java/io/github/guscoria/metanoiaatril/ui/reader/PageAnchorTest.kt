@@ -189,6 +189,48 @@ class PageAnchorTest {
         assertEquals("palabra0 palabra1 palabra2", result.getString("quote"))
     }
 
+    /**
+     * En continuo se marca el renglón tocado (docs/03, §9.6), se toque donde se toque: aquí, en sus dos extremos y en medio. Cada
+     * palabra va en su etiqueta, para saber por otro camino cuál abre el renglón.
+     */
+    @Test
+    fun seMarcaElRenglonTocadoYLoTapadoPorLaCabeceraNoCuenta() {
+        val result = JSONObject(
+            evaluate(
+                """(function () {
+                    document.body.innerHTML = '<p style="margin:0 20px;text-align:justify"><b style="float:left;font-size:3em">E</b>' + Array.from({ length: 400 }, (_, i) =>
+                        '<i>pal' + i + '</i>' + (i % 7 ? '' : '<sup>' + i + '</sup>')).join(' ') + '</p><p><svg id="lamina" width="50" height="50" style="display:block"></svg></p>';
+                    const lines = [];
+                    for (const word of document.querySelectorAll('i')) {
+                        const box = word.getBoundingClientRect(), last = lines[lines.length - 1];
+                        if (last && Math.abs(last.top - box.top) < 5) last.right = box.right;
+                        else lines.push({ word: word.textContent, left: box.left, right: box.right, top: box.top, bottom: box.bottom });
+                    }
+                    const at = $LINE_AT_JS, tap = (x, y) => at(x * devicePixelRatio, y * devicePixelRatio);
+                    const shown = lines.filter(line => line.bottom < innerHeight), wrong = [];
+                    shown.forEach((line, i) => {
+                        const y = (line.top + line.bottom) / 2, word = i ? line.word : 'E' + line.word;
+                        for (const x of [line.left + 1, (line.left + line.right) / 2, line.right - 1, line.right + 15]) {
+                            const quote = tap(x, y).quote;
+                            if (!quote.startsWith(word)) wrong.push([word, x, quote.slice(0, 20)]);
+                        }
+                    });
+                    const line = shown[4], start = tap(line.right - 1, line.top + 5);
+                    const place = { id: 'cinco', locations: { cssSelector: start.selector }, text: { before: start.before, highlight: start.text } };
+                    const onPage = covered => ($ON_PAGE_JS)([place], true, covered).length;
+                    const seen = [onPage(0), onPage(line.top), onPage(line.bottom + 5)];
+                    lamina.scrollIntoView();
+                    const image = lamina.getBoundingClientRect();
+                    return { lines: shown.length, wrong, seen, image: document.querySelector(tap(image.left + 25, image.top + 25).selector).id };
+                })()""",
+            ),
+        )
+        assertTrue("$result", result.getInt("lines") > 5)
+        assertEquals("[]", result.getJSONArray("wrong").toString())
+        assertEquals("a la vista, justo debajo de la cabecera y tapado", "[1,1,0]", result.getJSONArray("seen").toString())
+        assertEquals("lamina", result.getString("image"))
+    }
+
     /** Pasa dos páginas, cambia la letra varias veces volviendo cada vez al ancla ([go]) y luego pasa otra ([turn]). */
     private fun check(scroll: Boolean, prepare: String, go: String, turn: String) {
         val anchors = JSONArray(

@@ -419,7 +419,7 @@ class ReaderViewModel @AssistedInject constructor(
 
     /**
      * La cinta de la barra (docs/14, MA-7): marca la página que se ve o, si ya lo está, le quita la marca. Se mira en el momento,
-     * y no en lo último que se supo: la página puede acabar de cambiar.
+     * y no en lo último que se supo: la página puede acabar de cambiar. En continuo pide tocar el renglón (docs/03, §9.6).
      */
     fun toggleBookmark() {
         if (bookmarkJob?.isActive == true) return
@@ -428,17 +428,22 @@ class ReaderViewModel @AssistedInject constructor(
             val open = openBook ?: return@launch
             val all = bookmarkRepository.observeForBook(current.contentHash).first()
             val here = open.onVisiblePage?.invoke(all) ?: return@launch
-            if (here.isEmpty()) {
-                val start = open.pageStart?.invoke() ?: return@launch
-                val chapter = start.locator.title ?: open.progress.value.chapterTitle
-                val added = withContext(NonCancellable) { bookmarkRepository.create(current, start.locator, start.text, chapter) }
-                showNotice(ReaderNotice.BookmarkAdded(added))
-            } else {
+            if (here.isNotEmpty()) {
                 val removed = all.filter { it.id in here }
                 withContext(NonCancellable) { bookmarkRepository.delete(removed) }
                 showNotice(ReaderNotice.BookmarksRemoved(removed))
+            } else if (open.preferences.scroll == true) {
+                pickSentence(SentencePick.BOOKMARK)
+            } else {
+                addBookmark(current, open, open.pageStart?.invoke() ?: return@launch)
             }
         }
+    }
+
+    private suspend fun addBookmark(book: BookEntity, open: OpenBook, start: PageStart) {
+        val chapter = start.locator.title ?: open.progress.value.chapterTitle
+        val added = withContext(NonCancellable) { bookmarkRepository.create(book, start.locator, start.text, chapter) }
+        showNotice(ReaderNotice.BookmarkAdded(added))
     }
 
     fun restoreBookmarks(bookmarks: List<BookmarkEntity>) {
@@ -507,7 +512,7 @@ class ReaderViewModel @AssistedInject constructor(
     }
 
     fun onHeader(bottom: Int) {
-        openBook?.headerBottom = bottom
+        openBook?.headerBottom?.value = bottom
     }
 
     fun onCovered(covered: Boolean) {
@@ -696,6 +701,7 @@ class ReaderViewModel @AssistedInject constructor(
                 session.current = openBook
                 viewModelScope.launch { highlightRepository.observeForBook(book.contentHash).collect { openBook.highlights.value = it } }
                 viewModelScope.launch { bookmarkRepository.observeForBook(book.contentHash).collect { openBook.bookmarks.value = it } }
+                viewModelScope.launch { openBook.pickedLines.collect { addBookmark(book, openBook, it) } }
                 _state.value = ReaderUiState.Ready(
                     title = book.title,
                     authors = book.authors,
