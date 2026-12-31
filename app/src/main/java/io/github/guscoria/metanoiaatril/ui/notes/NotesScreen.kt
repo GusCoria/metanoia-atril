@@ -49,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -92,6 +91,7 @@ import io.github.guscoria.metanoiaatril.data.note.TITLE_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.note.autoTitle
 import io.github.guscoria.metanoiaatril.data.note.purgeAt
 import io.github.guscoria.metanoiaatril.data.note.quotation
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SearchBar
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
@@ -170,7 +170,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
     }
     val empty = cards?.isEmpty() == true && tagFilter == null && query.isBlank()
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
         topBar = {
             if (selection.isNotEmpty()) {
                 SelectionBar(selection.size, onClose = viewModel::clearSelection) {
@@ -513,7 +513,7 @@ fun NoteScreen(viewModel: NoteViewModel, isNew: Boolean, onBack: () -> Unit, onG
         )
     }
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
         bottomBar = { if (showText && !inTrash) FormatBar(editor, Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) },
         topBar = {
             TopAppBar(

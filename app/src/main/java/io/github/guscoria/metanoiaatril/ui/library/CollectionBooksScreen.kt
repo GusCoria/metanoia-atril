@@ -6,7 +6,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 
@@ -53,7 +53,7 @@ fun CollectionBooksScreen(viewModel: LibraryViewModel, collectionId: String, onB
     LibraryNotices(viewModel, snackbar)
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
         topBar = {
             SectionTopBar(collection.name, onBack = onBack) {
                 grid?.let { if (books.isNotEmpty()) GridToggle(it, viewModel::setGrid) }

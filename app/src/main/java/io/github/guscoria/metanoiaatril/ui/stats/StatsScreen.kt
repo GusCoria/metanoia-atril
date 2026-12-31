@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle as LetterStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -68,6 +70,8 @@ import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.reader.Choice
 import io.github.guscoria.metanoiaatril.ui.settings.SubscreenTopBar
 import io.github.guscoria.metanoiaatril.ui.settings.count
+import io.github.guscoria.metanoiaatril.ui.spokenPace
+import io.github.guscoria.metanoiaatril.ui.spokenTime
 import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import java.time.LocalDate
@@ -163,15 +167,17 @@ private fun Summary(
                 back = true,
                 enabled = period.start > StatsPeriod.of(first, byYear).start,
             ) { show(if (byYear) period.start.minusDays(1) else period.start.minusMonths(1)) }
-            Text(
-                period.title,
-                Modifier.weight(1f).semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-            )
+            BoxWithConstraints(Modifier.weight(1f)) {
+                Text(
+                    period.title,
+                    Modifier.fillMaxWidth().semantics {
+                        heading()
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                    style = MaterialTheme.typography.titleLarge.fitting(period.title.split(' '), maxWidth),
+                    textAlign = TextAlign.Center,
+                )
+            }
             Arrow(
                 if (byYear) R.string.stats_next_year else R.string.stats_next_month,
                 back = false,
@@ -179,19 +185,20 @@ private fun Summary(
             ) { show(period.end) }
         }
         val figures = listOf(
-            Figure(shown.time.readMs.asTime, readLabel(shown.time.readMs)),
-            Figure(shown.time.listenedMs.asTime, listenedLabel(shown.time.listenedMs)),
+            Figure(shown.time.readMs.asTime, readLabel(shown.time.readMs), stringResource(R.string.stats_read_spoken, shown.time.readMs.asSpokenTime)),
+            Figure(shown.time.listenedMs.asTime, listenedLabel(shown.time.listenedMs), stringResource(R.string.stats_listened_spoken, shown.time.listenedMs.asSpokenTime)),
             Figure(
                 count(shown.finished),
                 pluralStringResource(R.plurals.stats_finished, shown.finished),
-                stringResource(R.string.stats_show_finished),
+                action = stringResource(R.string.stats_show_finished),
                 onClick = if (shown.finished > 0) ({ onOpenFinished(period) }) else null,
             ),
             Figure(count(shown.pages), pluralStringResource(R.plurals.stats_pages, shown.pages)),
             Figure(
                 pace.msPerPage?.asPace ?: NOTHING,
                 stringResource(R.string.stats_page_time),
-                stringResource(R.string.pace_show),
+                pace.msPerPage?.let { stringResource(R.string.pace_page_spoken, it.asSpokenPace) }.orEmpty(),
+                action = stringResource(R.string.pace_show),
                 onClick = if (pace.msPerPage != null) ({ onOpenPace(period) }) else null,
             ),
             Figure(if (pace.counting) COUNTING else pace.wordsPerMinute?.let { count(it) } ?: NOTHING, stringResource(R.string.stats_words)),
@@ -222,8 +229,8 @@ internal fun Arrow(@StringRes label: Int, back: Boolean, enabled: Boolean, onCli
     }
 }
 
-/** [action]: lo que dice TalkBack que hace [onClick]. */
-private class Figure(val value: String, val label: String, val action: String? = null, val onClick: (() -> Unit)? = null)
+/** TalkBack dice [spoken] y, de lo que hace [onClick], [action]. */
+private class Figure(val value: String, val label: String, val spoken: String = "$value $label", val action: String? = null, val onClick: (() -> Unit)? = null)
 
 /** Una cifra en su recuadro. Si abre algo, lleva una flecha. */
 @Composable
@@ -246,14 +253,14 @@ private fun FigureCard(figure: Figure, style: LetterStyle, modifier: Modifier) {
         Row {
             // TalkBack no dice nada de una raya ni de unos puntos.
             val spoken = when (figure.value) {
-                NOTHING -> stringResource(R.string.pace_none)
+                NOTHING -> "${figure.label}: ${stringResource(R.string.pace_none)}"
                 COUNTING -> stringResource(R.string.pace_counting)
-                else -> figure.value
+                else -> figure.spoken
             }
             Text(figure.value, Modifier.weight(1f).semantics { contentDescription = spoken }, style = style, maxLines = 1)
             if (onClick != null) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        Text(figure.label, style = MaterialTheme.typography.bodyMedium)
+        Text(figure.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -263,13 +270,16 @@ private fun TimePerDay(days: List<ReadingTime>) {
     // Unos segundos sueltos no llegan a un minuto: no se dicen.
     val spoken = days.withIndex().filter { it.value.readMs.asMinutes + it.value.listenedMs.asMinutes > 0 }.map { (index, day) ->
         val parts = listOfNotNull(
-            day.readMs.takeIf { it.asMinutes > 0 }?.let { "${it.asTime} ${readLabel(it)}" },
-            day.listenedMs.takeIf { it.asMinutes > 0 }?.let { "${it.asTime} ${listenedLabel(it)}" },
+            day.readMs.takeIf { it.asMinutes > 0 }?.let { stringResource(R.string.stats_read_spoken, it.asSpokenTime) },
+            day.listenedMs.takeIf { it.asMinutes > 0 }?.let { stringResource(R.string.stats_listened_spoken, it.asSpokenTime) },
         )
         stringResource(R.string.stats_day, index + 1, parts.joinToString())
     }
     val longest = days.maxOf { it.total }
-    ChartTitle(R.string.stats_per_day, if (longest > 0) stringResource(R.string.stats_longest_day, longest.asTime) else null)
+    ChartTitle(
+        R.string.stats_per_day,
+        if (longest > 0) Told(AnnotatedString(stringResource(R.string.stats_longest_day, longest.asTime)), stringResource(R.string.stats_longest_day, longest.asSpokenTime)) else null,
+    )
     BarChart(
         days.mapIndexed { index, day ->
             val number = index + 1
@@ -280,7 +290,7 @@ private fun TimePerDay(days: List<ReadingTime>) {
         description = spoken.joinToString(". ").ifEmpty { stringResource(R.string.stats_no_time) },
     )
     // Con TalkBack sobra: la gráfica ya dice qué es cada tiempo.
-    Row(Modifier.padding(top = 6.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    FlowRow(Modifier.padding(top = 6.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Legend(R.string.stats_read, 1f)
         Legend(R.string.stats_listened, FAINT)
     }
@@ -302,10 +312,11 @@ private fun FinishedPerMonth(months: List<Int>) {
 }
 
 @Composable
-internal fun ChartTitle(@StringRes title: Int, detail: String?) {
-    Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle(title, Modifier.weight(1f))
-        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun ChartTitle(@StringRes title: Int, detail: Told?) {
+    // Con letra grande, el detalle baja a otra línea en vez de partir el título.
+    FlowRow(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        SectionTitle(title, Modifier.padding(end = 8.dp))
+        if (detail != null) ToldText(detail, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -323,14 +334,15 @@ internal fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
     val highest = bars.maxOf { it.solid + it.faint }
     val color = MaterialTheme.colorScheme.primary
     val small = MaterialTheme.typography.labelSmall
-    Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
-        BoxWithConstraints {
-            val values = bars.mapNotNull { it.value }
-            val over = if (values.isEmpty()) small else small.fitting(values, (maxWidth - gap * (bars.size - 1)) / bars.size)
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = description }) {
+        // Con letra grande encogen para no tocarse. En un mes solo llevan número algunos días, y les sobra sitio.
+        val words = bars.mapNotNull { it.value } + bars.mapNotNull { it.label }.takeIf { it.size == bars.size }.orEmpty()
+        val style = if (words.isEmpty()) small else small.fitting(words, (maxWidth - gap * (bars.size - 1)) / bars.size - 2.dp)
+        Column {
             Row(Modifier.fillMaxWidth().heightIn(min = BAR_HEIGHT), Arrangement.spacedBy(gap), Alignment.Bottom) {
                 bars.forEach { bar ->
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (bar.value != null) Text(bar.value, style = over, maxLines = 1)
+                        if (bar.value != null) Text(bar.value, style = style, maxLines = 1)
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))) {
                             BarPart(bar.faint / highest, color.copy(alpha = FAINT))
                             BarPart(bar.solid / highest, color)
@@ -338,14 +350,14 @@ internal fun BarChart(bars: List<ChartBar>, gap: Dp, description: String) {
                     }
                 }
             }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), Arrangement.spacedBy(gap)) {
-            bars.forEach { bar ->
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    // Más ancha que su barra en un mes: sobresale hacia los días sin número.
-                    if (bar.label != null) {
-                        Text(bar.label, Modifier.wrapContentWidth(unbounded = true), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), Arrangement.spacedBy(gap)) {
+                bars.forEach { bar ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        // Más ancha que su barra en un mes: sobresale hacia los días sin número.
+                        if (bar.label != null) {
+                            Text(bar.label, Modifier.wrapContentWidth(unbounded = true), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -374,8 +386,20 @@ private val Long.asMinutes: Int get() = (this / 60_000L).toInt()
 /** «25 min», «1 h 05», como en el cronómetro del lector. */
 internal val Long.asTime: String get() = shortTime(asMinutes)
 
+internal val Long.asSpokenTime: String get() = spokenTime(asMinutes)
+
 /** «1:37»: minutos y segundos. */
 internal val Long.asPace: String get() = "%d:%02d".format(this / 60_000, this / 1000 % 60)
+
+internal val Long.asSpokenPace: String get() = spokenPace((this / 1000).toInt())
+
+/** Lo que se ve y lo que dice TalkBack. */
+internal class Told(val text: AnnotatedString, val spoken: String)
+
+@Composable
+internal fun ToldText(told: Told, style: LetterStyle = MaterialTheme.typography.bodyMedium) {
+    Text(told.text, Modifier.semantics { contentDescription = told.spoken }, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
 
 /** «7 h leídas», «25 min leídos». */
 @Composable

@@ -32,7 +32,6 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -68,6 +67,7 @@ import androidx.navigation3.ui.NavDisplay
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.book.FolderState
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
 import io.github.guscoria.metanoiaatril.ui.folder.FolderViewModel
 import io.github.guscoria.metanoiaatril.ui.hideKeyboard
@@ -614,5 +614,5 @@ private fun DeletedNotice(deleted: List<Any>, @PluralsRes text: Int, modifier: M
         val result = host.showSnackbar(message, undo, duration = SnackbarDuration.Long)
         onClosed(result == SnackbarResult.ActionPerformed)
     }
-    SnackbarHost(host, modifier.windowInsetsPadding(WindowInsets.navigationBars))
+    AtrilSnackbarHost(host, modifier.windowInsetsPadding(WindowInsets.navigationBars))
 }

@@ -196,7 +196,7 @@ El usuario añadió a la maqueta Voz en Ajustes, Voces desplegadas, Contacto y d
 Corregido:
 - **Mis marcadores:** el selector quedaba pegado a la izquierda en pantallas anchas.
 - **Títulos:** con letra grande ocupaban dos líneas y se montaban sobre la hora o el contenido; ahora van en una.
-- **Pie del lector:** si no cabe todo, se quita entero lo que menos importa, sin cortar palabras.
+- **Pie del lector:** si no cabe todo, se quita entero lo que menos importa, sin cortar palabras. Lo último que queda es el número de la página (0.3.71).
 - **Filas que encogían por separado:** cifras y barras de Estadísticas, meses de las metas, −10/+10, distintivos de las portadas y botones de «Color propio».
 - **Hoja al seleccionar texto:** «Diccionario» se partía con letra grande.
 - **Textos que tocaban su interruptor o su icono,** y enlaces como «Más letras en Ajustes», 12 dp más adentro que su título.

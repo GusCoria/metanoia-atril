@@ -45,8 +45,7 @@ fun PastGoalsScreen(viewModel: StatsViewModel, onBack: () -> Unit, onOpen: (Stat
                 items(periods, key = { "${it.start} ${it.byYear}" }) { period ->
                     val shown = loaded.of(period)
                     val told = set.of(period).map { goal ->
-                        val target = set[goal] ?: 0
-                        shown.progress(goal.ofTime, target, sum).told(goalAmount(goal.ofTime, target))
+                        shown.progress(goal.ofTime, set[goal] ?: 0, sum).told(nameBooks = true)
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     LinkRow(if (period.byYear) stringResource(R.string.goals_whole_year) else period.monthName, onClick = { onOpen(period) }, *told.toTypedArray())

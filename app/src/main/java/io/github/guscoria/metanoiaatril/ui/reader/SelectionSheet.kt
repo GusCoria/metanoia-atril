@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -432,7 +433,8 @@ internal fun ReaderSnackbar(data: SnackbarData, @DrawableRes bird: Int? = null) 
         contentColor = colors.inverseOnSurface,
         shadowElevation = 6.dp,
     ) {
-        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Con letra grande, el botón baja a otra línea en vez de partir las palabras.
+        FlowRow(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
             bird?.let {
                 Image(
                     painterResource(it),

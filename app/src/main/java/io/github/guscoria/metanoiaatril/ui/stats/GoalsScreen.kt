@@ -22,7 +22,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -56,9 +55,11 @@ import io.github.guscoria.metanoiaatril.data.reading.GoalProgress
 import io.github.guscoria.metanoiaatril.data.reading.Goals
 import io.github.guscoria.metanoiaatril.data.reading.PeriodStats
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.settings.SubscreenTopBar
+import io.github.guscoria.metanoiaatril.ui.spokenTime
 import java.time.LocalDate
 
 /** Las metas de los meses que vienen (docs/15, ES-15). Las del mes y el año en curso están en Estadísticas. */
@@ -94,7 +95,8 @@ fun GoalsScreen(viewModel: StatsViewModel, onBack: () -> Unit) {
                     months.forEach { month ->
                         val own = set.of(month)
                         val amounts = own.map { goalAmount(it.ofTime, set[it] ?: 0) }
-                        LinkRow(month.title, onClick = { editing = GoalEdit(own.first(), new = false) }, AnnotatedString(amounts.joinToString(" · ")))
+                        val spoken = own.map { goalAmount(it.ofTime, set[it] ?: 0, spoken = true) }
+                        LinkRow(month.title, onClick = { editing = GoalEdit(own.first(), new = false) }, Told(AnnotatedString(amounts.joinToString(" · ")), spoken.joinToString()))
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
@@ -175,12 +177,8 @@ private fun GoalRow(goal: GoalProgress, onClick: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().then(click).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // Con letra grande, lo que va de la meta baja a otra línea en vez de partir el título.
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (goal.ofTime) R.string.goals_time_label else R.string.goals_books_label), style = MaterialTheme.typography.titleMedium)
-            Text(
-                goal.told(if (goal.ofTime) stringResource(R.string.goals_hours, goal.target) else goal.target.toString()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(stringResource(if (goal.ofTime) R.string.goals_time_label else R.string.goals_books_label), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.titleMedium)
+            ToldText(goal.told(nameBooks = false))
         }
         LinearProgressIndicator(
             progress = { goal.fraction },
@@ -194,38 +192,45 @@ private fun GoalRow(goal: GoalProgress, onClick: (() -> Unit)?) {
 }
 
 @Composable
-internal fun LinkRow(title: String, onClick: () -> Unit, vararg details: AnnotatedString) {
+internal fun LinkRow(title: String, onClick: () -> Unit, vararg details: Told) {
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            details.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            details.forEach { ToldText(it) }
         }
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** «3 de 2 · Cumplida», con lo que hay que llegar a leer en [target]. */
+/** «3 de 2 · Cumplida» o, con [nameBooks], «3 de 2 libros · Cumplida». */
 @Composable
-internal fun GoalProgress.told(target: String): AnnotatedString {
+internal fun GoalProgress.told(nameBooks: Boolean): Told {
+    val target = if (ofTime || nameBooks) goalAmount(ofTime, target) else target.toString()
+    val spokenTarget = if (ofTime) goalAmount(ofTime = true, this.target, spoken = true) else target
     val progress = stringResource(R.string.goals_done_of, if (ofTime) done.asTime else done.toString(), target)
+    val spoken = stringResource(R.string.goals_done_of, if (ofTime) done.asSpokenTime else done.toString(), spokenTarget)
     val reached = stringResource(R.string.goals_met)
     val color = MaterialTheme.colorScheme.primary
-    return buildAnnotatedString {
+    val text = buildAnnotatedString {
         append(progress)
         if (met) {
             append(" · ")
             withStyle(SpanStyle(color = color)) { append(reached) }
         }
     }
+    return Told(text, if (met) "$spoken. $reached" else spoken)
 }
 
-/** «2 libros» o «10 h». */
+/** «2 libros», «10 h» o, para TalkBack, «10 horas». */
 @Composable
-internal fun goalAmount(ofTime: Boolean, amount: Int) =
-    if (ofTime) stringResource(R.string.goals_hours, amount) else pluralStringResource(R.plurals.stats_books, amount, amount)
+internal fun goalAmount(ofTime: Boolean, amount: Int, spoken: Boolean = false) = when {
+    !ofTime -> pluralStringResource(R.plurals.stats_books, amount, amount)
+    spoken -> spokenTime(amount * 60)
+    else -> stringResource(R.string.goals_hours, amount)
+}
 
 /** «Meta quitada · Deshacer» (ES-8). */
 @Composable
@@ -239,5 +244,5 @@ internal fun GoalNotice(viewModel: StatsViewModel) {
         val result = snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Long)
         viewModel.onGoalNoticeClosed(undo = result == SnackbarResult.ActionPerformed)
     }
-    SnackbarHost(snackbar)
+    AtrilSnackbarHost(snackbar)
 }

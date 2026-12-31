@@ -15,7 +15,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.data.db.FinishedBook
 import io.github.guscoria.metanoiaatril.data.reading.StatsPeriod
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.library.Cover
 import io.github.guscoria.metanoiaatril.ui.notes.noteDate
 import io.github.guscoria.metanoiaatril.ui.settings.SubscreenTopBar
@@ -54,7 +55,7 @@ fun FinishedBooksScreen(viewModel: StatsViewModel, period: StatsPeriod, onBack: 
     }
     Scaffold(
         topBar = { SubscreenTopBar(R.string.stats_finished_books, onBack) },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
     ) { padding ->
         val readings = stats?.finishedIn(period) ?: return@Scaffold
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -77,7 +78,8 @@ fun FinishedBooksScreen(viewModel: StatsViewModel, period: StatsPeriod, onBack: 
 private fun FinishedRow(reading: FinishedBook, onUncount: () -> Unit) {
     val book = reading.book
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(book, Modifier.size(width = 44.dp, height = 66.dp))
+        // Su descripción repite el título.
+        Cover(book, Modifier.size(width = 44.dp, height = 66.dp).clearAndSetSemantics {})
         Column(Modifier.weight(1f).padding(horizontal = 16.dp).semantics(mergeDescendants = true) {}) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(

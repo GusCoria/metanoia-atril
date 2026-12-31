@@ -18,8 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,15 +85,16 @@ private fun BookPace(book: BookEntity, pace: Pace) {
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Cover(book, Modifier.size(width = 44.dp, height = 66.dp))
+        // Su descripción repite el título.
+        Cover(book, Modifier.size(width = 44.dp, height = 66.dp).clearAndSetSemantics {})
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(book.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val lines = listOfNotNull(
-                pace.msPerPage?.let { stringResource(R.string.pace_page, it.asPace) },
+                pace.msPerPage?.let { Told(AnnotatedString(stringResource(R.string.pace_page, it.asPace)), stringResource(R.string.pace_page_spoken, it.asSpokenPace)) },
                 // De un libro que ya no está solo se sabe esto si se contó antes de eliminarlo.
-                pace.wordsPerMinute?.let { stringResource(R.string.pace_words, count(it)) },
+                pace.wordsPerMinute?.let { stringResource(R.string.pace_words, count(it)) }?.let { Told(AnnotatedString(it), it) },
             )
-            lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            lines.forEach { ToldText(it) }
         }
     }
 }

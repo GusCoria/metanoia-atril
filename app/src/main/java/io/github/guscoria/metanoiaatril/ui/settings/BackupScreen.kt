@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +60,7 @@ import io.github.guscoria.metanoiaatril.data.backup.BackupFile
 import io.github.guscoria.metanoiaatril.data.backup.BackupNotice
 import io.github.guscoria.metanoiaatril.data.backup.BookProgress
 import io.github.guscoria.metanoiaatril.data.book.AtrilFolder
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.Bird
 import io.github.guscoria.metanoiaatril.ui.folder.folderLabel
 import io.github.guscoria.metanoiaatril.ui.folder.rememberWithFolder
@@ -112,7 +112,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onReport: ()
 
     Scaffold(
         topBar = { SubscreenTopBar(R.string.backup_title, onBack) },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
     ) { padding ->
         val folder = loaded ?: return@Scaffold
         val copies = folder.copies.orEmpty()

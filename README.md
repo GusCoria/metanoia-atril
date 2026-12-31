@@ -4,7 +4,7 @@ Aplicación Android nativa para leer y administrar libros EPUB. Local, privada y
 Nombre en el launcher: **Atril**.
 
 > **Estado: Fases 1 (núcleo de lectura), 2 (lectura en voz alta), 3 (notas), 4 (biblioteca completa) y 7 (copias de
-> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro, marcadores, «Mis marcadores» y colores propios), terminada; Fase 9 (estadísticas y metas), en curso.** APK actual: 0.3.70. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
+> seguridad) completas en código; Fase 5 (diccionario), sus 4 etapas hechas y probadas en el teléfono; Fase 6 (buscar en el libro, marcadores, «Mis marcadores» y colores propios), terminada; Fase 9 (estadísticas y metas), terminada; dos pruebas (355 y 356) esperan al 1 de enero.** APK actual: 0.3.71. Lo que falta probar en un teléfono real está en `docs/pruebas-telefono.md`.
 > Funcionan la importación (selector, Compartir, Abrir con y la carpeta de Atril: `metanoia-atril`, con `libros` y `respaldos`),
 > la biblioteca (ordenar, buscar, filtros, favoritos, colecciones, eliminar y reimportar, otra edición), el lector con la
 > posición guardada y el panel de ajustes (14 temas, tipografía, márgenes, modo de lectura, orientación…), la lectura en

@@ -186,8 +186,9 @@ internal fun GoalSheet(
                         !ofTime -> stringResource(R.string.goals_books_note)
                         else -> stringResource(if (sumListening) R.string.goals_time_note_listened else R.string.goals_time_note)
                     },
-                    // TalkBack recibe el aviso como error del campo; sin quitarlo de aquí, lo leería dos veces.
-                    Modifier.fillMaxWidth().then(if (wrong) Modifier.clearAndSetSemantics {} else Modifier),
+                    // TalkBack recibe el aviso como error del campo; sin quitarlo de aquí, lo leería dos veces. Lo demás lo dice al
+                    // cambiar: si no, «Todo el año» no decía si marcaba los meses o los quitaba.
+                    Modifier.fillMaxWidth().then(if (wrong) Modifier.clearAndSetSemantics {} else Modifier.semantics { liveRegion = LiveRegionMode.Polite }),
                     color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
@@ -265,11 +266,12 @@ private fun MonthPicker(
             }
         }
     }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+    // Si al lado no cabe una palabra entera, el botón baja a otra línea.
+    FlowRow(horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
         // Con TalkBack sobra: cada mes ya lo dice.
         Text(
             if (months.any(hasGoal)) stringResource(R.string.goals_dot) else "",
-            Modifier.clearAndSetSemantics {},
+            Modifier.weight(1f).clearAndSetSemantics {},
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -340,6 +342,7 @@ private fun Amount(ofTime: Boolean, typed: String, amount: Int?, writing: Boolea
                     if (ofTime) Text(" h", Modifier.clearAndSetSemantics {}, style = style)
                 }
             } else {
+                val spoken = if (ofTime) goalAmount(ofTime = true, amount ?: 0, spoken = true) else (amount ?: 0).toString()
                 Text(
                     if (ofTime) stringResource(R.string.goals_hours, amount ?: 0) else (amount ?: 0).toString(),
                     Modifier
@@ -347,7 +350,10 @@ private fun Amount(ofTime: Boolean, typed: String, amount: Int?, writing: Boolea
                         .widthIn(min = 72.dp)
                         .padding(vertical = 8.dp)
                         // TalkBack dice el número nuevo al tocar los botones.
-                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        .semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            contentDescription = spoken
+                        },
                     style = style,
                     maxLines = 1,
                 )

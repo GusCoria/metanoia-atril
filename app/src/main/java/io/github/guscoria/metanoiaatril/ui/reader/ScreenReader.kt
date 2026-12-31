@@ -1,10 +1,13 @@
 package io.github.guscoria.metanoiaatril.ui.reader
 
+import android.graphics.PointF
 import android.view.accessibility.AccessibilityManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
@@ -39,6 +42,37 @@ internal suspend fun EpubNavigatorFragment.readFromHere(target: Locator? = null)
 internal suspend fun EpubNavigatorFragment.keepPagesWhole() {
     if (withScreenReader()) evaluateJavascript(WHOLE_PAGES_JS)
 }
+
+/**
+ * Dónde cuenta el toque que elige un renglón o una frase. TalkBack lee y activa párrafos enteros: al llegar deslizando, el toque
+ * cae en medio, así que vale el principio de lo que se ve de ese párrafo. Sin él, o sin texto debajo, [point] tal cual.
+ */
+internal suspend fun EpubNavigatorFragment.pickedPoint(point: PointF, covered: Int): PointF {
+    if (!withScreenReader()) return point
+    val start = JSONTokener(evaluateJavascript("($PARAGRAPH_POINT_JS)(${point.x}, ${point.y}, $covered)") ?: return point).nextValue() as? JSONArray ?: return point
+    return PointF(start.getDouble(0).toFloat(), start.getDouble(1).toFloat())
+}
+
+/** El centro del primer carácter que se ve del párrafo de un punto, sin contar lo que tapa la cabecera (covered). Todo en píxeles físicos. */
+internal const val PARAGRAPH_POINT_JS = """function(x, y, covered) {
+    const ratio = devicePixelRatio, caret = document.caretRangeFromPoint(x / ratio, y / ratio);
+    const paragraph = caret && caret.startContainer.nodeType === Node.TEXT_NODE && (${ReaderFragment.PARAGRAPH_JS})(caret.startContainer);
+    if (!paragraph) return null;
+    const character = document.createRange(), walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        for (let i = 0; i < node.length; i++) {
+            if (!/\S/.test(node.data[i])) continue;
+            character.setStart(node, i);
+            character.setEnd(node, i + 1);
+            const box = character.getBoundingClientRect();
+            if (box.width && box.left > -1 && box.right < innerWidth + 1 && box.top > covered / ratio - 1 && box.bottom < innerHeight + 1) {
+                return [(box.left + box.right) / 2 * ratio, (box.top + box.bottom) / 2 * ratio];
+            }
+        }
+    }
+    return null;
+}"""
 
 /** Da el foco al párrafo que toca, ver [readFromHere]; la página se queda donde está. */
 internal const val READ_FROM_JS = """function(selector) {

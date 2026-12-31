@@ -219,15 +219,22 @@ class PageAnchorTest {
                     const place = { id: 'cinco', locations: { cssSelector: start.selector }, text: { before: start.before, highlight: start.text } };
                     const onPage = covered => ($ON_PAGE_JS)([place], true, covered).length;
                     const seen = [onPage(0), onPage(line.top), onPage(line.bottom + 5)];
+                    // Con TalkBack se elige el párrafo: su principio o, si lo tapa la cabecera, el primer renglón que se ve.
+                    const paragraph = covered => {
+                        const [x, y] = ($PARAGRAPH_POINT_JS)((line.left + 60) * devicePixelRatio, (line.top + 5) * devicePixelRatio, covered * devicePixelRatio);
+                        return at(x, y).quote.split(' ')[0];
+                    };
+                    const read = [paragraph(0), paragraph(shown[2].top + 5).startsWith(shown[3].word)];
                     lamina.scrollIntoView();
                     const image = lamina.getBoundingClientRect();
-                    return { lines: shown.length, wrong, seen, image: document.querySelector(tap(image.left + 25, image.top + 25).selector).id };
+                    return { lines: shown.length, wrong, seen, read, image: document.querySelector(tap(image.left + 25, image.top + 25).selector).id };
                 })()""",
             ),
         )
         assertTrue("$result", result.getInt("lines") > 5)
         assertEquals("[]", result.getJSONArray("wrong").toString())
         assertEquals("a la vista, justo debajo de la cabecera y tapado", "[1,1,0]", result.getJSONArray("seen").toString())
+        assertEquals("la letra grande, la palabra y su superíndice", "[\"Epal00\",true]", result.getJSONArray("read").toString())
         assertEquals("lamina", result.getString("image"))
     }
 

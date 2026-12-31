@@ -102,6 +102,7 @@ import io.github.guscoria.metanoiaatril.data.settings.ReaderSettings
 import io.github.guscoria.metanoiaatril.tts.SleepLimit
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.folder.FolderPrompt
+import io.github.guscoria.metanoiaatril.ui.spokenTime
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
 import io.github.guscoria.metanoiaatril.ui.theme.textScale
 import io.github.guscoria.metanoiaatril.ui.theme.widthOf
@@ -586,15 +587,19 @@ private fun ReaderFooter(
             val inChapter = if (showChapter && chapterPage != null && chapterPages != null) " " + stringResource(R.string.reader_chapter_pages, chapterPage, chapterPages) else ""
             val percentText = stringResource(R.string.reader_progress_percent, percent)
             // Si no cabe todo, se quita entero lo que menos importa, sin cortar palabras: las páginas de la sesión, las
-            // del capítulo y el total del libro.
+            // del capítulo, el total del libro y «Pág.».
             val free = maxWidth - style.widthOf(listOf(percentText)) - 8.dp
             val room = free - CLOCK_EXTRAS - style.widthOf(listOf(LONGEST_TIME)) - if (sleepLimit == null) 0.dp else SLEEP_ROOM * textScale()
             val withChapter = style.widthOf(listOf(longPage + inChapter)) <= room
-            val page = if (withChapter || style.widthOf(listOf(longPage)) <= room) longPage else shortPage
+            val page = when {
+                withChapter || style.widthOf(listOf(longPage)) <= room -> longPage
+                style.widthOf(listOf(shortPage)) <= room -> shortPage
+                else -> progress.bookPage?.toString().orEmpty()
+            }
             val left = style.widthOf(listOf(if (withChapter) page + inChapter else page))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text(page, color = muted, style = style, maxLines = 1)
+                    Text(page, Modifier.semantics { contentDescription = longPage }, color = muted, style = style, maxLines = 1)
                     // Solo el título se recorta si no cabe; las cifras se ven enteras.
                     if (withChapter && inChapter.isNotEmpty()) {
                         progress.chapterTitle?.let { title ->
@@ -719,12 +724,14 @@ private fun ReadingClockButton(
         )
         val style = MaterialTheme.typography.labelMedium
         val session = pluralStringResource(R.plurals.reader_clock_session, clock.pages, clock.time, clock.pages)
+        val spoken = "${spokenTime(clock.minutes)}, ${pluralStringResource(R.plurals.reader_clock_pages, clock.pages, clock.pages)}"
         Text(
             when {
                 clock.waiting -> stringResource(R.string.reader_clock_start)
                 style.widthOf(listOf(session)) > roomForPages -> clock.time
                 else -> session
             },
+            if (clock.waiting) Modifier else Modifier.semantics { contentDescription = spoken },
             color = color,
             style = style,
             maxLines = 1,

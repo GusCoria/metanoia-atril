@@ -50,6 +50,9 @@ class OpenBook(
     /** Si no es null, el siguiente toque elige una frase o un renglón para ese fin. */
     val picking = MutableStateFlow<SentencePick?>(null)
 
+    /** Se empieza a elegir o se cancela: se va el botón que tenía el foco de TalkBack. */
+    val pickToggled = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Renglones tocados para ponerles un marcador (docs/03, §9.6). */
     val pickedLines = MutableSharedFlow<PageStart>(extraBufferCapacity = 1)
 

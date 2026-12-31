@@ -737,6 +737,12 @@
     </plurals>
     <string name="reader_sleep_minutes">quedan %1$d min</string>
     <string name="reader_sleep_chapter">fin de cap.</string>
+    <!-- Para TalkBack. -->
+    <plurals name="reader_clock_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="many">%1$d páginas</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
     <string name="reader_clock">Cronómetro de esta sesión</string>
     <string name="reader_clock_listening">Cronómetro de lo escuchado</string>
     <string name="reader_clock_start">Empezar</string>
@@ -1159,6 +1165,9 @@
     </plurals>
     <string name="stats_show_finished">Ver cuáles</string>
     <string name="stats_per_day">Tiempo por día</string>
+    <!-- Para TalkBack: «2 horas y 50 minutos de lectura». -->
+    <string name="stats_read_spoken">%1$s de lectura</string>
+    <string name="stats_listened_spoken">%1$s de escucha</string>
     <string name="stats_longest_day">Máximo: %1$s</string>
     <string name="stats_day">Día %1$d: %2$s</string>
     <string name="stats_no_time">Sin lectura</string>
@@ -1179,6 +1188,7 @@
     <string name="pace_per_month">Palabras por minuto, cada mes</string>
     <string name="pace_per_book">Por libro, en %1$s</string>
     <string name="pace_page">%1$s min por página</string>
+    <string name="pace_page_spoken">%1$s por página</string>
     <string name="pace_words">%1$s palabras por minuto</string>
     <string name="pace_counting">Contando las palabras de tus libros…</string>
     <string name="pace_none">Sin datos</string>

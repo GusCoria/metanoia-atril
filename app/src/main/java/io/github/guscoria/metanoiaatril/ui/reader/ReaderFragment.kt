@@ -7,6 +7,7 @@ import android.view.inspector.WindowInspector
 import androidx.core.view.descendants
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.collectLatest
+import android.graphics.PointF
 import android.graphics.RectF
 import android.os.Bundle
 import android.os.SystemClock
@@ -350,14 +351,15 @@ class ReaderFragment : Fragment() {
             override fun onTap(event: TapEvent): Boolean {
                 val pick = book.picking.value ?: return false
                 viewLifecycleOwner.lifecycleScope.launch {
+                    val point = navigator.pickedPoint(event.point, navigator.covered(book))
                     if (pick == SentencePick.BOOKMARK) {
-                        val line = navigator.lineAt(event.point) ?: return@launch
+                        val line = navigator.lineAt(point) ?: return@launch
                         // Dos toques seguidos no ponen dos.
                         if (book.picking.compareAndSet(pick, null)) book.pickedLines.emit(line)
                         return@launch
                     }
                     // Un toque sin texto debajo (una imagen) no elige nada: se sigue esperando.
-                    val sentence = navigator.sentenceAt(event) ?: return@launch
+                    val sentence = navigator.sentenceAt(point) ?: return@launch
                     book.picking.value = null
                     if (pick == SentencePick.LISTEN) {
                         ttsController.start(book.bookId, book.publication, sentence, book.readingMeter.joint)
@@ -479,6 +481,7 @@ class ReaderFragment : Fragment() {
                     combine(book.selecting, book.tappedHighlight) { selecting, tapped -> selecting || tapped != null }
                         .distinctUntilChanged().drop(1).collect { open -> if (!open) navigator.readFromHere() }
                 }
+                launch { book.pickToggled.collect { navigator.readFromHere() } }
                 launch { book.searchClosed.collect { navigator.readFromHere(book.found.value.takeIf { book.searchJump.value?.isHit == true }) } }
                 launch {
                     book.covered.collect {
@@ -725,8 +728,8 @@ class ReaderFragment : Fragment() {
     }
 
     /** Frase bajo el toque. */
-    private suspend fun EpubNavigatorFragment.sentenceAt(event: TapEvent): Locator? =
-        textLocator("($SENTENCE_AT_JS)(${event.point.x}, ${event.point.y})")
+    private suspend fun EpubNavigatorFragment.sentenceAt(point: PointF): Locator? =
+        textLocator("($SENTENCE_AT_JS)(${point.x}, ${point.y})")
 
     /** Texto al que volver tras repaginar (ver [PAGE_ANCHOR_JS]). */
     private suspend fun EpubNavigatorFragment.pageAnchor(book: OpenBook): Locator? =

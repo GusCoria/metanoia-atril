@@ -9,6 +9,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,8 +33,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -190,7 +193,8 @@ internal fun MarkPanel(listen: ListenControls, onRemove: () -> Unit, onDismiss: 
 fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     FloatingCard(modifier.padding(horizontal = 12.dp), colors.inverseSurface) {
-        Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Con letra grande, «Cancelar» baja a otra línea en vez de partir las palabras: el cartel llegaba a tapar el libro entero.
+        FlowRow(Modifier.padding(start = 20.dp, end = 8.dp), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(
                     when (pick) {
@@ -200,7 +204,7 @@ fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifie
                     },
                 ),
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f, fill = false).padding(vertical = 12.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
             TextButton(onClick = onCancel) {
                 Text(stringResource(R.string.action_cancel), color = colors.inverseOnSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)

@@ -135,7 +135,7 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
   - Con algún renglón marcado a la vista, la cinta de la barra lo quita, como en paginado; si hay varios, los quita todos, con Deshacer. Lo que tapa la cabecera no cuenta. Para poner dos en la misma pantalla hay que desplazar el texto hasta que el primero no se vea.
   - Al ir a un marcador, a un resaltado o a la cita de una nota, el renglón queda debajo de la cabecera y no detrás.
   - Los puestos en continuo antes de la 0.3.69 se conservan, pero pueden señalar unos renglones más arriba de lo que se leía.
-  - Con TalkBack se marca el renglón donde se toca; al ir de párrafo en párrafo deslizando, puede ser uno de en medio. Se mira en la etapa 3 de la Fase 9.
+  - Con TalkBack se elige el párrafo entero: se marca su primer renglón o, si ya quedó arriba, el primero que se ve (0.3.71; `15`, etapa 3).
 - Con los controles ocultos, la cinta es más corta, para no tapar el texto.
 - El icono del índice sale siempre: un libro sin índice también necesita la pestaña «Marcadores». En «Capítulos» pone «Este libro no trae índice.».
 - Ir a un marcador desde la lista mueve la página de lectura, como el índice. MA-11 (abrir sin moverla) es para «Mis marcadores».

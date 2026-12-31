@@ -674,6 +674,15 @@ Dos correcciones del cartel que pide tocar un renglón o una frase. Se instala e
 383. Poner un marcador, quitarlo y tocar enseguida la cinta: «Marcador quitado» queda encima del cartel, sin taparlo. Se pueden tocar «Deshacer», «Cancelar» y un renglón.
 384. La bandera de la barra › poner la marca en una frase; y, mientras escuchas, «Elegir frase»: el cartel sale con los mismos colores y funcionan como antes.
 
+## Cambios del APK 0.3.71 (pasadas: 385 a 389, usuario, 2026-12-31)
+Cierre de la Fase 9 (`15`, etapa 3): TalkBack y letra grande. Se instala encima, sin borrar nada. Lo de TalkBack lo probó Claude en el emulador; no hace falta repetirlo.
+
+385. Instalar encima de la 0.3.70: siguen los libros, las notas, los marcadores, las metas y tu letra de la app.
+386. Con tu letra de siempre: Estadísticas, «+ Meta» y «Tu ritmo» se ven como antes. En «+ Meta», «Todo el año» queda a la derecha.
+387. En «Continuo», con tu letra de siempre: la cinta de la barra, la bandera › poner la marca en una frase y, mientras escuchas, «Elegir frase» funcionan como antes. «Cancelar» y «Editar» siguen al lado del texto.
+388. Ajustes de Android › Pantalla › tamaño de letra al máximo. En «Continuo», tocar la cinta: el cartel se lee sin palabras partidas, deja ver el libro y se puede tocar un renglón. En el pie se ve el número de la página.
+389. Con esa letra: en Estadísticas, «+ Meta» y «Libros terminados» no hay palabras partidas. Quitar un libro terminado con la ✕: el aviso se lee entero y «Deshacer» lo devuelve. Después, volver a poner tu tamaño de letra.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

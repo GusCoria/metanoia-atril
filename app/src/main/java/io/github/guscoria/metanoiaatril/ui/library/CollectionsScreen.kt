@@ -34,7 +34,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -65,6 +64,7 @@ import io.github.guscoria.metanoiaatril.data.book.COLLECTION_MAX_CHARS
 import io.github.guscoria.metanoiaatril.data.book.CollectionWithBooks
 import io.github.guscoria.metanoiaatril.data.db.BookEntity
 import io.github.guscoria.metanoiaatril.data.note.tagKey
+import io.github.guscoria.metanoiaatril.ui.AtrilSnackbarHost
 import io.github.guscoria.metanoiaatril.ui.BirdMessage
 import io.github.guscoria.metanoiaatril.ui.SectionTopBar
 import io.github.guscoria.metanoiaatril.ui.NameCheckRow
@@ -108,7 +108,7 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, onOpen: (String) -> Unit)
     var optionsId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { AtrilSnackbarHost(snackbar) },
         // Como la biblioteca (A-1): título grande con filete doble y el mismo botón de cuadrícula o lista (A-4).
         topBar = {
             SectionTopBar(stringResource(R.string.collections_title)) {

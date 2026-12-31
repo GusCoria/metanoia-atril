@@ -1,7 +1,7 @@
 # Fase 9: estadísticas y metas
 
 Base: requisito nuevo aprobado (`08`, M-15, M-16 y M-18) y el registro de sesiones, que ya funciona (`09`). Maqueta: `diseno/atril-aves.html`, sección «Metas y estadísticas».
-**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Metas por mes (ES-11 a ES-18), pedidas después: hechas en la 0.3.65 y probadas; el ritmo de lectura (ES-16) y las metas pasadas (ES-18), hechas en la 0.3.66 y probadas (348 a 354; la 355 y la 356 esperan al 1 de enero). Al final, la 3.
+**Estado:** pantallas y decisiones ES-1 a ES-10 **aprobadas (usuario, 2026-12-29)**. Etapa 1 hecha en la 0.3.62 y probada en el teléfono; etapa 2, en la 0.3.64, también probada. Metas por mes (ES-11 a ES-18), pedidas después: hechas en la 0.3.65 y probadas; el ritmo de lectura (ES-16) y las metas pasadas (ES-18), hechas en la 0.3.66 y probadas (348 a 354; la 355 y la 356 esperan al 1 de enero). Etapa 3, hecha en la 0.3.71 y probada en el teléfono.
 
 ## Ya decidido
 
@@ -56,7 +56,7 @@ Cada una termina con un APK y tus pruebas en el teléfono.
 |---|---|
 | 1 | **Estadísticas** (ES-1 a ES-5): la gráfica en la Biblioteca, mes, año y libros terminados. **Hecha en la 0.3.62;** pruebas 319 a 326 pasadas en el teléfono (usuario, 2026-12-30). |
 | 2 | **Metas y relectura** (ES-6 a ES-10). **Hecha en la 0.3.64;** pruebas 330 a 338 pasadas en el teléfono (usuario, 2026-12-30). |
-| 3 | **Cierre:** TalkBack, letra grande y pantallas estrechas en lo nuevo, commit y, si lo apruebas, subirlo. |
+| 3 | **Cierre:** TalkBack, letra grande y pantallas estrechas en lo nuevo, commit y, si lo apruebas, subirlo. **Hecha en la 0.3.71;** pruebas 385 a 389 pasadas (usuario, 2026-12-31). |
 
 ## Etapa 1: estadísticas (0.3.62, 2026-12-29)
 
@@ -140,6 +140,25 @@ Los límites no cambian: de 1 a 999. −10 y +10 se detienen en 1 y en 999.
 **Confirmado (usuario, 2026-12-30):** no cuentan para el ritmo las sesiones de menos de 10 segundos por página (más de 1500 palabras por minuto): hojear un libro para buscar un sitio daba cifras absurdas. Sí siguen en el tiempo y las páginas leídas. Si en la misma sesión se lee y se hojea, cuenta entera.
 
 **Cómo está hecho:** `data/reading/WordCounter.kt` abre el EPUB, cuenta las palabras con `BreakIterator` y guarda solo la media en un archivo privado (`no_backup/words-per-page`: huella del libro y número). No va en las copias, porque se puede volver a contar. `ReadingStats.pace` hace la media y `Goals.past` ordena las metas pasadas. Ni la base de datos ni las dependencias cambian. Contrastado con otra cuenta en 10 novelas: difiere menos del 0,2 %.
+
+## Etapa 3: cierre (0.3.71, 2026-12-31)
+
+Se recorrió en el emulador de Android 17 todo lo nuevo de la fase: con TalkBack y con la letra de Android al doble en una pantalla de 320 dp. Con letra y pantalla normales no cambia nada a la vista, salvo que «Todo el año» queda siempre a la derecha.
+
+**Corregido con TalkBack:**
+- **Tiempos con palabras.** Las voces no leen «2 h 50» ni «1:43» como tiempos. Ahora se oye «2 horas y 50 minutos» y «1 minuto y 43 segundos por página», también en las metas, las gráficas y el cronómetro del lector. Las palabras las pone Android (`ui/SpokenTime.kt`).
+- **«Todo el año» no decía nada** al marcar o quitar los meses. Ahora se oye la frase de debajo («Se pondrá en…» o «Elige al menos un mes.»).
+- **Elegir un renglón o una frase** (marcador en continuo, marca de lectura y «Elegir frase»): el cartel no se anunciaba, y el siguiente deslizamiento iba al principio del capítulo. Ahora se oye y se sigue por la página. Como TalkBack activa párrafos enteros, cuenta su principio o, si ya quedó arriba, lo primero que se ve.
+- **Portadas** en «Libros terminados» y «Tu ritmo»: repetían el título, y en la primera eran una parada más.
+
+**Corregido con letra grande:**
+- El cartel de elegir y los avisos con botón partían las palabras y podían tapar la pantalla entera. El botón baja a otra línea (`AtrilSnackbarHost` para los avisos de Material, en toda la app).
+- En Estadísticas y en la hoja de metas se partían o se tocaban el mes, los títulos, la leyenda, «ya tiene meta» y los números de «Tu ritmo».
+- El pie del lector dejaba «Pág.» sin el número.
+
+**Comprobado:** 179 pruebas unitarias y 126 de Android (1 nueva), sin fallos; lint, 0 errores. Actualizar desde la 0.3.70 conserva el libro, el avance, la lectura, la meta y el marcador (con los APK de desarrollo; el firmado se probó en limpio y lleva el mismo certificado). Con TalkBack: Estadísticas (mes y año), la hoja, «Próximos meses», «Metas pasadas», «Libros terminados», «Tu ritmo», el marcador en continuo y la marca de lectura. Con la letra al doble, además, la lista de la Biblioteca y «Contacto».
+
+**Sin comprobar:** tableta, Android 10 y, con TalkBack, «Elegir frase», que usa el mismo código que la marca.
 
 ## Fuera de esta fase
 

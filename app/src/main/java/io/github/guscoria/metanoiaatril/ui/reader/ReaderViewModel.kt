@@ -508,7 +508,10 @@ class ReaderViewModel @AssistedInject constructor(
 
     /** null cancela la elección. */
     fun pickSentence(pick: SentencePick?) {
-        openBook?.picking?.value = pick
+        val open = openBook ?: return
+        if (open.picking.value == pick) return
+        open.picking.value = pick
+        open.pickToggled.tryEmit(Unit)
     }
 
     fun onHeader(bottom: Int) {
