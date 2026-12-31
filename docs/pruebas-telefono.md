@@ -645,6 +645,15 @@ Letra igualada, coma de AccessibleDfA y encuadres (`08`, M-42 a M-44). Se instal
 366. Seleccionar una palabra en un libro con «Muy grande»: «Diccionario» se lee entero.
 367. Mantener pulsado un libro › Colecciones, con el teléfono girado y «Muy grande»: la lista se desliza entera, y al escribir un nombre nuevo se crea la colección.
 
+## Cambios del APK 0.3.68 (pasadas: 368 a 372, usuario, 2026-12-30)
+Las cuatro propuestas del repaso de encuadres (`08`, M-44). Se instala encima, sin borrar nada.
+
+368. Instalar encima de la 0.3.67: siguen los libros, las notas y tu letra de la app.
+369. Con «Muy grande», pasar por las cinco pestañas: «Biblioteca», «Colecciones», «Mis notas», «Mis marcadores» y «Ajustes» salen del mismo tamaño, enteros y sin tocar los iconos.
+370. Mis notas: las tarjetas empiezan y acaban donde las rayas de debajo del título. Al filtrar por una etiqueta, su botón queda alineado con ellas.
+371. Ajustes › Copias de seguridad: «Crear copia ahora» ocupa todo el ancho. Tocarlo: la copia se hace y sale en la lista.
+372. Ajustes › Voz: las rayas entre idiomas dejan el mismo margen a los dos lados. Tocar un idioma: se abre con sus voces.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

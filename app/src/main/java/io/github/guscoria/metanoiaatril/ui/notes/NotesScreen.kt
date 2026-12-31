@@ -227,7 +227,7 @@ fun NotesScreen(viewModel: NotesViewModel, onOpenNote: (String) -> Unit, onNewNo
                     selected = true,
                     onClick = { viewModel.filterByTag(null) },
                     label = { Text(filterName) },
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     trailingIcon = {
                         Icon(
                             painterResource(R.drawable.ic_close),
@@ -398,7 +398,7 @@ private fun NoteCardView(card: NoteCard, onClick: () -> Unit, onLongClick: () ->
     } else {
         val shape = RoundedCornerShape(14.dp)
         OutlinedCard(
-            Modifier.padding(horizontal = 12.dp, vertical = 6.dp).clip(shape).then(touch),
+            Modifier.padding(horizontal = 16.dp, vertical = 6.dp).clip(shape).then(touch),
             shape = shape,
             colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) { NoteCardContent(card, showBook, side = 12.dp) }

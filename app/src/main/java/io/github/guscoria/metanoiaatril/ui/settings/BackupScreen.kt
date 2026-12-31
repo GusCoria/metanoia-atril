@@ -156,7 +156,7 @@ fun BackupScreen(viewModel: BackupViewModel, onRestore: () -> Unit, onReport: ()
                     if (creating && progress == null) {
                         Creating(onCancel = viewModel::cancel)
                     } else {
-                        Button(onClick = create) {
+                        Button(onClick = create, Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.backup_create))
                         }
                     }

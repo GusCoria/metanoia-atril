@@ -91,7 +91,7 @@ fun VoiceSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
             languages.forEach { (language, voices) ->
                 val open = language in expanded
                 item(key = language) {
-                    HorizontalDivider()
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     LanguageRow(language, voices, settings, open) { expanded = if (open) expanded - language else expanded + language }
                 }
                 if (open) {
@@ -113,7 +113,7 @@ fun VoiceSettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                HorizontalDivider()
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 AndroidVoicesRow { openTtsSettings(context) }
             }
         }

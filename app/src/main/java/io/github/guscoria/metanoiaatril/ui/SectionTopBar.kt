@@ -3,6 +3,7 @@ package io.github.guscoria.metanoiaatril.ui
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +41,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import io.github.guscoria.metanoiaatril.R
 import io.github.guscoria.metanoiaatril.ui.theme.birdTint
+import io.github.guscoria.metanoiaatril.ui.theme.fitting
 import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
 
 /**
@@ -48,13 +50,11 @@ import io.github.guscoria.metanoiaatril.ui.theme.shrinkToFit
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) = BoxWithConstraints {
+    val style = if (onBack == null) sectionTitleStyle(maxWidth) else MaterialTheme.typography.headlineMedium
     Column {
         TopAppBar(
-            title = {
-                // Con cuatro iconos, «Biblioteca» no cabe a su tamaño en un teléfono estrecho.
-                BarTitle(title, MaterialTheme.typography.headlineMedium)
-            },
+            title = { BarTitle(title, style) },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
@@ -68,6 +68,24 @@ internal fun SectionTopBar(title: String, onBack: (() -> Unit)? = null, actions:
         HorizontalDivider(Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp))
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Cuántos iconos lleva la cabecera de cada sección: al añadir o quitar uno, cambiarlo también aquí. */
+private val SECTION_ICONS = listOf(
+    R.string.library_title to 4,
+    R.string.collections_title to 1,
+    R.string.notes_title to 3,
+    R.string.saved_title to 2,
+    R.string.settings_title to 0,
+)
+
+/** El mayor tamaño con el que caben los cinco títulos, cada uno con sus iconos: todos van iguales (docs/08, M-44). */
+@Composable
+private fun sectionTitleStyle(barWidth: Dp): TextStyle {
+    val asked = MaterialTheme.typography.headlineMedium
+    // 48 dp por icono y 24 de los márgenes de la barra.
+    return SECTION_ICONS.map { (title, icons) -> asked.fitting(listOf(stringResource(title)), barWidth - 48.dp * icons - 24.dp) }
+        .minBy { it.fontSize.value }
 }
 
 /** En una línea: la barra no crece, y con letra grande la segunda se montaba sobre la hora del teléfono. */
