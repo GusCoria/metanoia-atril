@@ -130,6 +130,7 @@ También en la 0.3.53: si haces otra búsqueda desde un resultado y sales sin ab
 **Cómo se comporta, además de MA-7 a MA-10 y MA-14:**
 - Si con una letra más pequeña caen dos cintas en la misma página, un toque quita las dos («2 marcadores quitados») y Deshacer las devuelve.
 - **En continuo se marca un renglón, no la página (0.3.69; aprobado por el usuario, 2026-12-30).** La cinta de la barra pide tocarlo («Toca el renglón que quieres marcar»; «Cancelar» o Atrás lo dejan). También vale una imagen.
+  - Corregido en la 0.3.70 (pedido por el usuario, 2026-12-30): el cartel que pide el renglón se confundía con el texto y ahora lleva los colores de los avisos; y el aviso de «Deshacer» sale encima del cartel, no tapándolo. Vale también para «Elegir frase» y la marca de lectura, que usan el mismo cartel.
   - La cinta queda al lado de ese renglón y se mueve con el texto (`LineRibbon`, una decoración de Readium en el margen de la página). La de arriba es solo de paginado.
   - Con algún renglón marcado a la vista, la cinta de la barra lo quita, como en paginado; si hay varios, los quita todos, con Deshacer. Lo que tapa la cabecera no cuenta. Para poner dos en la misma pantalla hay que desplazar el texto hasta que el primero no se vea.
   - Al ir a un marcador, a un resaltado o a la cita de una nota, el renglón queda debajo de la cabecera y no detrás.

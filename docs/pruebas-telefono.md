@@ -666,6 +666,14 @@ Marcadores en modo continuo (`03`, §9.6) y el texto de Contacto. Se instala enc
 379. Mientras escuchas, poner un marcador: marca el renglón que tocas y la voz sigue por donde iba.
 380. Volver a «Paginado»: la cinta marca la página como siempre, sin preguntar, y cuelga de arriba. Ajustes › Contacto y donaciones: sale el texto que invita a escribir al correo.
 
+## Cambios del APK 0.3.70 (pasadas: 381 a 384, usuario, 2026-12-30)
+Dos correcciones del cartel que pide tocar un renglón o una frase. Se instala encima, sin borrar nada. Para la 382 y la 383: modo «Continuo».
+
+381. Instalar encima de la 0.3.69: siguen los libros, las notas, los marcadores y tu letra de la app.
+382. Con tu tema de noche, tocar la cinta de la barra: «Toca el renglón que quieres marcar» se distingue bien del libro, y «Cancelar» se lee. Mirarlo también en un tema claro.
+383. Poner un marcador, quitarlo y tocar enseguida la cinta: «Marcador quitado» queda encima del cartel, sin taparlo. Se pueden tocar «Deshacer», «Cancelar» y un renglón.
+384. La bandera de la barra › poner la marca en una frase; y, mientras escuchas, «Elegir frase»: el cartel sale con los mismos colores y funcionan como antes.
+
 ## Android 10 en el emulador (2026-12-27)
 Es la versión más antigua que Atril admite. Emulador con API 29, el WebView de 2019 que trae de fábrica y una tarjeta SD virtual. Pasaron las 97 pruebas instrumentadas y, a mano, lo siguiente (la carpeta nueva, los ajustes del lector y los dos primeros modos de importar, con la 0.3.40; lo demás, con la 0.3.41):
 - Primera vez, crear la carpeta y «Ya la tengo»; importar con el selector, desde `libros` y con «Abrir con»; eliminar dos libros con sus archivos.

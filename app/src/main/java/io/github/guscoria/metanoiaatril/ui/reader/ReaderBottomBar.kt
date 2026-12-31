@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -181,10 +182,14 @@ internal fun MarkPanel(listen: ListenControls, onRemove: () -> Unit, onDismiss: 
     }
 }
 
-/** Sustituye a la barra mientras se elige una frase o un renglón: deja el texto libre para tocarlo. */
+/**
+ * Sustituye a la barra mientras se elige una frase o un renglón: deja el texto libre para tocarlo. Lleva los colores de los
+ * avisos ([ReaderSnackbar]): con los de la barra se confundía con el texto del libro.
+ */
 @Composable
 fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    FloatingCard(modifier.padding(horizontal = 12.dp)) {
+    val colors = MaterialTheme.colorScheme
+    FloatingCard(modifier.padding(horizontal = 12.dp), colors.inverseSurface) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(
@@ -194,20 +199,22 @@ fun PickSentenceHint(pick: SentencePick, onCancel: () -> Unit, modifier: Modifie
                         SentencePick.BOOKMARK -> R.string.bookmark_line_hint
                     },
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 12.dp),
             )
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            TextButton(onClick = onCancel) {
+                Text(stringResource(R.string.action_cancel), color = colors.inverseOnSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
 
 @Composable
-internal fun FloatingCard(modifier: Modifier, content: @Composable () -> Unit) {
+internal fun FloatingCard(modifier: Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
     Surface(
         modifier,
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = color,
         shadowElevation = 12.dp,
         border = sheetEdge(),
         content = content,

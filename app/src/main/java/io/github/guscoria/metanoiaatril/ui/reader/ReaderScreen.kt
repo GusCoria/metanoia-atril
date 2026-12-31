@@ -246,7 +246,7 @@ private fun ReaderContent(
     onBookmark: () -> Unit,
     onPlace: (SavedPlace) -> Unit,
     onRemoveMark: () -> Unit,
-    /** Lo que mide la barra de abajo; 0 si no se ve. */
+    /** Lo que mide la barra de abajo o el cartel que la sustituye; 0 si no se ve ninguno. */
     onBar: (height: Int) -> Unit,
     onNewNote: () -> Unit,
     onOpenVoices: () -> Unit,
@@ -369,7 +369,11 @@ private fun ReaderContent(
             .windowInsetsPadding(fixedNavigationBars())
         val barVisible = controlsVisible && picking == null && panel == null && !selecting && tappedHighlight == null && currentHit == null && !search.open
         var barHeight by remember { mutableIntStateOf(0) }
-        LaunchedEffect(barVisible, barHeight) { onBar(if (barVisible) barHeight else 0) }
+        var hintHeight by remember { mutableIntStateOf(0) }
+        // El cartel de elegir ocupa el sitio de la barra, y los avisos tampoco deben taparlo. Hasta medirlo, como ella.
+        LaunchedEffect(barVisible, barHeight, picking, hintHeight) {
+            onBar(if (picking != null) hintHeight.takeIf { it > 0 } ?: barHeight else if (barVisible) barHeight else 0)
+        }
         AnimatedVisibility(
             barVisible,
             enter = slideInVertically { it } + fadeIn(),
@@ -392,7 +396,13 @@ private fun ReaderContent(
                 SearchPill(search, search.search, currentHit, it)
             }
         }
-        picking?.let { PickSentenceHint(it, onCancel = { listen.onPick(null) }, bottomOverlay.padding(bottom = footerHeight() + BAR_MARGIN)) }
+        picking?.let {
+            PickSentenceHint(
+                it,
+                onCancel = { listen.onPick(null) },
+                bottomOverlay.padding(bottom = footerHeight() + BAR_MARGIN).onSizeChanged { size -> hintHeight = size.height },
+            )
+        }
         if (panel != null) {
             // Capa transparente: un toque fuera del panel lo cierra sin pasar página; el libro sigue visible.
             Box(
